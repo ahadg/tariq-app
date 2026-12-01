@@ -1,98 +1,233 @@
-// Jannah · "The 8 Gates of Jannah" (free overview, detailed gates are Tariq+).
-import { router } from 'expo-router';
-import { View } from 'react-native';
-import { AppHeader, Card, GoldButton, Icon, Inset, Pill, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { GATES, USER, type Gate } from '@/data/mock';
+// Tariq+ · Gates of Jannah. Pick a gate to target, learn its hadith, and do the
+// deeds tied to it each day. Free users see a dimmed, blurred preview with a lock.
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GateArch } from '@/components/GateArch';
+import { AppHeader, Card, GoldButton, Icon, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
+import { useJannah } from '@/data/JannahContext';
 import { useEntitlement } from '@/premium/EntitlementContext';
-import { LockedSection, PremiumBadge } from '@/premium/PremiumGate';
-import { colors, radius, space } from '@/theme/tokens';
+import { TRIAL_DAYS } from '@/premium/features';
+import { openPaywall } from '@/premium/PremiumGate';
+import { colors, fonts, radius, space } from '@/theme/tokens';
 
-/** How many gates are visible on the free tier. */
-const FREE_GATES = 2;
+const FREQ_LABEL: Record<GateDeed['frequency'], string> = { daily: 'Daily', weekly: 'Weekly', occasional: 'When it comes' };
 
-function GateCard({ gate }: { gate: Gate }) {
-  const pct = Math.round(gate.progress * 100);
+function DeedRow({ gate, deed, locked }: { gate: JannahGate; deed: GateDeed; locked: boolean }) {
+  const j = useJannah();
+  const done = j.isDone(gate.id, deed.id);
+  const pop = useRef(new Animated.Value(1)).current;
+
+  const press = () => {
+    if (locked) return openPaywall('jannah');
+    j.toggleDeed(gate.id, deed.id);
+    pop.setValue(0.6);
+    Animated.spring(pop, { toValue: 1, friction: 3, tension: 120, useNativeDriver: true }).start();
+  };
+
   return (
-    <Card variant={gate.id === 'salat' ? 'gold' : 'glass'}>
-      <Row gap={12} style={{ alignItems: 'flex-start' }}>
-        <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={gate.icon} size={22} color={colors.gold} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Row gap={6}>
-            <T v="headlineSm">{gate.name}</T>
-            {gate.id === 'salat' ? <Pill label="Active" tone="emerald" /> : null}
+    <Pressable onPress={press}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 12,
+          padding: 14,
+          borderRadius: radius.lg,
+          borderWidth: 1,
+          borderColor: done ? `${gate.color}88` : colors.glassStroke,
+          backgroundColor: done ? `${gate.color}1F` : colors.glass1,
+        }}
+      >
+        <Animated.View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 15,
+            borderWidth: 2,
+            borderColor: done ? gate.color : colors.glassStrokeStrong,
+            backgroundColor: done ? gate.color : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transform: [{ scale: pop }],
+          }}
+        >
+          {done ? <Icon name="check" size={18} color={colors.onGold} /> : locked ? <Icon name="lock" size={14} color={colors.textFaint} /> : null}
+        </Animated.View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold, flex: 1 }}>{deed.title}</T>
+            <T v="labelXs" color={colors.textFaint}>{FREQ_LABEL[deed.frequency]}</T>
           </Row>
-          <T v="bodySm" color={colors.textMuted}>{gate.meaning}</T>
+          <T v="bodySm" color={colors.textMuted}>{deed.detail}</T>
+          <T v="labelMd" color={gate.color}>{deed.source}</T>
         </View>
-        <T v="headlineSm" color={colors.gold}>{pct}%</T>
-      </Row>
-      <ProgressBar value={gate.progress} tone={gate.progress > 0.7 ? 'emerald' : 'gold'} />
-      <T v="bodySm" color={colors.textMuted}>{gate.note}</T>
-    </Card>
+      </View>
+    </Pressable>
   );
 }
 
-export default function Jannah() {
-  const { hasAccess } = useEntitlement();
-  const full = hasAccess('jannahGateDetails');
-  const fortified = GATES.filter((g) => g.progress >= 0.6).length;
+function GateDetail({ gate, locked }: { gate: JannahGate; locked: boolean }) {
+  const j = useJannah();
+  const st = j.stats(gate.id);
+  const isTarget = j.targetGate === gate.id;
+  const fade = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: true }).start();
+  }, [gate.id, fade]);
 
   return (
-    <Screen>
-      <AppHeader back subtitle="The 8 Gates" right={<Pill label={`${USER.noorToday} Noor`} tone="gold" icon="weather-night" />} />
-
-      <Card variant="raised" style={{ gap: space.md }}>
-        <Pill label="Eternal abode" tone="emerald" icon="circle-medium" />
-        <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
-        <Quote
-          text="And march forth in the way of forgiveness from your Lord, and for Paradise as wide as the heavens and the earth..."
-          source="Surah Ali ’Imran (3:133)"
-        />
-        <Inset>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T v="bodySm" color={colors.textMuted}>Cumulative horizon key</T>
-            <T v="labelMd" color={colors.gold}>{fortified} Gates fortified</T>
+    <Animated.View style={{ gap: space.md, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+      <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: `${gate.color}66` }}>
+        <LinearGradient colors={[`${gate.color}40`, '#111A2E', colors.void]} style={{ padding: space.lg, gap: space.md }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Pill label={BASIS_LABEL[gate.basis]} tone={gate.basis === 'scholarly' ? 'neutral' : 'emerald'} icon={gate.basis === 'scholarly' ? 'school-outline' : 'check-decagram'} />
+              <T v="headlineLg">{gate.name}</T>
+              <T v="bodySm" color={colors.textMuted}>{gate.meaning}</T>
+            </View>
+            <T v="arabic" color={gate.color} style={{ fontSize: 22, lineHeight: 34 }}>{gate.ar}</T>
           </Row>
-          <ProgressBar value={0.68} tone="mixed" />
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T v="bodySm" color={colors.textMuted}>Dunya strides</T>
-            <T v="bodySm" color={colors.textMuted}>68% attuned</T>
+          <Quote text={gate.hadith.text} source={gate.hadith.source} />
+          <T v="bodySm" color={colors.textMuted}>{gate.about}</T>
+
+          <Row gap={12}>
+            <Ring value={st.todayTotal ? st.todayDone / st.todayTotal : 0} size={78} stroke={7}>
+              <T v="headlineSm">{st.todayDone}/{st.todayTotal}</T>
+            </Ring>
+            <View style={{ flex: 1, gap: 6 }}>
+              <T v="labelXs" color={colors.textMuted}>Deeds done today</T>
+              <Row gap={14}>
+                <Row gap={4}>
+                  <Icon name="fire" size={16} color="#FB923C" />
+                  <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{st.streak} day streak</T>
+                </Row>
+              </Row>
+              <T v="bodySm" color={colors.textMuted}>{st.daysActive} days of striving · {st.totalDeeds} deeds logged</T>
+            </View>
           </Row>
-        </Inset>
-      </Card>
 
-      <SectionHeader title="Sacred Thresholds" subtitle="Consistency tracking for each divine gateway" right={<PremiumBadge feature="jannahGateDetails" />} />
+          {isTarget ? (
+            <Inset style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="target" size={18} color={gate.color} />
+              <T v="bodySm" style={{ flex: 1 }}>This is your target gate. Its deeds show on Home each day.</T>
+              <Pressable onPress={() => (locked ? openPaywall('jannah') : j.setTargetGate(null))}>
+                <T v="labelMd" color={colors.textMuted}>Clear</T>
+              </Pressable>
+            </Inset>
+          ) : (
+            <GoldButton label={`Target ${gate.name}`} icon="target" onPress={() => (locked ? openPaywall('jannah') : j.setTargetGate(gate.id))} />
+          )}
+        </LinearGradient>
+      </View>
 
-      {(full ? GATES : GATES.slice(0, FREE_GATES)).map((g) => (
-        <GateCard key={g.id} gate={g} />
-      ))}
+      <SectionHeader title="Deeds that open this gate" subtitle="Tap to mark done today" />
+      <View style={{ gap: 10 }}>
+        {gate.deeds.map((d) => (
+          <DeedRow key={d.id} gate={gate} deed={d} locked={locked} />
+        ))}
+      </View>
+    </Animated.View>
+  );
+}
 
-      {!full ? (
-        <LockedSection
-          feature="jannahGateDetails"
-          title={`${GATES.length - FREE_GATES} more gates`}
-          description={GATES.slice(FREE_GATES).map((g) => g.name).join(' · ')}
-        >
-          {null}
-        </LockedSection>
+export default function JannahScreen() {
+  const { hasAccess } = useEntitlement();
+  const locked = !hasAccess('jannah');
+  const j = useJannah();
+  const insets = useSafeAreaInsets();
+  const [selected, setSelected] = useState(j.targetGate ?? GATES_OF_JANNAH[0].id);
+  const picked = useRef(false);
+  // Saved target loads asynchronously; open it unless the user already picked a gate.
+  useEffect(() => {
+    if (j.targetGate && !picked.current) setSelected(j.targetGate);
+  }, [j.targetGate]);
+  const gate = gateById(selected) ?? GATES_OF_JANNAH[0];
+  const target = j.targetGate ? gateById(j.targetGate) : null;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <Pill label="Tariq+" tone="gold" icon="star-four-points" />} />
+
+        <View style={{ gap: 6 }}>
+          <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
+          <T v="bodySm" color={colors.textMuted}>
+            “Paradise has eight gates” (Bukhari 3257). Choose the gate you long for, and walk toward it with the deeds the Prophet (peace be upon him) tied to it.
+          </T>
+        </View>
+
+        {/* Gate grid */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
+          {GATES_OF_JANNAH.map((g) => {
+            const st = j.stats(g.id);
+            return (
+              <GateArch
+                key={g.id}
+                gate={g}
+                width={62}
+                open={g.id === selected}
+                targeted={g.id === j.targetGate}
+                light={Math.min(1, st.daysActive / 30)}
+                onPress={() => {
+                  picked.current = true;
+                  setSelected(g.id);
+                }}
+              />
+            );
+          })}
+        </View>
+
+        {target && target.id !== selected ? (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSelected(target.id)}>
+            <Icon name="target" size={20} color={target.color} />
+            <T v="bodySm" style={{ flex: 1 }}>Your target: <T v="bodySm" color={target.color} style={{ fontFamily: fonts.semibold }}>{target.name}</T></T>
+            <Icon name="chevron-right" size={18} color={colors.textFaint} />
+          </Card>
+        ) : null}
+
+        <View style={{ opacity: locked ? 0.55 : 1 }}>
+          <GateDetail gate={gate} locked={locked} />
+          {locked ? (
+            // Blur the lower part so free users see the shape of it, not the full detail.
+            <BlurView intensity={18} tint="dark" style={{ position: 'absolute', left: -8, right: -8, top: 260, bottom: 0, borderRadius: radius.lg }} />
+          ) : null}
+        </View>
+
+        <Card variant="gold">
+          <Row gap={8}>
+            <Icon name="key-variant" size={18} color={colors.gold} />
+            <T v="headlineSm">The key to all eight</T>
+          </Row>
+          <Quote text={ALL_GATES_KEY.text} source={ALL_GATES_KEY.source} />
+        </Card>
+
+        <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
+          Hadith references compiled for guidance. Please confirm details with a qualified scholar. Only four gates are named together in Sahih hadith; others are described in hadith or named by scholars.
+        </T>
+        {locked ? <View style={{ height: 120 }} /> : null}
+      </Screen>
+
+      {locked ? (
+        <View style={{ position: 'absolute', left: space.margin, right: space.margin, bottom: insets.bottom + 12 }}>
+          <Card variant="gold" style={{ gap: 10, backgroundColor: 'rgba(16,27,49,0.97)' }}>
+            <Row gap={10}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="lock" size={20} color={colors.gold} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T v="headlineSm">Unlock the Gates of Jannah</T>
+                <T v="bodySm" color={colors.textMuted}>Target a gate, track its deeds daily and build your streak.</T>
+              </View>
+            </Row>
+            <GoldButton label={`Start ${TRIAL_DAYS}-day free trial`} icon="star-four-points" onPress={() => openPaywall('jannah')} />
+          </Card>
+        </View>
       ) : null}
-
-      <SectionHeader title="Garden of Deeds" subtitle="Trees planted and springs unfurled by today’s devotion" right={<Pill label="Live realm" tone="emerald" />} />
-      <Row gap={12}>
-        <Card style={{ flex: 1 }}>
-          <T v="labelXs" color={colors.emeraldBright}>Date palms</T>
-          <T v="headlineLg">14 Trees</T>
-          <T v="bodySm" color={colors.textMuted}>+3 from morning tasbih</T>
-        </Card>
-        <Card style={{ flex: 1 }}>
-          <T v="labelXs" color={colors.emeraldBright}>Salsabil springs</T>
-          <T v="headlineLg" color={colors.emeraldBright}>2 Springs</T>
-          <T v="bodySm" color={colors.textMuted}>Fed by ayah reflections</T>
-        </Card>
-      </Row>
-
-      <GoldButton label="Explore Deeds of Light" icon="key-variant" onPress={() => router.push('/deeds')} />
-    </Screen>
+    </View>
   );
 }

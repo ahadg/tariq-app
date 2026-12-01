@@ -13,6 +13,8 @@ import { usePrayers } from '@/data/PrayerContext';
 import { MOSQUES, useSocial } from '@/data/social';
 import { AZKAR } from '@/data/azkar';
 import { useDevotion } from '@/data/DevotionContext';
+import { gateById } from '@/data/gates';
+import { useJannah } from '@/data/JannahContext';
 import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
@@ -31,7 +33,7 @@ const FEATURED: Action[] = [
 ];
 
 const ACTIONS: Action[] = [
-  { icon: 'mosque', label: 'Jannah', href: '/jannah', color: '#A78BFA' },
+  { icon: 'gate', label: 'Jannah', href: '/jannah', color: '#A78BFA', feature: 'jannah' },
   { icon: 'compass-outline', label: 'Qibla', href: '/prayer', color: '#60A5FA' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
   { icon: 'map-marker-radius-outline', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } }, color: '#2DD4BF' },
@@ -95,6 +97,9 @@ export default function Home() {
   const { people, posts, threads } = useSocial();
   const [mood, setMood] = useState<(typeof MOODS)[number]>('Neutral');
   const devotion = useDevotion();
+  const jannah = useJannah();
+  const targetGate = jannah.targetGate ? gateById(jannah.targetGate) : undefined;
+  const targetStats = targetGate ? jannah.stats(targetGate.id) : undefined;
   const lastSurah = devotion.lastRead ? surahByNumber(devotion.lastRead.surah) : null;
   const azkarNow = AZKAR.find((c) => c.id === (now.getHours() < 12 ? 'morning' : now.getHours() < 20 ? 'evening' : 'sleep'))!;
   const azkarNowProgress = devotion.categoryProgress(azkarNow.id);
@@ -438,11 +443,22 @@ export default function Home() {
 
       <Card variant="gold" onPress={() => router.push('/jannah')} style={{ gap: 8 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <T v="headlineSm">Gates of Jannah</T>
-          <Icon name="chevron-right" size={20} color={colors.gold} />
+          <Row gap={8}>
+            <Icon name="gate" size={20} color={targetGate?.color ?? colors.gold} />
+            <T v="headlineSm">{targetGate ? targetGate.name : 'Gates of Jannah'}</T>
+          </Row>
+          {hasAccess('jannah') ? <Icon name="chevron-right" size={20} color={colors.gold} /> : <Pill label="Tariq+" tone="gold" icon="lock" />}
         </Row>
-        <ProgressBar value={0.68} tone="mixed" />
-        <T v="bodySm" color={colors.textMuted}>5 of 8 gates fortified · 68% attuned</T>
+        {targetGate ? (
+          <>
+            <ProgressBar value={targetStats && targetStats.todayTotal ? targetStats.todayDone / targetStats.todayTotal : 0} tone="mixed" />
+            <T v="bodySm" color={colors.textMuted}>
+              Today {targetStats?.todayDone}/{targetStats?.todayTotal} deeds · {targetStats?.streak} day streak
+            </T>
+          </>
+        ) : (
+          <T v="bodySm" color={colors.textMuted}>Choose a gate to aim for and do the deeds that open it.</T>
+        )}
       </Card>
     </Screen>
   );

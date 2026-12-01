@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrayerProvider } from '@/data/PrayerContext';
 import { SocialProvider } from '@/data/social';
 import { DevotionProvider } from '@/data/DevotionContext';
+import { JannahProvider } from '@/data/JannahContext';
 import { EntitlementProvider } from '@/premium/EntitlementContext';
 import { colors } from '@/theme/tokens';
 
@@ -38,17 +39,18 @@ export default function RootLayout() {
        <PrayerProvider>
        <SocialProvider>
        <DevotionProvider>
+       <JannahProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
           {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
+          <Stack.Screen name="jannah" />
           <Stack.Screen name="deeds" />
           <Stack.Screen name="garden" />
           <Stack.Screen name="suhbah" />
           <Stack.Screen name="companion/[id]" />
           {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}
           <Stack.Screen name="tasbih" />
-          <Stack.Screen name="jannah" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="quran/index" />
@@ -57,6 +59,7 @@ export default function RootLayout() {
           <Stack.Screen name="azkar/[id]" />
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         </Stack>
+       </JannahProvider>
        </DevotionProvider>
        </SocialProvider>
        </PrayerProvider>

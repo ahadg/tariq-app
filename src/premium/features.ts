@@ -8,7 +8,6 @@ export const FEATURES = {
   home: { tier: 'free', title: 'Soul’s Journey' },
   prayer: { tier: 'free', title: 'Prayer' },
   tasbih: { tier: 'free', title: 'Tasbih' },
-  jannahOverview: { tier: 'free', title: '8 Gates overview' },
   profileBasic: { tier: 'free', title: 'Profile' },
   calendar: { tier: 'free', title: 'Hijri calendar & Islamic events' },
   feed: { tier: 'free', title: 'Daily posts' },
@@ -18,7 +17,7 @@ export const FEATURES = {
   azkar: { tier: 'free', title: 'Azkar with daily progress' },
 
   // Paid (Tariq+) features
-  jannahGateDetails: { tier: 'premium', title: 'Detailed gate tracking' },
+  jannah: { tier: 'premium', title: 'Gates of Jannah' },
   deeds: { tier: 'premium', title: 'Deeds of Light' },
   garden: { tier: 'premium', title: 'Garden of Istighfar' },
   suhbah: { tier: 'premium', title: 'Suhbah companions' },

@@ -11,7 +11,7 @@ const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: st
   { icon: 'flower-tulip-outline', title: 'Garden of Istighfar', body: 'Grow a garden of light with every istighfar.' },
   { icon: 'account-group-outline', title: 'Suhbah companions', body: 'Circles, accountability partners and du’a.' },
   { icon: 'map-marker-radius-outline', title: 'Full nearby discovery', body: 'See every Muslim nearby and filter by distance.' },
-  { icon: 'gate', title: 'Full 8 Gates tracking', body: 'Detailed progress for every gate of Jannah.' },
+  { icon: 'gate', title: 'Gates of Jannah', body: 'Target a gate and do the deeds tied to it every day.' },
   { icon: 'book-lock-outline', title: 'Qada ledger & Wasiyyah', body: 'Track missed prayers and prepare your will.' },
 ];
 

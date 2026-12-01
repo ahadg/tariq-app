@@ -21,7 +21,7 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
 | `/tasbih` (opened from Home quick actions) | tasbih_remembrance_counter | Free |
-| `/jannah` (opened from Home quick actions) | the_8_gates_of_jannah (2 gates free, the other 6 locked) | Free + Tariq+ |
+| `/jannah` (opened from Home quick actions) | Rebuilt: 8 animated gates, target a gate, daily deeds with hadith sources, streaks. Free users see a dimmed/blurred preview with a lock | Tariq+ |
 | `/profile` (Me tab) | profile_spiritual_ledger (Qada, Wasiyyah and analytics locked) | Free + Tariq+ |
 | `/deeds` | deeds_of_light_jannah_keys | Tariq+ |
 | `/garden` | rawdah_quest_the_garden_of_istighfar_light | Tariq+ |
@@ -61,3 +61,12 @@ The Hijri dates use a tabular calendar in `src/lib/hijri.ts`, which can be about
   - Font: Amiri Quran (OFL), needed for the Uthmani small high marks.
 - **Recitation streams** from `EXPO_PUBLIC_QURAN_AUDIO_BASE_URL`, which defaults to the public islamic.network CDN, using the layout `<base>/<bitrate>/<reciter>/<globalAyah>.mp3`. To use your own server, set that env var and host files with the same layout. Reciters are listed in `src/config.ts`.
 - **Offline:** "Download surah" saves each ayah's mp3 under the app's documents folder (`src/lib/recitation.ts`), and playback uses the local file when it's there. This only works in the mobile app; web always streams.
+
+## Gates of Jannah
+
+The gates and deeds live in `src/data/gates.ts`, and tracking lives in `src/data/JannahContext.tsx`. Each gate is marked with how well its name is attested:
+- **Named in Sahih hadith:** as-Salah, al-Jihad, ar-Rayyan and as-Sadaqah (Bukhari 1897, Muslim 1027).
+- **Described in hadith:** al-Ayman (Bukhari 4712) and the parent as "the middle gate" (Tirmidhi 1900).
+- **Named by scholars:** al-Kazimin al-Ghayz and al-Hajj.
+
+The hadith references were compiled for guidance and **should be checked by a qualified scholar before release**.
