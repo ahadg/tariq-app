@@ -17,6 +17,8 @@ import { gateById } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
 import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
+import { reflectionOfTheDay } from '@/data/reflections';
+import { Stars } from '@/components/Ambient';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import type { FeatureId } from '@/premium/features';
@@ -33,8 +35,12 @@ const FEATURED: Action[] = [
 ];
 
 const ACTIONS: Action[] = [
+  { icon: 'weather-night', label: 'Sakinah', href: '/sakinah', color: '#818CF8' },
+  { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
   { icon: 'gate', label: 'Jannah', href: '/jannah', color: '#A78BFA', feature: 'jannah' },
   { icon: 'compass-outline', label: 'Qibla', href: '/prayer', color: '#60A5FA' },
+  { icon: 'sleep', label: 'Sleep', href: { pathname: '/sakinah', params: { mood: 'sleep' } }, color: '#C4B5FD' },
+  { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
   { icon: 'map-marker-radius-outline', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } }, color: '#2DD4BF' },
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
@@ -61,8 +67,6 @@ function ActionTile({ a, locked, tall }: { a: Action; locked?: boolean; tall?: b
   );
 }
 
-// Ayah of the day: references into the bundled Quran text.
-const AYAHS: [number, number][] = [[94, 5], [13, 28], [57, 4], [2, 152], [2, 153], [20, 114], [2, 286], [39, 53], [65, 3], [3, 139]];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -108,11 +112,8 @@ export default function Home() {
   const hijri = useMemo(() => toHijri(today), [today]);
   const events = useMemo(() => upcomingEvents(today, 6), [today]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3 + i)), [today]);
-  const [ayahSurah, ayahNum] = AYAHS[Math.floor(today.getTime() / 86400000) % AYAHS.length];
-  const ayah = useMemo(() => {
-    const a = getAyah(ayahSurah, ayahNum);
-    return { ar: a?.ar ?? '', en: a?.en ?? '', ref: `${surahByNumber(ayahSurah).name} ${ayahSurah}:${ayahNum}` };
-  }, [ayahSurah, ayahNum]);
+  const reflection = useMemo(() => reflectionOfTheDay(today), [today]);
+  const reflectionAyah = useMemo(() => getAyah(reflection.ref[0], reflection.ref[1]) ?? { ar: '', en: '' }, [reflection]);
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const fastToday = sunnahFast(today);
   const fastTomorrow = sunnahFast(tomorrow);
@@ -272,15 +273,25 @@ export default function Home() {
         </T>
       </Card>
 
-      {/* Ayah of the day */}
-      <Card variant="gold" style={{ gap: space.md }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Pill label="Ayah of the day" tone="gold" icon="book-open-variant" />
-          <Icon name="share-variant-outline" size={18} color={colors.textMuted} />
-        </Row>
-        <T v="quran" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 26, lineHeight: 52 }}>{ayah.ar}</T>
-        <Quote text={ayah.en} source={ayah.ref} />
-      </Card>
+      {/* Dunya & Akhirah: reflection of the day */}
+      <Pressable onPress={() => router.push({ pathname: '/akhirah', params: { id: reflection.id } })}>
+        <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.goldStroke }}>
+          <LinearGradient colors={reflection.theme.colors} style={{ padding: space.lg, gap: 12 }}>
+            <Stars count={12} />
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Pill label="Reflection of the day" tone="gold" icon="timer-sand" />
+              <T v="labelMd" color={colors.textMuted}>{reflection.theme.title}</T>
+            </Row>
+            <T v="quran" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 24, lineHeight: 48 }} numberOfLines={3}>{reflectionAyah.ar}</T>
+            <T v="quote" color={colors.text} numberOfLines={3}>“{reflectionAyah.en}”</T>
+            <T v="bodySm" color={colors.textMuted} numberOfLines={2}>{reflection.reminder}</T>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T v="labelMd" color={colors.gold}>{surahByNumber(reflection.ref[0]).name} {reflection.ref[0]}:{reflection.ref[1]}</T>
+              <T v="labelMd" color={colors.emeraldBright}>Reflect ›</T>
+            </Row>
+          </LinearGradient>
+        </View>
+      </Pressable>
 
       {/* Hijri calendar strip */}
       <SectionHeader

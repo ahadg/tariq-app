@@ -51,6 +51,8 @@ export default function RootLayout() {
           <Stack.Screen name="companion/[id]" />
           {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}
           <Stack.Screen name="tasbih" />
+          <Stack.Screen name="akhirah" />
+          <Stack.Screen name="sakinah" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="quran/index" />

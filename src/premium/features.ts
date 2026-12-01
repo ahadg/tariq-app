@@ -15,6 +15,8 @@ export const FEATURES = {
   nearby: { tier: 'free', title: 'Nearby friends (3 closest)' },
   quran: { tier: 'free', title: 'Quran reader, bookmarks & favorites' },
   azkar: { tier: 'free', title: 'Azkar with daily progress' },
+  akhirah: { tier: 'free', title: 'Dunya & Akhirah reflections' },
+  sakinah: { tier: 'free', title: 'Sakinah: free tracks & breathing' },
 
   // Paid (Tariq+) features
   jannah: { tier: 'premium', title: 'Gates of Jannah' },
@@ -24,6 +26,7 @@ export const FEATURES = {
   companionProfile: { tier: 'premium', title: 'Companion ledgers & chat' },
   nearbyUnlimited: { tier: 'premium', title: 'Full nearby discovery' },
   khatamPlan: { tier: 'premium', title: 'Khatam Quran reading plans' },
+  sakinahFull: { tier: 'premium', title: 'All Sakinah tracks' },
   advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
 

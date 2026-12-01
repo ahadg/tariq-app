@@ -15,16 +15,18 @@ export function Icon({ name, size = 20, color = colors.text }: { name: IconName;
 
 /* ---------- Layout ---------- */
 
-export function Screen({ children, scroll = true, padded = true }: { children: ReactNode; scroll?: boolean; padded?: boolean }) {
+export function Screen({ children, scroll = true, padded = true, transparent = false }: { children: ReactNode; scroll?: boolean; padded?: boolean; /** let an animated background behind the screen show through */ transparent?: boolean }) {
   const insets = useSafeAreaInsets();
   const content = padded ? { paddingHorizontal: space.margin, paddingBottom: space.xl + 16 } : undefined;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.void }}>
-      <LinearGradient
-        colors={['#101B31', colors.void, colors.void]}
-        locations={[0, 0.45, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={{ flex: 1, backgroundColor: transparent ? 'transparent' : colors.void }}>
+      {transparent ? null : (
+        <LinearGradient
+          colors={['#101B31', colors.void, colors.void]}
+          locations={[0, 0.45, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {scroll ? (
         <ScrollView
           contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content]}

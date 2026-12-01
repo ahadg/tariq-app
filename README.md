@@ -18,6 +18,8 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/messages` (Messages tab) + `/chat/[id]` | New: conversations and 1:1 chat | Free |
 | `/quran`, `/quran/[surah]` | New: Surah / Juz / Favorites index of all 114 surahs; reader with the full bundled text, recitation audio, bookmarks & last read. | Free (Khatam reading plan is Tariq+) |
 | `/azkar`, `/azkar/[id]` | New: 8 azkar categories with daily progress, tap-to-count and favorites | Free |
+| `/akhirah` | New: Dunya & Akhirah reflections (ayah + meaning + reminder + prompt, audio), "Two lives" animation. Daily reflection card on Home | Free |
+| `/sakinah` | New: Sleep / Calm / Anxiety / Motivation / Naat listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
 | `/tasbih` (opened from Home quick actions) | tasbih_remembrance_counter | Free |
@@ -70,3 +72,7 @@ The gates and deeds live in `src/data/gates.ts`, and tracking lives in `src/data
 - **Named by scholars:** al-Kazimin al-Ghayz and al-Hajj.
 
 The hadith references were compiled for guidance and **should be checked by a qualified scholar before release**.
+
+## Sakinah audio
+
+Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitation server as the reader. **Naats and nasheeds are placeholders.** Add a `url` to each one with licensed, voice-only audio (or your own recordings) before release. Until then they show a "Soon" badge. No instrumental music is used.
