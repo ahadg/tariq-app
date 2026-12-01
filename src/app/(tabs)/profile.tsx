@@ -37,7 +37,7 @@ export default function Profile() {
 
   return (
     <Screen>
-      <AppHeader subtitle="Spiritual Ledger" right={<View />} />
+      <AppHeader back subtitle="Spiritual Ledger" right={<View />} />
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>

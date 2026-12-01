@@ -9,6 +9,7 @@ const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: st
   { icon: 'key-variant', title: 'Deeds of Light', body: 'Daily sunnah deeds, sin-erasers and gate quests.' },
   { icon: 'flower-tulip-outline', title: 'Garden of Istighfar', body: 'Grow a garden of light with every istighfar.' },
   { icon: 'account-group-outline', title: 'Suhbah companions', body: 'Circles, accountability partners and du’a.' },
+  { icon: 'map-marker-radius-outline', title: 'Full nearby discovery', body: 'See every Muslim nearby and filter by distance.' },
   { icon: 'gate', title: 'Full 8 Gates tracking', body: 'Detailed progress for every gate of Jannah.' },
   { icon: 'book-lock-outline', title: 'Qada ledger & Wasiyyah', body: 'Track missed prayers and prepare your will.' },
 ];
@@ -47,7 +48,7 @@ export default function Paywall() {
       </Card>
 
       <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>
-        Prayer times, tasbih and your daily journey stay free forever.
+        Prayer times, tasbih, the Hijri calendar, daily posts and messages stay free forever.
       </T>
 
       {status === 'free' ? (

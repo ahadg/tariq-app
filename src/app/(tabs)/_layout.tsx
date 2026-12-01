@@ -5,9 +5,9 @@ import { colors, fonts } from '@/theme/tokens';
 const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'Tariq', icon: 'compass-outline' },
   { name: 'prayer', title: 'Prayer', icon: 'clock-outline' },
+  { name: 'ummah', title: 'Ummah', icon: 'account-group-outline' },
   { name: 'tasbih', title: 'Tasbih', icon: 'fingerprint' },
   { name: 'jannah', title: 'Jannah', icon: 'mosque' },
-  { name: 'profile', title: 'Profile', icon: 'account-outline' },
 ];
 
 export default function TabsLayout() {
@@ -32,6 +32,8 @@ export default function TabsLayout() {
           options={{ title: t.title, tabBarIcon: ({ color }) => <Icon name={t.icon} size={22} color={color as string} /> }}
         />
       ))}
+      {/* Profile lives in the tab group but is opened from the avatar in the Home / Ummah headers. */}
+      <Tabs.Screen name="profile" options={{ href: null }} />
     </Tabs>
   );
 }

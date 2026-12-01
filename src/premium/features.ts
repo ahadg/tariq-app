@@ -10,6 +10,10 @@ export const FEATURES = {
   tasbih: { tier: 'free', title: 'Tasbih' },
   jannahOverview: { tier: 'free', title: '8 Gates overview' },
   profileBasic: { tier: 'free', title: 'Profile' },
+  calendar: { tier: 'free', title: 'Hijri calendar & Islamic events' },
+  feed: { tier: 'free', title: 'Daily posts' },
+  messages: { tier: 'free', title: 'Messages with friends' },
+  nearby: { tier: 'free', title: 'Nearby friends (3 closest)' },
 
   // Paid (Tariq+) features
   jannahGateDetails: { tier: 'premium', title: 'Detailed gate tracking' },
@@ -17,6 +21,7 @@ export const FEATURES = {
   garden: { tier: 'premium', title: 'Garden of Istighfar' },
   suhbah: { tier: 'premium', title: 'Suhbah companions' },
   companionProfile: { tier: 'premium', title: 'Companion ledgers & chat' },
+  nearbyUnlimited: { tier: 'premium', title: 'Full nearby discovery' },
   advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
 

@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrayerProvider } from '@/data/PrayerContext';
+import { SocialProvider } from '@/data/social';
 import { EntitlementProvider } from '@/premium/EntitlementContext';
 import { colors } from '@/theme/tokens';
 
@@ -32,6 +33,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <EntitlementProvider>
        <PrayerProvider>
+       <SocialProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
@@ -40,8 +42,12 @@ export default function RootLayout() {
           <Stack.Screen name="garden" />
           <Stack.Screen name="suhbah" />
           <Stack.Screen name="companion/[id]" />
+          {/* Free stack screens */}
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         </Stack>
+       </SocialProvider>
        </PrayerProvider>
       </EntitlementProvider>
     </SafeAreaProvider>

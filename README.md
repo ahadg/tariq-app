@@ -11,11 +11,14 @@ npx expo start        # then press i (iOS), a (Android) or w (web)
 
 | Route | Stitch source | Tier |
 |---|---|---|
-| `/` (Tariq tab) | the_soul_s_journey_grave_of_light, plus the banner and mood row from dynamic_island_the_mortal_path | Free |
+| `/` (Tariq tab) | New dashboard: next-prayer countdown, Hijri date, quick actions, ayah of the day, calendar strip, upcoming events, progress, nearby friends, latest post. The_soul_s_journey content sits below. | Free |
+| `/ummah` (Ummah tab) | New: daily posts (1 a day), nearby friends & masjids, messages | Free (3 nearest people) + Tariq+ (full nearby) |
+| `/chat/[id]` | New: 1:1 chat | Free |
+| `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
 | `/tasbih` | tasbih_remembrance_counter | Free |
 | `/jannah` | the_8_gates_of_jannah (2 gates free, the other 6 locked) | Free + Tariq+ |
-| `/profile` | profile_spiritual_ledger (Qada, Wasiyyah and analytics locked) | Free + Tariq+ |
+| `/profile` (opened from the avatar) | profile_spiritual_ledger (Qada, Wasiyyah and analytics locked) | Free + Tariq+ |
 | `/deeds` | deeds_of_light_jannah_keys | Tariq+ |
 | `/garden` | rawdah_quest_the_garden_of_istighfar_light | Tariq+ |
 | `/suhbah` | suhbah_spiritual_companions | Tariq+ |
@@ -44,4 +47,4 @@ src/data/         mock data + in-memory prayer log
 src/premium/      tier map, entitlement state, gate components
 ```
 
-All data is currently mock. Prayer times, Qibla and persistence are marked as next steps.
+The Hijri dates use a tabular calendar in `src/lib/hijri.ts`, which can be about ±1 day off from moon sighting. Everything else (prayer times, people, posts, messages) is mock data in `src/data/`. Prayer times, Qibla and persistence are marked as next steps.

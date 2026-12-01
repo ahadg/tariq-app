@@ -4,6 +4,7 @@ import { Switch, View } from 'react-native';
 import { PrayerRow } from '@/components/PrayerRow';
 import { AppHeader, Card, GoldButton, IconButton, Icon, Inset, Pill, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
+import { formatHijri, toHijri } from '@/lib/hijri';
 import { usePrayers } from '@/data/PrayerContext';
 import { colors, space } from '@/theme/tokens';
 
@@ -16,7 +17,7 @@ export default function PrayerScreen() {
       <AppHeader subtitle="Tariq Liturgy" />
 
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Pill label={USER.hijri} tone="gold" />
+        <Pill label={formatHijri(toHijri(new Date()))} tone="gold" />
         <Row gap={4}>
           <Icon name="map-marker-outline" size={14} color={colors.emeraldBright} />
           <T v="labelMd" color={colors.emeraldBright}>{USER.city}</T>
