@@ -1,16 +1,20 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { Icon, type IconName } from '@/components/ui';
+import { useSocial } from '@/data/social';
 import { colors, fonts } from '@/theme/tokens';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'Tariq', icon: 'compass-outline' },
   { name: 'prayer', title: 'Prayer', icon: 'clock-outline' },
   { name: 'ummah', title: 'Ummah', icon: 'account-group-outline' },
-  { name: 'tasbih', title: 'Tasbih', icon: 'fingerprint' },
-  { name: 'jannah', title: 'Jannah', icon: 'mosque' },
+  { name: 'messages', title: 'Messages', icon: 'message-text-outline' },
+  { name: 'profile', title: 'Me', icon: 'account-circle-outline' },
 ];
 
 export default function TabsLayout() {
+  const { threads } = useSocial();
+  const unread = threads.reduce((a, t) => a + t.unread, 0);
+
   return (
     <Tabs
       screenOptions={{
@@ -22,6 +26,7 @@ export default function TabsLayout() {
           borderTopColor: colors.glassStroke,
         },
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
+        tabBarBadgeStyle: { backgroundColor: colors.ember, fontSize: 10 },
         sceneStyle: { backgroundColor: colors.void },
       }}
     >
@@ -29,11 +34,13 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={t.name}
           name={t.name}
-          options={{ title: t.title, tabBarIcon: ({ color }) => <Icon name={t.icon} size={22} color={color as string} /> }}
+          options={{
+            title: t.title,
+            tabBarIcon: ({ color }) => <Icon name={t.icon} size={22} color={color as string} />,
+            tabBarBadge: t.name === 'messages' && unread ? unread : undefined,
+          }}
         />
       ))}
-      {/* Profile lives in the tab group but is opened from the avatar in the Home / Ummah headers. */}
-      <Tabs.Screen name="profile" options={{ href: null }} />
     </Tabs>
   );
 }

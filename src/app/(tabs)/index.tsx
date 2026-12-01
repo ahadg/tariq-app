@@ -22,20 +22,42 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
-const ACTIONS: { icon: IconName; label: string; href: Href; feature?: FeatureId }[] = [
-  { icon: 'book-open-page-variant', label: 'Quran', href: '/quran' },
-  { icon: 'hands-pray', label: 'Azkar', href: '/azkar' },
-  { icon: 'compass-outline', label: 'Qibla', href: '/prayer' },
-  { icon: 'fingerprint', label: 'Tasbih', href: '/tasbih' },
-  { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar' },
-  { icon: 'mosque', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } } },
-  { icon: 'account-group-outline', label: 'Ummah', href: '/ummah' },
-  { icon: 'gate', label: '8 Gates', href: '/jannah' },
-  { icon: 'key-variant', label: 'Deeds', href: '/deeds', feature: 'deeds' },
-  { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', feature: 'garden' },
-  { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', feature: 'suhbah' },
-  { icon: 'book-check-outline', label: 'Khatam', href: '/quran', feature: 'khatamPlan' },
+type Action = { icon: IconName; label: string; href: Href; color: string; feature?: FeatureId };
+
+/** Shown beside the Tasbih tile in the first row. */
+const FEATURED: Action[] = [
+  { icon: 'book-open-page-variant', label: 'Quran', href: '/quran', color: '#F5C869' },
+  { icon: 'hands-pray', label: 'Azkar', href: '/azkar', color: '#4EDEA3' },
 ];
+
+const ACTIONS: Action[] = [
+  { icon: 'mosque', label: 'Jannah', href: '/jannah', color: '#A78BFA' },
+  { icon: 'compass-outline', label: 'Qibla', href: '/prayer', color: '#60A5FA' },
+  { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
+  { icon: 'map-marker-radius-outline', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } }, color: '#2DD4BF' },
+  { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
+  { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', color: '#F472B6', feature: 'garden' },
+  { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
+  { icon: 'book-check-outline', label: 'Khatam', href: '/quran', color: '#60A5FA', feature: 'khatamPlan' },
+];
+
+function ActionTile({ a, locked, tall }: { a: Action; locked?: boolean; tall?: boolean }) {
+  return (
+    <Pressable onPress={() => router.push(a.href)} style={({ pressed }) => ({ flex: tall ? 1 : undefined, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ flex: tall ? 1 : undefined, alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.glass1, borderWidth: 1, borderColor: colors.glassStroke }}>
+        <View style={{ width: tall ? 46 : 38, height: tall ? 46 : 38, borderRadius: 14, backgroundColor: `${a.color}26`, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={a.icon} size={tall ? 26 : 22} color={a.color} />
+        </View>
+        <T v="labelMd">{a.label}</T>
+        {locked ? (
+          <View style={{ position: 'absolute', top: 6, right: 6 }}>
+            <Icon name="lock" size={11} color={colors.gold} />
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
 
 // Ayah of the day: references into the bundled Quran text.
 const AYAHS: [number, number][] = [[94, 5], [13, 28], [57, 4], [2, 152], [2, 153], [20, 114], [2, 286], [39, 53], [65, 3], [3, 139]];
@@ -105,16 +127,15 @@ export default function Home() {
   return (
     <Screen>
       {/* Header */}
-      <Row style={{ justifyContent: 'space-between', paddingVertical: space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.navigate('/profile')}>
-          <Avatar name="The Traveler" size={42} />
+          <Avatar name="The Traveler" size={38} />
         </Pressable>
         <View style={{ alignItems: 'center' }}>
-          <T v="arabic" color={colors.gold} style={{ fontSize: 26, lineHeight: 36 }}>طَرِيق</T>
-          <T v="labelXs" color={colors.textMuted}>The Road to Jannah</T>
+          <T v="arabic" color={colors.gold} style={{ fontSize: 24, lineHeight: 32 }}>طَرِيق</T>
         </View>
         <View>
-          <IconButton icon="bell-outline" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'messages' } })} />
+          <IconButton icon="bell-outline" onPress={() => router.navigate('/messages')} />
           {unread ? (
             <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ember, alignItems: 'center', justifyContent: 'center' }}>
               <T v="labelXs" style={{ fontSize: 10 }}>{unread}</T>
@@ -123,87 +144,86 @@ export default function Home() {
         </View>
       </Row>
 
-      {/* Hero: greeting, dates, next prayer countdown */}
+      {/* Compact hero: greeting, dates, next prayer, today's prayers */}
       <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.goldStroke }}>
-        <LinearGradient colors={['#2A2140', '#14213D', '#0B1528']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: space.lg, gap: space.md }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <LinearGradient colors={['#2A2140', '#14213D', '#0B1528']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingHorizontal: space.md, paddingVertical: 14, gap: 12 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
-              <T v="bodyMd" color={colors.textMuted}>{greeting},</T>
-              <T v="headlineMd">{USER.name}</T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{greeting}, <T v="bodySm" style={{ fontFamily: fonts.semibold }}>{USER.name}</T></T>
+              <T v="labelMd" color={colors.gold} numberOfLines={1}>
+                {hijri.day} {HIJRI_MONTHS[hijri.month - 1].en} {hijri.year} · {now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · {USER.city.split(',')[0]}
+              </T>
             </View>
-            <Pill label={`${USER.noorToday} Noor`} tone="gold" icon="star-four-points" />
-          </Row>
-          <Row gap={10} style={{ flexWrap: 'wrap' }}>
-            <Pill label={`${hijri.day} ${HIJRI_MONTHS[hijri.month - 1].en} ${hijri.year}`} tone="gold" icon="moon-waxing-crescent" />
-            <Pill label={now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} tone="neutral" icon="calendar-outline" />
-            <Pill label={USER.city} tone="emerald" icon="map-marker-outline" />
+            <Pill label={`${USER.noorToday}`} tone="gold" icon="star-four-points" />
           </Row>
 
-          <View style={{ alignItems: 'center', paddingVertical: space.sm }}>
-            <T v="labelXs" color={colors.textMuted}>Next prayer · {next.name} at {next.time}</T>
-            <T v="displayHero" style={{ fontSize: 48, lineHeight: 58, fontVariant: ['tabular-nums'] }} color={colors.goldBright}>{countdown}</T>
-            <T v="arabic" style={{ fontSize: 20, lineHeight: 30 }} color={colors.textMuted}>{next.arabic}</T>
-          </View>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+            <View>
+              <T v="labelXs" color={colors.textMuted}>Next · {next.name} {next.time}</T>
+              <T v="displayHero" style={{ fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] }} color={colors.goldBright}>{countdown}</T>
+            </View>
+            {active ? (
+              <Pressable onPress={() => markPrayed(active.id)} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                <LinearGradient colors={[colors.goldBright, colors.gold]} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: radius.full }}>
+                  <Icon name="check-circle-outline" size={18} color={colors.onGold} />
+                  <T v="labelMd" color={colors.onGold}>Prayed {active.name}</T>
+                </LinearGradient>
+              </Pressable>
+            ) : (
+              <Pill label="5/5 done" tone="emerald" icon="check-decagram" />
+            )}
+          </Row>
 
           <Row style={{ justifyContent: 'space-between' }}>
             {PRAYERS.map((p) => {
               const s = states[p.id];
               const c = s === 'done' ? colors.emeraldBright : s === 'active' ? colors.gold : colors.textFaint;
               return (
-                <View key={p.id} style={{ alignItems: 'center', gap: 4 }}>
-                  <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: c, alignItems: 'center', justifyContent: 'center', backgroundColor: s === 'done' ? colors.emeraldSoft : s === 'active' ? colors.goldSoft : 'transparent' }}>
-                    <Icon name={s === 'done' ? 'check' : s === 'active' ? 'star-four-points' : 'clock-outline'} size={16} color={c} />
+                <Row key={p.id} gap={4}>
+                  <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: c, alignItems: 'center', justifyContent: 'center', backgroundColor: s === 'done' ? colors.emeraldSoft : s === 'active' ? colors.goldSoft : 'transparent' }}>
+                    {s === 'done' ? <Icon name="check" size={11} color={c} /> : null}
                   </View>
-                  <T v="labelXs" color={c}>{p.name}</T>
-                  <T v="labelXs" color={colors.textFaint} style={{ fontSize: 9 }}>{p.time}</T>
-                </View>
+                  <T v="labelXs" color={c} style={{ fontSize: 9 }}>{p.name}</T>
+                </Row>
               );
             })}
           </Row>
-
-          {active ? (
-            <GoldButton label={`I prayed ${active.name}`} icon="check-circle-outline" onPress={() => markPrayed(active.id)} />
-          ) : (
-            <Pill label="All five prayers fulfilled today, alhamdulillah" tone="emerald" icon="check-decagram" center />
-          )}
         </LinearGradient>
       </View>
 
-      {/* Mood check-in */}
-      <Card style={{ gap: 10 }}>
-        <T v="labelXs" color={colors.textMuted}>How is your heart today?</T>
-        <Row gap={6} style={{ flexWrap: 'wrap' }}>
-          {MOODS.map((m) => (
-            <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />
-          ))}
-        </Row>
-        <T v="bodySm" color={colors.textMuted}>
-          {mood === 'Anxious'
-            ? 'Try: “Hasbunallahu wa ni’mal wakeel”. Allah is sufficient for us.'
-            : mood === 'Radiant Peace'
-              ? 'Alhamdulillah. Share that light with someone in the Ummah today.'
-              : 'A small consistent deed is beloved to Allah. Start with 33 tasbih.'}
-        </T>
-      </Card>
-
-      {/* Quick actions */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
-        {ACTIONS.map((a) => {
-          const locked = a.feature ? !hasAccess(a.feature) : false;
-          return (
-            <Pressable key={a.label} onPress={() => router.push(a.href)} style={({ pressed }) => ({ width: '25%', padding: 4, opacity: pressed ? 0.7 : 1 })}>
-              <View style={{ alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: colors.glass1, borderWidth: 1, borderColor: a.feature ? colors.goldStroke : colors.glassStroke }}>
-                <Icon name={a.icon} size={24} color={a.feature ? colors.gold : colors.emeraldBright} />
-                <T v="labelMd">{a.label}</T>
-                {locked ? (
-                  <View style={{ position: 'absolute', top: 6, right: 6 }}>
-                    <Icon name="lock" size={12} color={colors.gold} />
-                  </View>
-                ) : null}
+      {/* Quick actions: featured Tasbih + Quran + Azkar, then the grid */}
+      <Row gap={8} style={{ alignItems: 'stretch' }}>
+        <Pressable onPress={() => router.push('/tasbih')} style={({ pressed }) => ({ flex: 2, opacity: pressed ? 0.85 : 1 })}>
+          <LinearGradient
+            colors={['#10B981', '#0EA5A4', '#F5C869']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ flex: 1, borderRadius: radius.lg, padding: 14, gap: 6, minHeight: 118, justifyContent: 'space-between' }}
+          >
+            <Row style={{ justifyContent: 'space-between' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="fingerprint" size={24} color="#fff" />
               </View>
-            </Pressable>
-          );
-        })}
+              <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.full, backgroundColor: 'rgba(7,11,20,0.25)' }}>
+                <T v="labelXs" color="#fff">Count</T>
+              </View>
+            </Row>
+            <View>
+              <T v="headlineMd" color="#fff">Tasbih</T>
+              <T v="bodySm" color="rgba(255,255,255,0.9)" numberOfLines={1}>33 · 99 · 100 beads</T>
+            </View>
+          </LinearGradient>
+        </Pressable>
+        {FEATURED.map((a) => (
+          <ActionTile key={a.label} a={a} tall />
+        ))}
+      </Row>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginTop: -8 }}>
+        {ACTIONS.map((a) => (
+          <View key={a.label} style={{ width: '25%', padding: 4 }}>
+            <ActionTile a={a} locked={a.feature ? !hasAccess(a.feature) : false} />
+          </View>
+        ))}
       </View>
 
       {/* Quran + Azkar shortcuts */}
@@ -229,6 +249,23 @@ export default function Home() {
           <T v="bodySm" color={colors.textMuted}>{azkarNowProgress.done}/{azkarNowProgress.total} today</T>
         </Card>
       </Row>
+
+      {/* Mood check-in */}
+      <Card style={{ gap: 10 }}>
+        <T v="labelXs" color={colors.textMuted}>How is your heart today?</T>
+        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          {MOODS.map((m) => (
+            <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />
+          ))}
+        </Row>
+        <T v="bodySm" color={colors.textMuted}>
+          {mood === 'Anxious'
+            ? 'Try: “Hasbunallahu wa ni’mal wakeel”. Allah is sufficient for us.'
+            : mood === 'Radiant Peace'
+              ? 'Alhamdulillah. Share that light with someone in the Ummah today.'
+              : 'A small consistent deed is beloved to Allah. Start with 33 tasbih.'}
+        </T>
+      </Card>
 
       {/* Ayah of the day */}
       <Card variant="gold" style={{ gap: space.md }}>
@@ -376,7 +413,7 @@ export default function Home() {
         </Card>
       ) : null}
 
-      <Card onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'messages' } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Card onPress={() => router.navigate('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="message-text-outline" size={22} color={colors.gold} />
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>Messages</T>

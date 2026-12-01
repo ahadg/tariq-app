@@ -40,7 +40,7 @@ export default function Jannah() {
 
   return (
     <Screen>
-      <AppHeader subtitle="The 8 Gates" right={<Pill label={`${USER.noorToday} Noor`} tone="gold" icon="weather-night" />} />
+      <AppHeader back subtitle="The 8 Gates" right={<Pill label={`${USER.noorToday} Noor`} tone="gold" icon="weather-night" />} />
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Pill label="Eternal abode" tone="emerald" icon="circle-medium" />

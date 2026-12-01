@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
-import { AppHeader, Card, GhostButton, GoldButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, SectionHeader, Stat, T } from '@/components/ui';
+import { AppHeader, Card, IconButton, GhostButton, GoldButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, SectionHeader, Stat, T } from '@/components/ui';
 import { USER } from '@/data/mock';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
@@ -37,7 +37,7 @@ export default function Profile() {
 
   return (
     <Screen>
-      <AppHeader back subtitle="Spiritual Ledger" right={<View />} />
+      <AppHeader subtitle="Me · Spiritual Ledger" right={<IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} />} />
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>

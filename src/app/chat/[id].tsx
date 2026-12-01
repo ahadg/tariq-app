@@ -37,7 +37,7 @@ export default function Chat() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.void }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Row gap={12} style={{ paddingTop: insets.top + 8, paddingHorizontal: space.margin, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: colors.surface }}>
-        <IconButton icon="chevron-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/ummah'))} />
+        <IconButton icon="chevron-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages'))} />
         <Avatar name={p.name} size={40} ring={p.online ? colors.emeraldBright : colors.gold} />
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{p.name}</T>

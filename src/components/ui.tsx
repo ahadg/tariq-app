@@ -98,7 +98,7 @@ export function Card({
   const body = <View style={[styles.card, v, style]}>{children}</View>;
   if (!onPress) return body;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+    <Pressable onPress={onPress} style={({ pressed }) => [{ flex: StyleSheet.flatten(style)?.flex }, pressed && { opacity: 0.85 }]}>
       {body}
     </Pressable>
   );

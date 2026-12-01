@@ -1,20 +1,19 @@
-// Ummah tab · community hub: daily posts, nearby friends and messages (free).
+// Ummah tab · community hub: daily posts and nearby friends (free). Messages has its own tab.
 // Full nearby discovery and Suhbah circles are Tariq+.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Switch, TextInput, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
-import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Inset, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { MOSQUES, useSocial, type PostKind } from '@/data/social';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import { LockedSection, PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
-type Section = 'feed' | 'nearby' | 'messages';
+type Section = 'feed' | 'nearby';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'feed', label: 'Daily Posts' },
   { id: 'nearby', label: 'Nearby' },
-  { id: 'messages', label: 'Messages' },
 ];
 
 /** How many nearby people are visible on the free tier. */
@@ -32,15 +31,13 @@ export default function Ummah() {
   useEffect(() => {
     if (params.section) setSection(params.section);
   }, [params.section]);
-  const { threads } = useSocial();
-  const unread = threads.reduce((a, t) => a + t.unread, 0);
 
   return (
     <Screen>
       <AppHeader
         subtitle="Ummah · Community"
         left={<Pressable onPress={() => router.navigate('/profile')}><Avatar name="The Traveler" size={40} /></Pressable>}
-        right={<IconButton icon="account-group-outline" onPress={() => router.push('/suhbah')} />}
+        right={<IconButton icon="message-text-outline" onPress={() => router.navigate('/messages')} />}
       />
 
       <Row gap={6} style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>
@@ -54,14 +51,13 @@ export default function Ummah() {
             >
               <T v="labelMd" color={active ? colors.onGold : colors.textMuted}>
                 {s.label}
-                {s.id === 'messages' && unread ? ` (${unread})` : ''}
               </T>
             </Pressable>
           );
         })}
       </Row>
 
-      {section === 'feed' ? <Feed /> : section === 'nearby' ? <Nearby /> : <Messages />}
+      {section === 'feed' ? <Feed /> : <Nearby />}
     </Screen>
   );
 }
@@ -226,53 +222,6 @@ function Nearby() {
         >
           {null}
         </LockedSection>
-      ) : null}
-    </>
-  );
-}
-
-/* ---------------- Messages ---------------- */
-
-function Messages() {
-  const { threads, person, people } = useSocial();
-  const friendsWithoutThread = people.filter((p) => p.isFriend && !threads.some((t) => t.personId === p.id));
-
-  return (
-    <>
-      {threads.map((t) => {
-        const p = person(t.personId);
-        const last = t.messages[t.messages.length - 1];
-        if (!p) return null;
-        return (
-          <Card key={t.personId} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar name={p.name} size={48} ring={p.online ? colors.emeraldBright : colors.gold} />
-            <View style={{ flex: 1 }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{p.name}</T>
-                <T v="bodySm" color={colors.textFaint}>{last?.time}</T>
-              </Row>
-              <T v="bodySm" color={t.unread ? colors.text : colors.textMuted} numberOfLines={1}>
-                {last?.from === 'me' ? 'You: ' : ''}{last?.text}
-              </T>
-            </View>
-            {t.unread ? (
-              <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-                <T v="labelMd" color={colors.onGold}>{t.unread}</T>
-              </View>
-            ) : null}
-          </Card>
-        );
-      })}
-
-      {friendsWithoutThread.length ? (
-        <>
-          <SectionHeader title="Start a conversation" />
-          <Inset style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {friendsWithoutThread.map((p) => (
-              <GhostButton key={p.id} label={p.name.split(' ')[0]} icon="message-plus-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} />
-            ))}
-          </Inset>
-        </>
       ) : null}
     </>
   );
