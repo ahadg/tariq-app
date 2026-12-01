@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AZKAR } from './azkar';
+import { DEFAULT_RECITER } from '@/config';
 import { TOTAL_PAGES } from './quran';
 
 type Bookmark = { surah: number; ayah: number; at: number };
@@ -15,6 +16,9 @@ type Stored = {
   favoriteSurahs: number[];
   plan: Plan | null;
   favoriteAzkar: string[];
+  reciter: string;
+  /** "<reciter>:<surah>" entries downloaded for offline listening */
+  downloads: string[];
   azkarDay: string;
   /** count per `${categoryId}:${dhikrId}` for azkarDay */
   azkarCounts: Record<string, number>;
@@ -29,6 +33,8 @@ const EMPTY: Stored = {
   favoriteSurahs: [18, 36, 67],
   plan: null,
   favoriteAzkar: [],
+  reciter: DEFAULT_RECITER,
+  downloads: [],
   azkarDay: todayKey(),
   azkarCounts: {},
 };
@@ -47,6 +53,8 @@ type Value = Stored & {
   dhikrCount: (categoryId: string, dhikrId: string) => number;
   categoryProgress: (categoryId: string) => { done: number; total: number };
   toggleFavoriteDhikr: (key: string) => void;
+  setReciter: (id: string) => void;
+  markDownloaded: (reciter: string, surah: number, downloaded: boolean) => void;
 };
 
 const Ctx = createContext<Value | null>(null);
@@ -107,6 +115,13 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
         if (!cat) return { done: 0, total: 0 };
         return { done: cat.items.filter((i) => dhikrCount(c, i.id) >= i.repeat).length, total: cat.items.length };
       },
+      setReciter: (id) => update((p) => ({ ...p, reciter: id })),
+      markDownloaded: (r, n, on) =>
+        update((p) => {
+          const key = `${r}:${n}`;
+          const rest = p.downloads.filter((x) => x !== key);
+          return { ...p, downloads: on ? [...rest, key] : rest };
+        }),
       toggleFavoriteDhikr: (k) => update((p) => ({ ...p, favoriteAzkar: p.favoriteAzkar.includes(k) ? p.favoriteAzkar.filter((x) => x !== k) : [...p.favoriteAzkar, k] })),
     };
   }, [s]);

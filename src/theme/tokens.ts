@@ -44,6 +44,8 @@ export const fonts = {
   bold: 'PlusJakartaSans_700Bold',
   serif: 'NotoSerif_400Regular',
   serifItalic: 'NotoSerif_400Regular_Italic',
+  /** Supports the Uthmani script's small high marks used in the Quran text. */
+  quran: 'AmiriQuran_400Regular',
 };
 
 export const type = {
@@ -57,5 +59,6 @@ export const type = {
   labelMd: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.5 },
   labelXs: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 12, letterSpacing: 0.8, textTransform: 'uppercase' as const },
   arabic: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 40 },
+  quran: { fontFamily: fonts.quran, fontSize: 28, lineHeight: 56 },
   quote: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22 },
 };

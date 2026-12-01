@@ -14,7 +14,7 @@ npx expo start        # then press i (iOS), a (Android) or w (web)
 | `/` (Tariq tab) | New dashboard: next-prayer countdown, Hijri date, quick actions, ayah of the day, calendar strip, upcoming events, progress, nearby friends, latest post. The_soul_s_journey content sits below. | Free |
 | `/ummah` (Ummah tab) | New: daily posts (1 a day), nearby friends & masjids, messages | Free (3 nearest people) + Tariq+ (full nearby) |
 | `/chat/[id]` | New: 1:1 chat | Free |
-| `/quran`, `/quran/[surah]` | New: Surah / Juz / Favorites index of all 114 surahs, reader with bookmarks & last read. Sample text bundled for 6 short surahs. | Free (Khatam reading plan is Tariq+) |
+| `/quran`, `/quran/[surah]` | New: Surah / Juz / Favorites index of all 114 surahs; reader with the full bundled text, recitation audio, bookmarks & last read. | Free (Khatam reading plan is Tariq+) |
 | `/azkar`, `/azkar/[id]` | New: 8 azkar categories with daily progress, tap-to-count and favorites | Free |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
@@ -50,3 +50,12 @@ src/premium/      tier map, entitlement state, gate components
 ```
 
 The Hijri dates use a tabular calendar in `src/lib/hijri.ts`, which can be about ±1 day off from moon sighting. Everything else (prayer times, people, posts, messages) is mock data in `src/data/`. Prayer times, Qibla and persistence are marked as next steps.
+
+## Quran text & recitation
+
+- **Text is bundled in the app** (`src/data/quran-text.json`, ~2 MB, 6,236 ayahs) and read through `src/lib/quranText.ts`. No network is needed to read.
+  - Arabic: Tanzil Project Uthmani text (https://tanzil.net), exported via alquran.cloud. Tanzil's terms allow free use, including commercial, **as long as the text is not modified and tanzil.net is credited**. The only processing done was moving the leading Bismillah out of ayah 1 (except surahs 1 and 9) so it renders as a header. The credit is shown at the bottom of every surah.
+  - English: M. Pickthall (1930), public domain.
+  - Font: Amiri Quran (OFL), needed for the Uthmani small high marks.
+- **Recitation streams** from `EXPO_PUBLIC_QURAN_AUDIO_BASE_URL`, which defaults to the public islamic.network CDN, using the layout `<base>/<bitrate>/<reciter>/<globalAyah>.mp3`. To use your own server, set that env var and host files with the same layout. Reciters are listed in `src/config.ts`.
+- **Offline:** "Download surah" saves each ayah's mp3 under the app's documents folder (`src/lib/recitation.ts`), and playback uses the local file when it's there. This only works in the mobile app; web always streams.

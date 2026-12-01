@@ -1,3 +1,4 @@
+import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { NotoSerif_400Regular, NotoSerif_400Regular_Italic } from '@expo-google-fonts/noto-serif';
 import {
   PlusJakartaSans_400Regular,
@@ -26,6 +27,7 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
     NotoSerif_400Regular,
     NotoSerif_400Regular_Italic,
+    AmiriQuran_400Regular,
   });
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.void }} />;

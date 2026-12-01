@@ -1,6 +1,5 @@
-// Quran index (all 114 surahs + 30 juz) and sample text for a few short surahs.
-// TODO(content): load the full verified Mushaf text and translation from a
-// licensed source (e.g. Tanzil for Arabic) before release.
+// Quran index: all 114 surahs + 30 juz. The ayah text itself is bundled in
+// quran-text.json and read through src/lib/quranText.ts.
 
 export type Surah = { n: number; name: string; ar: string; ayahs: number; type: 'Meccan' | 'Medinan'; juz: number };
 
@@ -61,49 +60,3 @@ export const SURAHS: Surah[] = RAW.map(([name, ar, ayahs, t], i) => ({
 }));
 
 export const surahByNumber = (n: number) => SURAHS[n - 1];
-
-export type Ayah = { n: number; ar: string; en: string };
-
-/** Sample text (Arabic + plain English meaning) for short surahs. */
-export const SAMPLE_TEXT: Record<number, Ayah[]> = {
-  1: [
-    { n: 1, ar: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', en: 'In the name of Allah, the Most Gracious, the Most Merciful.' },
-    { n: 2, ar: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ', en: 'All praise is for Allah, Lord of all the worlds.' },
-    { n: 3, ar: 'الرَّحْمَٰنِ الرَّحِيمِ', en: 'The Most Gracious, the Most Merciful.' },
-    { n: 4, ar: 'مَالِكِ يَوْمِ الدِّينِ', en: 'Master of the Day of Judgement.' },
-    { n: 5, ar: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ', en: 'You alone we worship, and You alone we ask for help.' },
-    { n: 6, ar: 'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ', en: 'Guide us to the straight path,' },
-    { n: 7, ar: 'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ', en: 'the path of those You have blessed, not of those who earned anger, nor of those who went astray.' },
-  ],
-  103: [
-    { n: 1, ar: 'وَالْعَصْرِ', en: 'By time,' },
-    { n: 2, ar: 'إِنَّ الْإِنسَانَ لَفِي خُسْرٍ', en: 'indeed, mankind is in loss,' },
-    { n: 3, ar: 'إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ', en: 'except those who believe, do good deeds, and urge one another to truth and to patience.' },
-  ],
-  108: [
-    { n: 1, ar: 'إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ', en: 'Indeed, We have granted you al-Kawthar.' },
-    { n: 2, ar: 'فَصَلِّ لِرَبِّكَ وَانْحَرْ', en: 'So pray to your Lord and sacrifice.' },
-    { n: 3, ar: 'إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ', en: 'Indeed, it is your enemy who is cut off.' },
-  ],
-  112: [
-    { n: 1, ar: 'قُلْ هُوَ اللَّهُ أَحَدٌ', en: 'Say: He is Allah, the One.' },
-    { n: 2, ar: 'اللَّهُ الصَّمَدُ', en: 'Allah, the Eternal Refuge.' },
-    { n: 3, ar: 'لَمْ يَلِدْ وَلَمْ يُولَدْ', en: 'He neither begets nor is born,' },
-    { n: 4, ar: 'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ', en: 'and there is none comparable to Him.' },
-  ],
-  113: [
-    { n: 1, ar: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ', en: 'Say: I seek refuge in the Lord of daybreak,' },
-    { n: 2, ar: 'مِن شَرِّ مَا خَلَقَ', en: 'from the evil of what He created,' },
-    { n: 3, ar: 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ', en: 'from the evil of darkness when it settles,' },
-    { n: 4, ar: 'وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ', en: 'from the evil of those who blow on knots,' },
-    { n: 5, ar: 'وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ', en: 'and from the evil of an envier when he envies.' },
-  ],
-  114: [
-    { n: 1, ar: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ', en: 'Say: I seek refuge in the Lord of mankind,' },
-    { n: 2, ar: 'مَلِكِ النَّاسِ', en: 'the King of mankind,' },
-    { n: 3, ar: 'إِلَٰهِ النَّاسِ', en: 'the God of mankind,' },
-    { n: 4, ar: 'مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ', en: 'from the evil of the retreating whisperer,' },
-    { n: 5, ar: 'الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ', en: 'who whispers into the hearts of mankind,' },
-    { n: 6, ar: 'مِنَ الْجِنَّةِ وَالنَّاسِ', en: 'from among jinn and mankind.' },
-  ],
-};

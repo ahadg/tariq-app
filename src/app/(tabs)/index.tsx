@@ -14,6 +14,7 @@ import { MOSQUES, useSocial } from '@/data/social';
 import { AZKAR } from '@/data/azkar';
 import { useDevotion } from '@/data/DevotionContext';
 import { surahByNumber } from '@/data/quran';
+import { getAyah } from '@/lib/quranText';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import type { FeatureId } from '@/premium/features';
@@ -36,15 +37,8 @@ const ACTIONS: { icon: IconName; label: string; href: Href; feature?: FeatureId 
   { icon: 'book-check-outline', label: 'Khatam', href: '/quran', feature: 'khatamPlan' },
 ];
 
-const AYAHS = [
-  { ar: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', en: 'For indeed, with hardship comes ease.', ref: 'Ash-Sharh 94:5' },
-  { ar: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', en: 'Verily, in the remembrance of Allah do hearts find rest.', ref: 'Ar-Ra’d 13:28' },
-  { ar: 'وَهُوَ مَعَكُمْ أَيْنَ مَا كُنتُمْ', en: 'And He is with you wherever you are.', ref: 'Al-Hadid 57:4' },
-  { ar: 'فَاذْكُرُونِي أَذْكُرْكُمْ', en: 'So remember Me; I will remember you.', ref: 'Al-Baqarah 2:152' },
-  { ar: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', en: 'Indeed, Allah is with the patient.', ref: 'Al-Baqarah 2:153' },
-  { ar: 'وَقُل رَّبِّ زِدْنِي عِلْمًا', en: 'And say: My Lord, increase me in knowledge.', ref: 'Ta-Ha 20:114' },
-  { ar: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', en: 'Allah does not burden a soul beyond that it can bear.', ref: 'Al-Baqarah 2:286' },
-];
+// Ayah of the day: references into the bundled Quran text.
+const AYAHS: [number, number][] = [[94, 5], [13, 28], [57, 4], [2, 152], [2, 153], [20, 114], [2, 286], [39, 53], [65, 3], [3, 139]];
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -87,7 +81,11 @@ export default function Home() {
   const hijri = useMemo(() => toHijri(today), [today]);
   const events = useMemo(() => upcomingEvents(today, 6), [today]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3 + i)), [today]);
-  const ayah = AYAHS[Math.floor(today.getTime() / 86400000) % AYAHS.length];
+  const [ayahSurah, ayahNum] = AYAHS[Math.floor(today.getTime() / 86400000) % AYAHS.length];
+  const ayah = useMemo(() => {
+    const a = getAyah(ayahSurah, ayahNum);
+    return { ar: a?.ar ?? '', en: a?.en ?? '', ref: `${surahByNumber(ayahSurah).name} ${ayahSurah}:${ayahNum}` };
+  }, [ayahSurah, ayahNum]);
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const fastToday = sunnahFast(today);
   const fastTomorrow = sunnahFast(tomorrow);
@@ -238,7 +236,7 @@ export default function Home() {
           <Pill label="Ayah of the day" tone="gold" icon="book-open-variant" />
           <Icon name="share-variant-outline" size={18} color={colors.textMuted} />
         </Row>
-        <T v="arabic" color={colors.goldBright} style={{ textAlign: 'center' }}>{ayah.ar}</T>
+        <T v="quran" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 26, lineHeight: 52 }}>{ayah.ar}</T>
         <Quote text={ayah.en} source={ayah.ref} />
       </Card>
 
