@@ -1,0 +1,28 @@
+// Single source of truth for which parts of the app are free and which are paid.
+// To move a feature between tiers, change it here only.
+
+export type Tier = 'free' | 'premium';
+
+export const FEATURES = {
+  // Free tab screens
+  home: { tier: 'free', title: 'Soul’s Journey' },
+  prayer: { tier: 'free', title: 'Prayer' },
+  tasbih: { tier: 'free', title: 'Tasbih' },
+  jannahOverview: { tier: 'free', title: '8 Gates overview' },
+  profileBasic: { tier: 'free', title: 'Profile' },
+
+  // Paid (Tariq+) features
+  jannahGateDetails: { tier: 'premium', title: 'Detailed gate tracking' },
+  deeds: { tier: 'premium', title: 'Deeds of Light' },
+  garden: { tier: 'premium', title: 'Garden of Istighfar' },
+  suhbah: { tier: 'premium', title: 'Suhbah companions' },
+  companionProfile: { tier: 'premium', title: 'Companion ledgers & chat' },
+  advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
+} as const satisfies Record<string, { tier: Tier; title: string }>;
+
+export type FeatureId = keyof typeof FEATURES;
+
+export const isPremiumFeature = (id: FeatureId) => FEATURES[id].tier === 'premium';
+
+/** Length of the free trial offered on the paywall. */
+export const TRIAL_DAYS = 3;

@@ -1,0 +1,86 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { Card, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
+import { useEntitlement } from '@/premium/EntitlementContext';
+import { FEATURES, TRIAL_DAYS, type FeatureId } from '@/premium/features';
+import { colors, space } from '@/theme/tokens';
+
+const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string }[] = [
+  { icon: 'key-variant', title: 'Deeds of Light', body: 'Daily sunnah deeds, sin-erasers and gate quests.' },
+  { icon: 'flower-tulip-outline', title: 'Garden of Istighfar', body: 'Grow a garden of light with every istighfar.' },
+  { icon: 'account-group-outline', title: 'Suhbah companions', body: 'Circles, accountability partners and du’a.' },
+  { icon: 'gate', title: 'Full 8 Gates tracking', body: 'Detailed progress for every gate of Jannah.' },
+  { icon: 'book-lock-outline', title: 'Qada ledger & Wasiyyah', body: 'Track missed prayers and prepare your will.' },
+];
+
+export default function Paywall() {
+  const { feature } = useLocalSearchParams<{ feature?: FeatureId }>();
+  const { status, trialDaysLeft, hasUsedTrial, startTrial, purchase, restore, reset } = useEntitlement();
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  return (
+    <Screen>
+      <Row style={{ justifyContent: 'flex-end' }}>
+        <IconButton icon="close" onPress={close} />
+      </Row>
+      <View style={{ alignItems: 'center', gap: space.sm }}>
+        <T v="arabic" color={colors.gold}>طَرِيق</T>
+        <Pill label="Tariq+" tone="gold" icon="star-four-points" center />
+        <T v="headlineLg" style={{ textAlign: 'center' }}>Walk the full road to Jannah</T>
+        {feature && FEATURES[feature] ? (
+          <T v="bodyMd" color={colors.textMuted} style={{ textAlign: 'center' }}>
+            {FEATURES[feature].title} is part of Tariq+.
+          </T>
+        ) : null}
+      </View>
+
+      <Card variant="raised" style={{ gap: space.md }}>
+        {PERKS.map((p) => (
+          <Row key={p.title} gap={12} style={{ alignItems: 'flex-start' }}>
+            <Icon name={p.icon} size={22} color={colors.gold} />
+            <View style={{ flex: 1 }}>
+              <T v="bodyMd" style={{ fontFamily: 'PlusJakartaSans_600SemiBold' }}>{p.title}</T>
+              <T v="bodySm" color={colors.textMuted}>{p.body}</T>
+            </View>
+          </Row>
+        ))}
+      </Card>
+
+      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>
+        Prayer times, tasbih and your daily journey stay free forever.
+      </T>
+
+      {status === 'free' ? (
+        <>
+          {!hasUsedTrial ? (
+            <GoldButton
+              label={`Start ${TRIAL_DAYS}-day free trial`}
+              icon="star-four-points"
+              onPress={async () => {
+                await startTrial();
+                close();
+              }}
+            />
+          ) : (
+            <T v="bodySm" color={colors.ember} style={{ textAlign: 'center' }}>Your free trial has ended.</T>
+          )}
+          <GhostButton
+            label="Subscribe (placeholder, no payment)"
+            onPress={async () => {
+              await purchase();
+              close();
+            }}
+          />
+          <GhostButton label="Restore purchases" onPress={restore} />
+        </>
+      ) : (
+        <Card variant="emerald" style={{ alignItems: 'center' }}>
+          <Icon name="check-decagram" size={28} color={colors.emeraldBright} />
+          <T v="headlineSm">{status === 'trial' ? `Trial active · ${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left` : 'Tariq+ active'}</T>
+        </Card>
+      )}
+
+      {__DEV__ ? <GhostButton label="Dev: reset to free tier" tone="ember" onPress={reset} /> : null}
+    </Screen>
+  );
+}
