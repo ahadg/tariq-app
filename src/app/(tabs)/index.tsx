@@ -11,6 +11,9 @@ import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, I
 import { PRAYERS, USER } from '@/data/mock';
 import { usePrayers } from '@/data/PrayerContext';
 import { MOSQUES, useSocial } from '@/data/social';
+import { AZKAR } from '@/data/azkar';
+import { useDevotion } from '@/data/DevotionContext';
+import { surahByNumber } from '@/data/quran';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import type { FeatureId } from '@/premium/features';
@@ -19,14 +22,18 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
 const ACTIONS: { icon: IconName; label: string; href: Href; feature?: FeatureId }[] = [
+  { icon: 'book-open-page-variant', label: 'Quran', href: '/quran' },
+  { icon: 'hands-pray', label: 'Azkar', href: '/azkar' },
   { icon: 'compass-outline', label: 'Qibla', href: '/prayer' },
   { icon: 'fingerprint', label: 'Tasbih', href: '/tasbih' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar' },
+  { icon: 'mosque', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } } },
   { icon: 'account-group-outline', label: 'Ummah', href: '/ummah' },
+  { icon: 'gate', label: '8 Gates', href: '/jannah' },
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', feature: 'deeds' },
   { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', feature: 'garden' },
-  { icon: 'mosque', label: '8 Gates', href: '/jannah' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', feature: 'suhbah' },
+  { icon: 'book-check-outline', label: 'Khatam', href: '/quran', feature: 'khatamPlan' },
 ];
 
 const AYAHS = [
@@ -71,6 +78,10 @@ export default function Home() {
   const { hasAccess } = useEntitlement();
   const { people, posts, threads } = useSocial();
   const [mood, setMood] = useState<(typeof MOODS)[number]>('Neutral');
+  const devotion = useDevotion();
+  const lastSurah = devotion.lastRead ? surahByNumber(devotion.lastRead.surah) : null;
+  const azkarNow = AZKAR.find((c) => c.id === (now.getHours() < 12 ? 'morning' : now.getHours() < 20 ? 'evening' : 'sleep'))!;
+  const azkarNowProgress = devotion.categoryProgress(azkarNow.id);
 
   const today = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate()), [now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const hijri = useMemo(() => toHijri(today), [today]);
@@ -196,6 +207,30 @@ export default function Home() {
           );
         })}
       </View>
+
+      {/* Quran + Azkar shortcuts */}
+      <Row gap={10}>
+        <Card
+          variant="raised"
+          style={{ flex: 1 }}
+          onPress={() =>
+            lastSurah && devotion.lastRead
+              ? router.push({ pathname: '/quran/[surah]', params: { surah: String(lastSurah.n), ayah: String(devotion.lastRead.ayah) } })
+              : router.push('/quran')
+          }
+        >
+          <Icon name="book-open-page-variant" size={22} color={colors.gold} />
+          <T v="labelXs" color={colors.textMuted}>Continue reading</T>
+          <T v="headlineSm" numberOfLines={1}>{lastSurah?.name ?? 'Al-Fatihah'}</T>
+          <T v="bodySm" color={colors.textMuted}>{lastSurah ? `${lastSurah.n}:${devotion.lastRead?.ayah}` : 'Start today'}</T>
+        </Card>
+        <Card variant="emerald" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/azkar/[id]', params: { id: azkarNow.id } })}>
+          <Icon name={azkarNow.icon} size={22} color={colors.emeraldBright} />
+          <T v="labelXs" color={colors.textMuted}>Azkar now</T>
+          <T v="headlineSm" numberOfLines={1}>{azkarNow.title.replace(' Azkar', '')}</T>
+          <T v="bodySm" color={colors.textMuted}>{azkarNowProgress.done}/{azkarNowProgress.total} today</T>
+        </Card>
+      </Row>
 
       {/* Ayah of the day */}
       <Card variant="gold" style={{ gap: space.md }}>

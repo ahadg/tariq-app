@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrayerProvider } from '@/data/PrayerContext';
 import { SocialProvider } from '@/data/social';
+import { DevotionProvider } from '@/data/DevotionContext';
 import { EntitlementProvider } from '@/premium/EntitlementContext';
 import { colors } from '@/theme/tokens';
 
@@ -34,6 +35,7 @@ export default function RootLayout() {
       <EntitlementProvider>
        <PrayerProvider>
        <SocialProvider>
+       <DevotionProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
@@ -45,8 +47,13 @@ export default function RootLayout() {
           {/* Free stack screens */}
           <Stack.Screen name="calendar" />
           <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="quran/index" />
+          <Stack.Screen name="quran/[surah]" />
+          <Stack.Screen name="azkar/index" />
+          <Stack.Screen name="azkar/[id]" />
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         </Stack>
+       </DevotionProvider>
        </SocialProvider>
        </PrayerProvider>
       </EntitlementProvider>

@@ -14,6 +14,8 @@ npx expo start        # then press i (iOS), a (Android) or w (web)
 | `/` (Tariq tab) | New dashboard: next-prayer countdown, Hijri date, quick actions, ayah of the day, calendar strip, upcoming events, progress, nearby friends, latest post. The_soul_s_journey content sits below. | Free |
 | `/ummah` (Ummah tab) | New: daily posts (1 a day), nearby friends & masjids, messages | Free (3 nearest people) + Tariq+ (full nearby) |
 | `/chat/[id]` | New: 1:1 chat | Free |
+| `/quran`, `/quran/[surah]` | New: Surah / Juz / Favorites index of all 114 surahs, reader with bookmarks & last read. Sample text bundled for 6 short surahs. | Free (Khatam reading plan is Tariq+) |
+| `/azkar`, `/azkar/[id]` | New: 8 azkar categories with daily progress, tap-to-count and favorites | Free |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
 | `/tasbih` | tasbih_remembrance_counter | Free |

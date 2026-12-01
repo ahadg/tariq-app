@@ -6,6 +6,7 @@ import { FEATURES, TRIAL_DAYS, type FeatureId } from '@/premium/features';
 import { colors, space } from '@/theme/tokens';
 
 const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string }[] = [
+  { icon: 'book-open-page-variant', title: 'Khatam reading plans', body: 'Finish the Quran in 30, 60 or 90 days with daily targets.' },
   { icon: 'key-variant', title: 'Deeds of Light', body: 'Daily sunnah deeds, sin-erasers and gate quests.' },
   { icon: 'flower-tulip-outline', title: 'Garden of Istighfar', body: 'Grow a garden of light with every istighfar.' },
   { icon: 'account-group-outline', title: 'Suhbah companions', body: 'Circles, accountability partners and du’a.' },
@@ -48,7 +49,7 @@ export default function Paywall() {
       </Card>
 
       <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>
-        Prayer times, tasbih, the Hijri calendar, daily posts and messages stay free forever.
+        Prayer times, Quran, Azkar, tasbih, the Hijri calendar, daily posts and messages stay free forever.
       </T>
 
       {status === 'free' ? (
