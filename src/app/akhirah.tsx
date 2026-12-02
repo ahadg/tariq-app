@@ -2,7 +2,7 @@
 // comes after, from the Quran, with a reminder and a prompt to act on.
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { Stars } from '@/components/Ambient';
@@ -13,6 +13,8 @@ import { REFLECTION_THEMES, type Reflection, type ReflectionTheme } from '@/data
 import { getAyahs } from '@/lib/quranText';
 import { ayahSource } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+
+const JOURNEY_ICONS = ['candle', 'grave-stone', 'weather-night', 'bullhorn-outline', 'scale-balance', 'gate'] as const;
 
 const refLabel = ([s, a, b]: Reflection['ref']) => `${surahByNumber(s).name} ${s}:${a}${b > a ? `–${b}` : ''}`;
 
@@ -162,6 +164,31 @@ export default function AkhirahScreen() {
           <T v="bodySm" color={colors.textMuted}>“The life of this world is but the enjoyment of delusion.” (3:185)</T>
         </View>
       </Row>
+
+      {/* Entry to the Journey of the Soul */}
+      <Pressable onPress={() => router.push('/journey')}>
+        <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(129,140,248,0.5)' }}>
+          <LinearGradient colors={['#1E1B4B', '#0F3B30']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: space.md, gap: 10 }}>
+            <Stars count={16} />
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Pill label="Journey of the Soul" tone="gold" icon="timeline-text-outline" />
+              <Icon name="chevron-right" size={20} color={colors.gold} />
+            </Row>
+            <T v="headlineSm">Death · Grave · Barzakh · Resurrection · Jannah</T>
+            <Row gap={6}>
+              {JOURNEY_ICONS.map((ic, i) => (
+                <Row key={ic} gap={6}>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' }}>
+                    <Icon name={ic} size={16} color={colors.goldBright} />
+                  </View>
+                  {i < JOURNEY_ICONS.length - 1 ? <View style={{ width: 8, height: 1, backgroundColor: colors.goldStroke }} /> : null}
+                </Row>
+              ))}
+            </Row>
+            <T v="bodySm" color={colors.textMuted}>What every soul will pass through, and the deeds that make each stage easier.</T>
+          </LinearGradient>
+        </View>
+      </Pressable>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {REFLECTION_THEMES.map((t) => (

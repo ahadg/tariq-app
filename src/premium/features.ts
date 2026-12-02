@@ -16,6 +16,7 @@ export const FEATURES = {
   quran: { tier: 'free', title: 'Quran reader, bookmarks & favorites' },
   azkar: { tier: 'free', title: 'Azkar with daily progress' },
   akhirah: { tier: 'free', title: 'Dunya & Akhirah reflections' },
+  journey: { tier: 'free', title: 'Journey of the Soul: death, grave, Barzakh, resurrection' },
   sakinah: { tier: 'free', title: 'Sakinah: free tracks & breathing' },
 
   // Paid (Tariq+) features
@@ -27,6 +28,7 @@ export const FEATURES = {
   nearbyUnlimited: { tier: 'premium', title: 'Full nearby discovery' },
   khatamPlan: { tier: 'premium', title: 'Khatam Quran reading plans' },
   sakinahFull: { tier: 'premium', title: 'All Sakinah tracks' },
+  journeyFull: { tier: 'premium', title: 'The full Journey of the Soul & provisions tracker' },
   advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
 
