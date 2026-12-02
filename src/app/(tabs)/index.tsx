@@ -37,12 +37,12 @@ const FEATURED: Action[] = [
 const ACTIONS: Action[] = [
   { icon: 'weather-night', label: 'Sakinah', href: '/sakinah', color: '#818CF8' },
   { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
+  { icon: 'timeline-text-outline', label: 'Journey', href: '/journey', color: '#2DD4BF' },
   { icon: 'gate', label: 'Jannah', href: '/jannah', color: '#A78BFA', feature: 'jannah' },
   { icon: 'compass-outline', label: 'Qibla', href: '/prayer', color: '#60A5FA' },
   { icon: 'sleep', label: 'Sleep', href: { pathname: '/sakinah', params: { mood: 'sleep' } }, color: '#C4B5FD' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
-  { icon: 'map-marker-radius-outline', label: 'Masjids', href: { pathname: '/ummah', params: { section: 'nearby' } }, color: '#2DD4BF' },
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
   { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', color: '#F472B6', feature: 'garden' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
