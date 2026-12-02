@@ -1,26 +1,22 @@
 // Prayer · "Sacred Horizons & Prayer" (free).
-import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { Stars } from '@/components/Ambient';
-import { lastThird } from '@/data/tahajjud';
-import { useTahajjud } from '@/data/TahajjudContext';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { View } from 'react-native';
+import { TahajjudBanner } from '@/components/TahajjudBanner';
 import { PrayerRow } from '@/components/PrayerRow';
 import { AppHeader, Card, GoldButton, IconButton, Icon, Inset, Pill, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { usePrayers } from '@/data/PrayerContext';
-import { colors, radius, space } from '@/theme/tokens';
+import { colors, space } from '@/theme/tokens';
 
 export default function PrayerScreen() {
   const { states, fulfilled, active, markPrayed } = usePrayers();
-  const tahajjud = useTahajjud();
-  const { hasAccess } = useEntitlement();
 
   return (
     <Screen>
       <AppHeader subtitle="Tariq Liturgy" />
+
+      {/* Tahajjud Station (Tariq+): compact animated banner at the top */}
+      <TahajjudBanner />
 
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Pill label={formatHijri(toHijri(new Date()))} tone="gold" />
@@ -95,32 +91,6 @@ export default function PrayerScreen() {
         {/* TODO: drive with expo-location + device heading */}
       </Card>
 
-      {/* Tahajjud Station entry (Tariq+) */}
-      <Pressable onPress={() => router.push('/tahajjud')}>
-        <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(253,230,138,0.45)' }}>
-          <LinearGradient colors={['#1E1B4B', '#0B1028']} style={{ padding: space.md, gap: 10 }}>
-            <Stars count={18} />
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={10}>
-                <Icon name="moon-waning-crescent" size={28} color="#FDE68A" />
-                <View>
-                  <T v="labelXs" color="#FDE68A">Night vigil · قيام الليل</T>
-                  <T v="headlineMd">Tahajjud Station</T>
-                </View>
-              </Row>
-              <Pill label="Tariq+" tone="gold" icon={hasAccess('tahajjud') ? 'star-four-points' : 'lock'} />
-            </Row>
-            <T v="bodyMd" color={colors.textMuted}>
-              Last third begins <T v="bodyMd" color="#FDE68A">{lastThird().start}</T>. Set Tahajjud alarms with Quran wake-up ayat, and see who in the Ummah is awake with you.
-            </T>
-            <Row gap={8}>
-              <Pill label={`${tahajjud.alarms.filter((a) => a.enabled).length} alarms on`} tone="neutral" icon="alarm" />
-              <Pill label={`${tahajjud.streak} night streak`} tone="neutral" icon="fire" />
-            </Row>
-            <Quote text="Our Lord descends to the lowest heaven when the last third of the night remains…" source="Bukhari 1145" />
-          </LinearGradient>
-        </View>
-      </Pressable>
     </Screen>
   );
 }
