@@ -20,6 +20,7 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/azkar`, `/azkar/[id]` | New: 8 azkar categories with daily progress, tap-to-count and favorites | Free |
 | `/akhirah` | New: Dunya & Akhirah reflections (ayah + meaning + reminder + prompt, audio), "Two lives" animation. Daily reflection card on Home | Free |
 | `/journey` (from Akhirah) | New: Journey of the Soul, an animated timeline of 11 stages (death, grave, Barzakh, resurrection, standing, shade, book, scales, pool, bridge, Jannah) with sources and "what makes it easier", plus a daily "Provisions for that Day" tracker | Stages 1–4 + 2 provisions free; the rest Tariq+ |
+| `/tahajjud` (from Prayer tab) | New: Tahajjud Station with a last-third countdown, up to 5 daily alarms with Quran wake-up ayat, a night streak, motivation and the Ummah awake (sample data) | Tariq+ (locked preview) |
 | `/sakinah` | New: Sleep / Calm / Anxiety / Motivation / Naat listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
@@ -81,3 +82,10 @@ Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitatio
 ## Journey of the Soul
 
 `src/data/journey.ts` holds each stage's Quran/hadith summaries and the deeds that make it easier. The references were compiled from well-known collections, and **need scholar review before release**. The daily provisions are stored with the Jannah deed log (`src/data/JannahContext.tsx`, namespace `day`).
+
+## Tahajjud Station
+
+- The last third of the night is computed from Maghrib → Fajr (`src/data/tahajjud.ts`, currently mock times).
+- Alarms are scheduled as daily local notifications with `expo-notifications` (`src/data/TahajjudContext.tsx`). On web they are only saved.
+- **Notifications play the system sound.** To ring with a Quran ayah instead, bundle short audio files (under 30s on iOS) through the `expo-notifications` plugin `sounds` option and use a development build.
+- **Community numbers and sound popularity are SAMPLE data** until a backend exists.

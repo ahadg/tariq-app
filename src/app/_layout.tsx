@@ -16,6 +16,7 @@ import { PrayerProvider } from '@/data/PrayerContext';
 import { SocialProvider } from '@/data/social';
 import { DevotionProvider } from '@/data/DevotionContext';
 import { JannahProvider } from '@/data/JannahContext';
+import { TahajjudProvider } from '@/data/TahajjudContext';
 import { EntitlementProvider } from '@/premium/EntitlementContext';
 import { colors } from '@/theme/tokens';
 
@@ -40,11 +41,13 @@ export default function RootLayout() {
        <SocialProvider>
        <DevotionProvider>
        <JannahProvider>
+       <TahajjudProvider>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
           {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
           <Stack.Screen name="jannah" />
+          <Stack.Screen name="tahajjud" />
           <Stack.Screen name="deeds" />
           <Stack.Screen name="garden" />
           <Stack.Screen name="suhbah" />
@@ -62,6 +65,7 @@ export default function RootLayout() {
           <Stack.Screen name="azkar/[id]" />
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         </Stack>
+       </TahajjudProvider>
        </JannahProvider>
        </DevotionProvider>
        </SocialProvider>

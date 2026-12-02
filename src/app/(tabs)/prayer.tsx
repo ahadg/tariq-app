@@ -1,16 +1,22 @@
 // Prayer · "Sacred Horizons & Prayer" (free).
-import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { Stars } from '@/components/Ambient';
+import { lastThird } from '@/data/tahajjud';
+import { useTahajjud } from '@/data/TahajjudContext';
+import { useEntitlement } from '@/premium/EntitlementContext';
 import { PrayerRow } from '@/components/PrayerRow';
 import { AppHeader, Card, GoldButton, IconButton, Icon, Inset, Pill, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { usePrayers } from '@/data/PrayerContext';
-import { colors, space } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 export default function PrayerScreen() {
   const { states, fulfilled, active, markPrayed } = usePrayers();
-  const [tahajjud, setTahajjud] = useState(true);
+  const tahajjud = useTahajjud();
+  const { hasAccess } = useEntitlement();
 
   return (
     <Screen>
@@ -89,32 +95,32 @@ export default function PrayerScreen() {
         {/* TODO: drive with expo-location + device heading */}
       </Card>
 
-      <Card variant="raised">
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={10}>
-            <Icon name="weather-night" size={24} color={colors.gold} />
-            <View>
-              <T v="labelXs" color={colors.gold}>Night vigil · قيام الليل</T>
-              <T v="headlineMd">Tahajjud Station</T>
-            </View>
-          </Row>
-          <Switch value={tahajjud} onValueChange={setTahajjud} trackColor={{ true: colors.emerald, false: '#333' }} />
-        </Row>
-        <T v="bodyMd" color={colors.textMuted}>
-          Optimal last-third of night commences at <T v="bodyMd" color={colors.gold}>02:15 AM</T>. Soft crescendo chime set for peaceful awakening.
-        </T>
-        <Row gap={10}>
-          <Inset style={{ flex: 1 }}>
-            <T v="labelXs" color={colors.textMuted}>Wake horizon</T>
-            <T v="headlineSm">03:00 AM</T>
-          </Inset>
-          <Inset style={{ flex: 1 }}>
-            <T v="labelXs" color={colors.textMuted}>Intended rak’ahs</T>
-            <T v="headlineSm" color={colors.emeraldBright}>8 + 3 Witr</T>
-          </Inset>
-        </Row>
-        <Quote text="Our Lord descends to the lowest heaven when one-third of the night remains..." source="Sahih al-Bukhari" />
-      </Card>
+      {/* Tahajjud Station entry (Tariq+) */}
+      <Pressable onPress={() => router.push('/tahajjud')}>
+        <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(253,230,138,0.45)' }}>
+          <LinearGradient colors={['#1E1B4B', '#0B1028']} style={{ padding: space.md, gap: 10 }}>
+            <Stars count={18} />
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Row gap={10}>
+                <Icon name="moon-waning-crescent" size={28} color="#FDE68A" />
+                <View>
+                  <T v="labelXs" color="#FDE68A">Night vigil · قيام الليل</T>
+                  <T v="headlineMd">Tahajjud Station</T>
+                </View>
+              </Row>
+              <Pill label="Tariq+" tone="gold" icon={hasAccess('tahajjud') ? 'star-four-points' : 'lock'} />
+            </Row>
+            <T v="bodyMd" color={colors.textMuted}>
+              Last third begins <T v="bodyMd" color="#FDE68A">{lastThird().start}</T>. Set Tahajjud alarms with Quran wake-up ayat, and see who in the Ummah is awake with you.
+            </T>
+            <Row gap={8}>
+              <Pill label={`${tahajjud.alarms.filter((a) => a.enabled).length} alarms on`} tone="neutral" icon="alarm" />
+              <Pill label={`${tahajjud.streak} night streak`} tone="neutral" icon="fire" />
+            </Row>
+            <Quote text="Our Lord descends to the lowest heaven when the last third of the night remains…" source="Bukhari 1145" />
+          </LinearGradient>
+        </View>
+      </Pressable>
     </Screen>
   );
 }

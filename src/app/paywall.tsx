@@ -7,6 +7,7 @@ import { colors, space } from '@/theme/tokens';
 
 const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string }[] = [
   { icon: 'book-open-page-variant', title: 'Khatam reading plans', body: 'Finish the Quran in 30, 60 or 90 days with daily targets.' },
+  { icon: 'moon-waning-crescent', title: 'Tahajjud Station', body: 'Multiple night alarms with Quran wake-up ayat, streaks and the Ummah awake with you.' },
   { icon: 'timeline-text-outline', title: 'The full Journey of the Soul', body: 'The Standing, the Shade, the Scales, the Bridge, and daily provisions for that Day.' },
   { icon: 'weather-night', title: 'All Sakinah tracks', body: 'Every sleep, calm, anxiety and motivation recitation, with sleep timer.' },
   { icon: 'key-variant', title: 'Deeds of Light', body: 'Daily sunnah deeds, sin-erasers and gate quests.' },

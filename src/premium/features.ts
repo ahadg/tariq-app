@@ -28,6 +28,7 @@ export const FEATURES = {
   nearbyUnlimited: { tier: 'premium', title: 'Full nearby discovery' },
   khatamPlan: { tier: 'premium', title: 'Khatam Quran reading plans' },
   sakinahFull: { tier: 'premium', title: 'All Sakinah tracks' },
+  tahajjud: { tier: 'premium', title: 'Tahajjud Station' },
   journeyFull: { tier: 'premium', title: 'The full Journey of the Soul & provisions tracker' },
   advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
