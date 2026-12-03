@@ -30,9 +30,9 @@ export default function Garden() {
   const palms = Math.min(12, Math.floor(total / 10));
 
   return (
-    <PremiumGate feature="garden" subtitle="Rawdah Quest">
+    <PremiumGate feature="garden" subtitle="Garden of Istighfar">
       <Screen>
-        <AppHeader back subtitle="Rawdah Quest" right={<Pill label="+420 Noor" tone="gold" />} />
+        <AppHeader back subtitle="Garden of Istighfar" right={<Pill label="+420 Noor" tone="gold" />} />
         <Row gap={8}>
           <Pill label="Sanctuary garden" tone="emerald" />
           <T v="labelMd" color={colors.textMuted}>Sunnah horizon: Day 4</T>

@@ -2,10 +2,12 @@
 // Full nearby discovery and Suhbah circles are Tariq+.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, TextInput, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { BuddyStreakPill, Flame } from '@/components/Streaks';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { MOSQUES, useSocial, type PostKind } from '@/data/social';
+import { INTERESTS, MOSQUES, useSocial, type PostKind } from '@/data/social';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import { LockedSection, PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -13,7 +15,7 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 type Section = 'feed' | 'nearby';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'feed', label: 'Daily Posts' },
-  { id: 'nearby', label: 'Nearby' },
+  { id: 'nearby', label: 'Find Members' },
 ];
 
 /** How many nearby people are visible on the free tier. */
@@ -35,7 +37,7 @@ export default function Ummah() {
   return (
     <Screen>
       <AppHeader
-        subtitle="Ummah · Community"
+        subtitle="Ummah"
         left={<Pressable onPress={() => router.navigate('/profile')}><Avatar name="The Traveler" size={40} /></Pressable>}
         right={<IconButton icon="message-text-outline" onPress={() => router.navigate('/messages')} />}
       />
@@ -111,7 +113,7 @@ function Feed() {
         return (
           <Card key={p.id} variant={p.kind === 'dua' ? 'emerald' : 'raised'}>
             <Row gap={10}>
-              <Pressable onPress={() => p.authorId !== 'me' && router.push({ pathname: '/chat/[id]', params: { id: p.authorId } })}>
+              <Pressable onPress={() => router.push({ pathname: '/member/[id]', params: { id: p.authorId } })}>
                 <Avatar name={p.author} size={40} ring={p.mine ? colors.emeraldBright : colors.gold} />
               </Pressable>
               <View style={{ flex: 1 }}>
@@ -137,47 +139,92 @@ function Feed() {
 /* ---------------- Nearby friends ---------------- */
 
 function Nearby() {
-  const { people, addFriend } = useSocial();
+  const { people, addFriend, buddyFor } = useSocial();
   const { hasAccess } = useEntitlement();
   const [visible, setVisible] = useState(true);
   const [radiusKm, setRadiusKm] = useState(5);
+  const [query, setQuery] = useState('');
+  const [interest, setInterest] = useState<string | null>(null);
+  const [showMasjids, setShowMasjids] = useState(false);
   const full = hasAccess('nearbyUnlimited');
-  const inRange = people.filter((p) => p.distanceKm <= (full ? radiusKm : 100)).sort((a, b) => a.distanceKm - b.distanceKm);
-  const shown = full ? inRange : inRange.slice(0, FREE_NEARBY);
+
+  const q = query.trim().toLowerCase();
+  const matches = people
+    .filter((p) => p.distanceKm <= (full ? radiusKm : 100))
+    .filter((p) => !interest || p.interests.includes(interest))
+    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.station.toLowerCase().includes(q) || p.interests.some((i) => i.toLowerCase().includes(q)))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const shown = full ? matches : matches.slice(0, FREE_NEARBY);
+  // Suggested: not yet friends, sorted by shared interests with you, then streak.
+  const mine = ['Tahajjud', 'Quran', 'Fajr buddy'];
+  const suggested = people
+    .filter((p) => !p.isFriend)
+    .map((p) => ({ p, score: p.interests.filter((i) => mine.includes(i)).length * 100 + p.stats.prayerStreak }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map((x) => x.p);
+  const openMember = (id: string) => router.push({ pathname: '/member/[id]', params: { id } });
 
   return (
     <>
-      <Card variant="raised">
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Row gap={10} style={{ flex: 1 }}>
-            <Icon name="map-marker-radius-outline" size={24} color={colors.emeraldBright} />
-            <View style={{ flex: 1 }}>
-              <T v="headlineSm">Visible to nearby Muslims</T>
-              <T v="bodySm" color={colors.textMuted}>Only your approximate distance is shared, never your location.</T>
-            </View>
-          </Row>
-          <Switch value={visible} onValueChange={setVisible} trackColor={{ true: colors.emerald, false: '#333' }} />
+      <Row gap={8}>
+        <Row gap={8} style={{ flex: 1, backgroundColor: colors.recessed, borderRadius: radius.full, borderWidth: 1, borderColor: colors.glassStroke, paddingHorizontal: 14 }}>
+          <Icon name="magnify" size={18} color={colors.textFaint} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Find members by name or interest"
+            placeholderTextColor={colors.textFaint}
+            style={{ flex: 1, height: 42, color: colors.text, fontFamily: fonts.regular }}
+          />
         </Row>
-        {/* TODO: expo-location + backend geo query; keep exact coordinates server-side only. */}
-      </Card>
+        <Pressable onPress={() => setVisible((v) => !v)} style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: visible ? colors.emeraldSoft : colors.glass1, borderWidth: 1, borderColor: visible ? colors.emeraldStroke : colors.glassStroke }}>
+          <Icon name={visible ? 'eye-outline' : 'eye-off-outline'} size={18} color={visible ? colors.emeraldBright : colors.textFaint} />
+        </Pressable>
+      </Row>
+      <T v="bodySm" color={colors.textFaint}>{visible ? 'You’re visible nearby (approximate distance only).' : 'You’re hidden from nearby search.'}</T>
 
-      <SectionHeader title="Masjids near you" />
-      {MOSQUES.map((m) => (
-        <Card key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="mosque" size={22} color={colors.gold} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{m.name}</T>
-            <T v="bodySm" color={colors.textMuted}>{m.distanceKm} km · {m.next}</T>
-            <T v="bodySm" color={colors.emeraldBright}>{m.attending} friends & neighbours attending</T>
-          </View>
-          <GhostButton label="Join" tone="emerald" />
-        </Card>
-      ))}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <Chip label="All" active={!interest} onPress={() => setInterest(null)} />
+        {INTERESTS.map((i) => (
+          <Chip key={i} label={i} active={interest === i} onPress={() => setInterest(interest === i ? null : i)} />
+        ))}
+      </ScrollView>
+
+      {!q && !interest ? (
+        <>
+          <SectionHeader title="Suggested companions" subtitle="Share your goals · inspiring streaks" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {suggested.map((p) => (
+              <Pressable key={p.id} onPress={() => openMember(p.id)}>
+                <LinearGradient colors={['#2A2140', '#111A2E']} style={{ width: 150, borderRadius: radius.lg, padding: 12, gap: 6, borderWidth: 1, borderColor: colors.goldStroke, alignItems: 'center' }}>
+                  <Avatar name={p.name} size={52} ring={p.online ? colors.emeraldBright : colors.gold} />
+                  <T v="bodyMd" style={{ fontFamily: fonts.semibold, textAlign: 'center' }} numberOfLines={1}>{p.name}</T>
+                  <T v="labelMd" color={colors.textMuted} numberOfLines={1}>{p.interests[0]}</T>
+                  <Row gap={10}>
+                    {p.shares.prayer ? (
+                      <Row gap={2}>
+                        <Flame size={14} />
+                        <T v="labelMd">{p.stats.prayerStreak}</T>
+                      </Row>
+                    ) : null}
+                    {p.shares.tahajjud && p.stats.tahajjudStreak ? (
+                      <Row gap={2}>
+                        <Icon name="moon-waning-crescent" size={13} color="#A78BFA" />
+                        <T v="labelMd">{p.stats.tahajjudStreak}</T>
+                      </Row>
+                    ) : null}
+                  </Row>
+                  <T v="labelMd" color={colors.gold}>View profile ›</T>
+                </LinearGradient>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
 
       <SectionHeader
-        title="Friends nearby"
+        title={q || interest ? `${matches.length} member${matches.length === 1 ? '' : 's'} found` : 'Members nearby'}
         subtitle={`${people.filter((p) => p.online).length} online now`}
         right={<PremiumBadge feature="nearbyUnlimited" />}
       />
@@ -189,40 +236,84 @@ function Nearby() {
         </Row>
       ) : null}
 
-      {shown.map((p) => (
-        <Card key={p.id} style={{ gap: 10 }}>
-          <Row gap={12}>
-            <View>
-              <Avatar name={p.name} size={48} ring={p.isFriend ? colors.emeraldBright : colors.gold} />
-              {p.online ? <View style={{ position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.emeraldBright, borderWidth: 2, borderColor: colors.void }} /> : null}
-            </View>
-            <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{p.name}</T>
-              <T v="bodySm" color={colors.textMuted}>{p.station} · {p.mutual} mutual</T>
-              <T v="bodySm" color={colors.gold}>{p.status}</T>
-            </View>
-            <Pill label={`${p.distanceKm} km`} tone="neutral" icon="map-marker-outline" />
-          </Row>
-          <Row gap={8}>
-            {p.isFriend ? (
-              <Pill label="Friend" tone="emerald" icon="check" />
-            ) : (
-              <GhostButton label="Send Salam" icon="hand-wave-outline" tone="gold" onPress={() => addFriend(p.id)} style={{ flex: 1 }} />
-            )}
-            <GhostButton label="Message" icon="message-text-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} style={{ flex: 1 }} />
-          </Row>
-        </Card>
-      ))}
+      {shown.map((p) => {
+        const buddy = buddyFor(p.id);
+        return (
+          <Card key={p.id} onPress={() => openMember(p.id)} style={{ gap: 10 }}>
+            <Row gap={12}>
+              <View>
+                <Avatar name={p.name} size={48} ring={p.isFriend ? colors.emeraldBright : colors.gold} />
+                {p.online ? <View style={{ position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.emeraldBright, borderWidth: 2, borderColor: colors.void }} /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Row gap={6}>
+                  <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{p.name}</T>
+                  {buddy ? <BuddyStreakPill days={buddy.days} /> : null}
+                </Row>
+                <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{p.station} · {p.mutual} mutual</T>
+                <Row gap={10}>
+                  {p.shares.prayer ? (
+                    <Row gap={2}>
+                      <Flame size={13} />
+                      <T v="labelMd" color={colors.textMuted}>{p.stats.prayerStreak}d prayers</T>
+                    </Row>
+                  ) : null}
+                  {p.shares.tasbih ? (
+                    <Row gap={2}>
+                      <Icon name="fingerprint" size={12} color={colors.emeraldBright} />
+                      <T v="labelMd" color={colors.textMuted}>{Math.round(p.stats.tasbihTotal / 1000)}k</T>
+                    </Row>
+                  ) : null}
+                </Row>
+              </View>
+              {p.shares.distance ? <Pill label={`${p.distanceKm} km`} tone="neutral" icon="map-marker-outline" /> : null}
+            </Row>
+            <Row gap={8}>
+              {p.isFriend ? (
+                <Pill label="Friend" tone="emerald" icon="check" />
+              ) : (
+                <GhostButton label="Send Salam" icon="hand-wave-outline" tone="gold" onPress={() => addFriend(p.id)} style={{ flex: 1 }} />
+              )}
+              <GhostButton label="Message" icon="message-text-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} style={{ flex: 1 }} />
+            </Row>
+          </Card>
+        );
+      })}
 
-      {!full ? (
+      {!full && matches.length > FREE_NEARBY ? (
         <LockedSection
           feature="nearbyUnlimited"
-          title={`${Math.max(0, inRange.length - FREE_NEARBY)} more Muslims nearby`}
+          title={`${matches.length - FREE_NEARBY} more members`}
           description="See everyone nearby, filter by distance, and find Fajr buddies and study partners."
         >
           {null}
         </LockedSection>
       ) : null}
+
+      <Pressable onPress={() => setShowMasjids((v) => !v)}>
+        <Row style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
+          <Row gap={8}>
+            <Icon name="mosque" size={18} color={colors.gold} />
+            <T v="headlineSm">Masjids near you</T>
+          </Row>
+          <Icon name={showMasjids ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+        </Row>
+      </Pressable>
+      {showMasjids
+        ? MOSQUES.map((m) => (
+            <Card key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="mosque" size={22} color={colors.gold} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{m.name}</T>
+                <T v="bodySm" color={colors.textMuted}>{m.distanceKm} km · {m.next}</T>
+                <T v="bodySm" color={colors.emeraldBright}>{m.attending} friends & neighbours attending</T>
+              </View>
+              <GhostButton label="Join" tone="emerald" />
+            </Card>
+          ))
+        : null}
     </>
   );
 }

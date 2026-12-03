@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { AppHeader, Card, IconButton, GhostButton, GoldButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, SectionHeader, Stat, T } from '@/components/ui';
 import { USER } from '@/data/mock';
+import { useSocial, type ShareKey } from '@/data/social';
+import { useMyStreaks } from '@/data/useMyStreaks';
+import { Flame, StreakBar } from '@/components/Streaks';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
 import { colors, space } from '@/theme/tokens';
@@ -23,6 +26,15 @@ const WILL = [
   { title: 'One-Third Voluntary Bequest', sub: 'Pending endowment designation', done: false },
 ];
 
+const SHARE_OPTIONS: { key: ShareKey; label: string; icon: IconName; color: string }[] = [
+  { key: 'prayer', label: 'Prayer streak', icon: 'mosque', color: '#F5C869' },
+  { key: 'tahajjud', label: 'Tahajjud streak', icon: 'moon-waning-crescent', color: '#A78BFA' },
+  { key: 'tasbih', label: 'Tasbih count & streak', icon: 'fingerprint', color: '#4EDEA3' },
+  { key: 'quran', label: 'Quran progress', icon: 'book-open-page-variant', color: '#60A5FA' },
+  { key: 'deeds', label: 'Deeds this week', icon: 'key-variant', color: '#F472B6' },
+  { key: 'distance', label: 'Approximate distance', icon: 'map-marker-outline', color: '#2DD4BF' },
+];
+
 const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'volume-high', title: 'Adhan audio callouts', sub: 'Melodic Azan at each prayer' },
   { icon: 'cellphone-text', title: 'Live countdown', sub: 'Next prayer countdown on lock screen' },
@@ -32,12 +44,14 @@ const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
 
 export default function Profile() {
   const { status, trialDaysLeft } = useEntitlement();
+  const streaks = useMyStreaks();
+  const { myShares, setShare } = useSocial();
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
   const heat = Array.from({ length: 30 }, (_, i) => (i === 4 || i === 11 ? 'repaired' : i === 29 ? 'missed' : 'ontime'));
 
   return (
     <Screen>
-      <AppHeader subtitle="Me · Spiritual Ledger" right={<IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} />} />
+      <AppHeader subtitle="Me" right={<IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} />} />
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -60,6 +74,37 @@ export default function Profile() {
           <Stat label="Prayers" value={USER.prayersRecorded.toLocaleString()} caption={`${Math.round(USER.onTimeRate * 100)}% on time`} icon="clock-check-outline" tone="emerald" />
           <Stat label="Dhikr beads" value={USER.dhikrBeads.toLocaleString()} caption="994 tasbih cycles" icon="fingerprint" />
         </Row>
+      </Card>
+
+      {/* Streaks */}
+      <Card style={{ gap: 10 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={6}>
+            <Flame size={20} />
+            <T v="headlineSm">My streaks</T>
+          </Row>
+          <T v="labelMd" color={colors.textMuted}>{streaks.total} days of light</T>
+        </Row>
+        <StreakBar />
+      </Card>
+
+      {/* Privacy: what others can see */}
+      <Card style={{ gap: 6 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={8}>
+            <Icon name="eye-settings-outline" size={20} color={colors.gold} />
+            <T v="headlineSm">What I share</T>
+          </Row>
+          <GhostButton label="Preview" icon="account-eye-outline" onPress={() => router.push({ pathname: '/member/[id]', params: { id: 'me' } })} />
+        </Row>
+        <T v="bodySm" color={colors.textMuted}>Choose what other members see on your profile. Shared to inspire, never to show off.</T>
+        {SHARE_OPTIONS.map((o) => (
+          <Row key={o.key} gap={12} style={{ paddingVertical: 4 }}>
+            <Icon name={o.icon} size={18} color={o.color} />
+            <T v="bodyMd" style={{ flex: 1 }}>{o.label}</T>
+            <Switch value={myShares[o.key]} onValueChange={(v) => setShare(o.key, v)} trackColor={{ true: colors.emerald, false: '#333' }} />
+          </Row>
+        ))}
       </Card>
 
       <Card

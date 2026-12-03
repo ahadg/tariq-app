@@ -152,7 +152,7 @@ export default function SakinahScreen() {
       <GlowOrbs colors={[mood.colors[1], mood.colors[0]]} />
       <Stars count={22} />
       <Screen transparent>
-        <AppHeader back subtitle="Sakinah · Listen & Breathe" right={premium ? <Pill label="Tariq+" tone="gold" icon="star-four-points" /> : <View />} />
+        <AppHeader back subtitle="Sakinah" right={premium ? <Pill label="Tariq+" tone="gold" icon="star-four-points" /> : <View />} />
 
         <View style={{ alignItems: 'center', gap: 4 }}>
           <BreathingOrb colors={[mood.colors[1], mood.colors[0]]} size={150} period={track && status.playing ? 2600 : 4200}>

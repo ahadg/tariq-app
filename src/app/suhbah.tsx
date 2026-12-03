@@ -14,9 +14,9 @@ export default function Suhbah() {
   const [sort, setSort] = useState(SORTS[0]);
 
   return (
-    <PremiumGate feature="suhbah" subtitle="Suhbah · Companions">
+    <PremiumGate feature="suhbah" subtitle="Suhbah">
       <Screen>
-        <AppHeader back subtitle="Suhbah · Companions" right={<IconButton icon="magnify" />} />
+        <AppHeader back subtitle="Suhbah" right={<IconButton icon="magnify" />} />
         <Pill label="My Noor station · +840 Noor" tone="gold" icon="circle-medium" />
 
         <Card variant="raised">

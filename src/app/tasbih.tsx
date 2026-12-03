@@ -37,7 +37,7 @@ export default function Tasbih() {
 
   return (
     <Screen>
-      <AppHeader back subtitle="Tasbih & Divine Remembrance" />
+      <AppHeader back subtitle="Tasbih" />
 
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <Pill label="Khushu’" tone="emerald" icon="circle-medium" />

@@ -21,6 +21,7 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/akhirah` | New: Dunya & Akhirah reflections (ayah + meaning + reminder + prompt, audio), "Two lives" animation. Daily reflection card on Home | Free |
 | `/journey` (from Akhirah) | New: Journey of the Soul, an animated timeline of 11 stages (death, grave, Barzakh, resurrection, standing, shade, book, scales, pool, bridge, Jannah) with sources and "what makes it easier", plus a daily "Provisions for that Day" tracker | Stages 1–4 + 2 provisions free; the rest Tariq+ |
 | `/tahajjud` (from Prayer tab) | New: Tahajjud Station with a last-third countdown, up to 5 daily alarms with Quran wake-up ayat, a night streak, motivation and the Ummah awake (sample data) | Tariq+ (locked preview) |
+| `/member/[id]` (`/member/me` = preview) | New: member profile with shared streaks/stats, interests, buddy streak (send daily light, milestones 3/7/14/30/100 with Noor + celebration) | Free (3 buddy streaks; unlimited Tariq+) |
 | `/sakinah` | New: Sleep / Calm / Anxiety / Motivation / Naat listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons | Free |
@@ -89,3 +90,9 @@ Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitatio
 - Alarms are scheduled as daily local notifications with `expo-notifications` (`src/data/TahajjudContext.tsx`). On web they are only saved.
 - **Notifications play the system sound.** To ring with a Quran ayah instead, bundle short audio files (under 30s on iOS) through the `expo-notifications` plugin `sounds` option and use a development build.
 - **Community numbers and sound popularity are SAMPLE data** until a backend exists.
+
+## Streaks & community
+
+- Your streaks are in `src/data/useMyStreaks.ts`, shown as the streak bar on Home and Me. Tahajjud and buddy streaks are real. **Prayer, tasbih, Quran and azkar use sample baselines** until per-day history is stored.
+- Buddy streaks, sharing settings and the members are in `src/data/social.tsx`. **Other members' stats and their daily light are simulated** until a backend exists.
+- Privacy: the "What I share" switches in Me decide which stats appear on your public profile.

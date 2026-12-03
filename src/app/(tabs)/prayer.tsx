@@ -13,7 +13,7 @@ export default function PrayerScreen() {
 
   return (
     <Screen>
-      <AppHeader subtitle="Tariq Liturgy" />
+      <AppHeader subtitle="Prayer" />
 
       {/* Tahajjud Station (Tariq+): compact animated banner at the top */}
       <TahajjudBanner />

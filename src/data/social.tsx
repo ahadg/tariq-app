@@ -1,6 +1,22 @@
 // Mock community data + in-memory state for posts, nearby friends and messages.
 // Replace with a backend (Supabase/Firebase…) later; screens only use `useSocial()`.
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Haptics from 'expo-haptics';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+const SOCIAL_KEY = 'tariq.social.v1';
+
+export type ShareKey = 'prayer' | 'tahajjud' | 'tasbih' | 'quran' | 'deeds' | 'distance';
+
+export type PublicStats = {
+  prayerStreak: number;
+  tahajjudStreak: number;
+  tasbihStreak: number;
+  tasbihTotal: number;
+  quranStreak: number;
+  quranJuz: number;
+  deedsThisWeek: number;
+};
 
 export type Person = {
   id: string;
@@ -11,16 +27,60 @@ export type Person = {
   status: string;
   mutual: number;
   isFriend: boolean;
+  interests: string[];
+  stats: PublicStats;
+  /** what this person has chosen to share publicly */
+  shares: Record<ShareKey, boolean>;
 };
 
+const ALL_SHARED: Record<ShareKey, boolean> = { prayer: true, tahajjud: true, tasbih: true, quran: true, deeds: true, distance: true };
+
+// SAMPLE people until the community backend exists.
 export const PEOPLE: Person[] = [
-  { id: 'zayd', name: 'Zayd Al-Ansari', station: 'Steadfast Traveler', distanceKm: 0.4, online: true, status: 'Praying Asr at Masjid An-Nur', mutual: 12, isFriend: true },
-  { id: 'maryam', name: 'Maryam Bint Tariq', station: 'Seeker of Sakinah', distanceKm: 0.9, online: true, status: 'Reading Surah Al-Kahf', mutual: 8, isFriend: true },
-  { id: 'ibrahim', name: 'Ibrahim Nu’man', station: 'Humble Servant', distanceKm: 1.6, online: false, status: 'Fasting today (Thursday)', mutual: 5, isFriend: true },
-  { id: 'yusuf', name: 'Yusuf Rahman', station: 'Dawn Guardian', distanceKm: 2.3, online: true, status: 'Looking for a Fajr buddy', mutual: 3, isFriend: false },
-  { id: 'aisha', name: 'Aisha Kareem', station: 'Quran Companion', distanceKm: 3.1, online: false, status: 'Hifz: Juz 12', mutual: 2, isFriend: false },
-  { id: 'omar', name: 'Omar Siddiqui', station: 'Charity Walker', distanceKm: 4.8, online: true, status: 'Organising Friday food drive', mutual: 6, isFriend: false },
-  { id: 'khadija', name: 'Khadija Noor', station: 'Night Vigilant', distanceKm: 6.2, online: false, status: 'Tahajjud streak: 21 nights', mutual: 1, isFriend: false },
+  { id: 'zayd', name: 'Zayd Al-Ansari', station: 'Steadfast Traveler', distanceKm: 0.4, online: true, status: 'Praying Asr at Masjid An-Nur', mutual: 12, isFriend: true, interests: ['Fajr buddy', 'Masjid regular', 'Tahajjud'], stats: { prayerStreak: 30, tahajjudStreak: 9, tasbihStreak: 41, tasbihTotal: 48200, quranStreak: 12, quranJuz: 18, deedsThisWeek: 23 }, shares: ALL_SHARED },
+  { id: 'maryam', name: 'Maryam Bint Tariq', station: 'Seeker of Sakinah', distanceKm: 0.9, online: true, status: 'Reading Surah Al-Kahf', mutual: 8, isFriend: true, interests: ['Quran', 'Tahajjud', 'Fasting'], stats: { prayerStreak: 64, tahajjudStreak: 21, tasbihStreak: 18, tasbihTotal: 61500, quranStreak: 40, quranJuz: 27, deedsThisWeek: 31 }, shares: { ...ALL_SHARED, distance: false } },
+  { id: 'ibrahim', name: 'Ibrahim Nu’man', station: 'Humble Servant', distanceKm: 1.6, online: false, status: 'Fasting today (Thursday)', mutual: 5, isFriend: true, interests: ['Charity', 'Fasting'], stats: { prayerStreak: 14, tahajjudStreak: 2, tasbihStreak: 7, tasbihTotal: 12900, quranStreak: 3, quranJuz: 6, deedsThisWeek: 17 }, shares: { ...ALL_SHARED, tahajjud: false } },
+  { id: 'yusuf', name: 'Yusuf Rahman', station: 'Dawn Guardian', distanceKm: 2.3, online: true, status: 'Looking for a Fajr buddy', mutual: 3, isFriend: false, interests: ['Fajr buddy', 'Quran'], stats: { prayerStreak: 22, tahajjudStreak: 0, tasbihStreak: 5, tasbihTotal: 4300, quranStreak: 9, quranJuz: 4, deedsThisWeek: 11 }, shares: ALL_SHARED },
+  { id: 'aisha', name: 'Aisha Kareem', station: 'Quran Companion', distanceKm: 3.1, online: false, status: 'Hifz: Juz 12', mutual: 2, isFriend: false, interests: ['Quran', 'Hifz', 'Study circle'], stats: { prayerStreak: 45, tahajjudStreak: 6, tasbihStreak: 12, tasbihTotal: 20100, quranStreak: 88, quranJuz: 12, deedsThisWeek: 19 }, shares: { ...ALL_SHARED, distance: false } },
+  { id: 'omar', name: 'Omar Siddiqui', station: 'Charity Walker', distanceKm: 4.8, online: true, status: 'Organising Friday food drive', mutual: 6, isFriend: false, interests: ['Charity', 'Volunteering'], stats: { prayerStreak: 9, tahajjudStreak: 1, tasbihStreak: 3, tasbihTotal: 7800, quranStreak: 2, quranJuz: 3, deedsThisWeek: 34 }, shares: ALL_SHARED },
+  { id: 'khadija', name: 'Khadija Noor', station: 'Night Vigilant', distanceKm: 6.2, online: false, status: 'Tahajjud streak: 21 nights', mutual: 1, isFriend: false, interests: ['Tahajjud', 'Dhikr'], stats: { prayerStreak: 70, tahajjudStreak: 21, tasbihStreak: 60, tasbihTotal: 90400, quranStreak: 15, quranJuz: 9, deedsThisWeek: 26 }, shares: { ...ALL_SHARED, deeds: false } },
+];
+
+export const INTERESTS = ['Fajr buddy', 'Tahajjud', 'Quran', 'Charity', 'Fasting', 'Dhikr', 'Study circle'];
+
+/* ---------- Buddy streaks (Snap-style) ---------- */
+
+export type Buddy = {
+  personId: string;
+  days: number;
+  startedAt: string;
+  /** dateKey of the last day you sent light */
+  mineLast: string | null;
+  /** dateKey of the last day they sent light (simulated until backend) */
+  theirsLast: string | null;
+};
+
+export const BUDDY_MILESTONES = [
+  { days: 3, title: 'Spark', icon: 'fire', color: '#FB923C', noor: 30 },
+  { days: 7, title: 'Week of light', icon: 'star-four-points', color: '#F5C869', noor: 70 },
+  { days: 14, title: 'Steadfast pair', icon: 'shield-star-outline', color: '#4EDEA3', noor: 150 },
+  { days: 30, title: 'Companions of the month', icon: 'moon-waning-crescent', color: '#818CF8', noor: 300 },
+  { days: 100, title: 'Brothers & sisters for Allah', icon: 'crown-outline', color: '#F472B6', noor: 1000 },
+] as const;
+
+export const nextMilestone = (days: number) => BUDDY_MILESTONES.find((m) => m.days > days);
+export const earnedMilestones = (days: number) => BUDDY_MILESTONES.filter((m) => m.days <= days);
+
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const yesterdayKey = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return dayKey(d);
+};
+
+const INITIAL_BUDDIES: Buddy[] = [
+  { personId: 'zayd', days: 6, startedAt: '2026-11-26', mineLast: yesterdayKey(), theirsLast: dayKey() },
+  { personId: 'maryam', days: 29, startedAt: '2026-11-03', mineLast: yesterdayKey(), theirsLast: yesterdayKey() },
 ];
 
 export const MOSQUES = [
@@ -67,6 +127,12 @@ const INITIAL_THREADS: Thread[] = [
 ];
 
 type SocialValue = {
+  buddies: Buddy[];
+  myShares: Record<ShareKey, boolean>;
+  setShare: (k: ShareKey, v: boolean) => void;
+  startBuddy: (personId: string) => void;
+  sendLight: (personId: string) => { milestone?: (typeof BUDDY_MILESTONES)[number] };
+  buddyFor: (personId: string) => Buddy | undefined;
   posts: Post[];
   threads: Thread[];
   people: Person[];
@@ -91,9 +157,41 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const [threads, setThreads] = useState(INITIAL_THREADS);
   const [people, setPeople] = useState(PEOPLE);
   const [reacted, setReacted] = useState<Record<string, boolean>>({});
+  const [buddies, setBuddies] = useState<Buddy[]>(INITIAL_BUDDIES);
+  const [myShares, setMyShares] = useState<Record<ShareKey, boolean>>({ prayer: true, tahajjud: true, tasbih: true, quran: true, deeds: false, distance: true });
+
+  useEffect(() => {
+    AsyncStorage.getItem(SOCIAL_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.buddies) setBuddies(saved.buddies);
+        if (saved.myShares) setMyShares(saved.myShares);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    AsyncStorage.setItem(SOCIAL_KEY, JSON.stringify({ buddies, myShares })).catch(() => {});
+  }, [buddies, myShares]);
 
   const value = useMemo<SocialValue>(
     () => ({
+      buddies,
+      myShares,
+      setShare: (k, v) => setMyShares((m) => ({ ...m, [k]: v })),
+      startBuddy: (personId) =>
+        setBuddies((bs) => (bs.some((b) => b.personId === personId) ? bs : [...bs, { personId, days: 0, startedAt: dayKey(), mineLast: null, theirsLast: dayKey() }])),
+      sendLight: (personId) => {
+        const b = buddies.find((x) => x.personId === personId);
+        if (!b || b.mineLast === dayKey()) return {};
+        // The streak grows on days you both send light. Missing a day resets it.
+        const continuing = b.mineLast === yesterdayKey() || b.days === 0;
+        const days = continuing ? b.days + 1 : 1;
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setBuddies((bs) => bs.map((x) => (x.personId === personId ? { ...x, days, mineLast: dayKey() } : x)));
+        return { milestone: BUDDY_MILESTONES.find((m) => m.days === days) };
+      },
+      buddyFor: (personId) => buddies.find((b) => b.personId === personId),
       posts,
       threads,
       people,
@@ -123,7 +221,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       addFriend: (personId) => setPeople((ps) => ps.map((p) => (p.id === personId ? { ...p, isFriend: true } : p))),
       person: (id) => people.find((p) => p.id === id),
     }),
-    [posts, threads, people, reacted],
+    [posts, threads, people, reacted, buddies, myShares],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

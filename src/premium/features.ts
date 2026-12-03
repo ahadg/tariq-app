@@ -29,6 +29,7 @@ export const FEATURES = {
   khatamPlan: { tier: 'premium', title: 'Khatam Quran reading plans' },
   sakinahFull: { tier: 'premium', title: 'All Sakinah tracks' },
   tahajjud: { tier: 'premium', title: 'Tahajjud Station' },
+  buddyUnlimited: { tier: 'premium', title: 'Unlimited buddy streaks' },
   journeyFull: { tier: 'premium', title: 'The full Journey of the Soul & provisions tracker' },
   advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
@@ -36,6 +37,9 @@ export const FEATURES = {
 export type FeatureId = keyof typeof FEATURES;
 
 export const isPremiumFeature = (id: FeatureId) => FEATURES[id].tier === 'premium';
+
+/** Free users can keep up to this many buddy streaks at once. */
+export const FREE_BUDDIES = 3;
 
 /** Length of the free trial offered on the paywall. */
 export const TRIAL_DAYS = 3;

@@ -19,6 +19,8 @@ import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
 import { reflectionOfTheDay } from '@/data/reflections';
 import { Stars } from '@/components/Ambient';
+import { LogoBadge } from '@/components/Logo';
+import { StreakBar } from '@/components/Streaks';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import type { FeatureId } from '@/premium/features';
@@ -134,20 +136,18 @@ export default function Home() {
     <Screen>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <Pressable onPress={() => router.navigate('/profile')}>
-          <Avatar name="The Traveler" size={38} />
-        </Pressable>
-        <View style={{ alignItems: 'center' }}>
-          <T v="arabic" color={colors.gold} style={{ fontSize: 24, lineHeight: 32 }}>طَرِيق</T>
-        </View>
-        <View>
-          <IconButton icon="bell-outline" onPress={() => router.navigate('/messages')} />
-          {unread ? (
-            <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ember, alignItems: 'center', justifyContent: 'center' }}>
-              <T v="labelXs" style={{ fontSize: 10 }}>{unread}</T>
-            </View>
-          ) : null}
-        </View>
+        <LogoBadge size={44} />
+        <Row gap={10}>
+          <View>
+            <IconButton icon="bell-outline" onPress={() => router.navigate('/messages')} />
+            {unread ? (
+              <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.ember, alignItems: 'center', justifyContent: 'center' }}>
+                <T v="labelXs" style={{ fontSize: 10 }}>{unread}</T>
+              </View>
+            ) : null}
+          </View>
+          <IconButton icon="account-outline" onPress={() => router.navigate('/profile')} />
+        </Row>
       </Row>
 
       {/* Compact hero: greeting, dates, next prayer, today's prayers */}
@@ -196,6 +196,9 @@ export default function Home() {
           </Row>
         </LinearGradient>
       </View>
+
+      {/* Streaks: always visible right under the hero */}
+      <StreakBar onPress={() => router.navigate('/profile')} />
 
       {/* Quick actions: featured Tasbih + Quran + Azkar, then the grid */}
       <Row gap={8} style={{ alignItems: 'stretch' }}>

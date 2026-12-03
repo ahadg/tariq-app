@@ -64,9 +64,8 @@ export function AppHeader({ subtitle, back, left, right }: HeaderProps) {
           left ?? null
         )}
       </View>
-      <View style={{ alignItems: 'center' }}>
-        <Text style={styles.logo}>طَرِيق</Text>
-        <Text style={[type.labelXs, { color: colors.textMuted }]}>{subtitle}</Text>
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <Text numberOfLines={1} style={[type.headlineSm, { color: colors.text }]}>{subtitle}</Text>
       </View>
       <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>{right ?? <IconButton icon="weather-night" />}</View>
     </View>

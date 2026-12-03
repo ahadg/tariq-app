@@ -4,7 +4,7 @@ import { useSocial } from '@/data/social';
 import { colors, fonts } from '@/theme/tokens';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Tariq', icon: 'compass-outline' },
+  { name: 'index', title: 'Home', icon: 'home-variant-outline' },
   { name: 'prayer', title: 'Prayer', icon: 'clock-outline' },
   { name: 'ummah', title: 'Ummah', icon: 'account-group-outline' },
   { name: 'messages', title: 'Messages', icon: 'message-text-outline' },

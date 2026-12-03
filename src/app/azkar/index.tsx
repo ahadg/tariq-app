@@ -25,7 +25,7 @@ export default function AzkarIndex() {
 
   return (
     <Screen>
-      <AppHeader back subtitle="Azkar · Remembrance" right={<View />} />
+      <AppHeader back subtitle="Azkar" right={<View />} />
 
       <Card variant="emerald">
         <Row style={{ justifyContent: 'space-between' }}>

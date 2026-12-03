@@ -1,12 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { Card, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
+import { LogoMark } from '@/components/Logo';
 import { useEntitlement } from '@/premium/EntitlementContext';
 import { FEATURES, TRIAL_DAYS, type FeatureId } from '@/premium/features';
 import { colors, space } from '@/theme/tokens';
 
 const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string }[] = [
   { icon: 'book-open-page-variant', title: 'Khatam reading plans', body: 'Finish the Quran in 30, 60 or 90 days with daily targets.' },
+  { icon: 'account-heart', title: 'Unlimited buddy streaks', body: 'Keep daily streaks with as many companions as you like (3 free).' },
   { icon: 'moon-waning-crescent', title: 'Tahajjud Station', body: 'Multiple night alarms with Quran wake-up ayat, streaks and the Ummah awake with you.' },
   { icon: 'timeline-text-outline', title: 'The full Journey of the Soul', body: 'The Standing, the Shade, the Scales, the Bridge, and daily provisions for that Day.' },
   { icon: 'weather-night', title: 'All Sakinah tracks', body: 'Every sleep, calm, anxiety and motivation recitation, with sleep timer.' },
@@ -29,7 +31,7 @@ export default function Paywall() {
         <IconButton icon="close" onPress={close} />
       </Row>
       <View style={{ alignItems: 'center', gap: space.sm }}>
-        <T v="arabic" color={colors.gold}>طَرِيق</T>
+        <LogoMark size={88} />
         <Pill label="Tariq+" tone="gold" icon="star-four-points" center />
         <T v="headlineLg" style={{ textAlign: 'center' }}>Walk the full road to Jannah</T>
         {feature && FEATURES[feature] ? (

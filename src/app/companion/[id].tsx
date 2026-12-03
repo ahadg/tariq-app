@@ -24,9 +24,9 @@ export default function CompanionProfile() {
   };
 
   return (
-    <PremiumGate feature="companionProfile" subtitle="Companion’s Soul Ledger">
+    <PremiumGate feature="companionProfile" subtitle="Soul Ledger">
       <Screen>
-        <AppHeader back subtitle="Companion’s Soul Ledger" />
+        <AppHeader back subtitle="Soul Ledger" />
 
         <Card variant="emerald" style={{ gap: space.md }}>
           <Row gap={14}>

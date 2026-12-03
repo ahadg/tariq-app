@@ -55,7 +55,7 @@ export default function QuranIndex() {
 
   const header = (
     <View style={{ gap: space.md }}>
-      <AppHeader back subtitle="Al-Qur’an al-Karim" right={<View />} />
+      <AppHeader back subtitle="Quran" right={<View />} />
       <Row style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>
         {(['surah', 'juz', 'favorites'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={{ flex: 1, paddingVertical: 10, borderRadius: radius.full, alignItems: 'center', backgroundColor: tab === t ? colors.gold : 'transparent' }}>

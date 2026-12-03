@@ -38,9 +38,9 @@ export default function Deeds() {
   const quests = QUESTS.filter((q) => filter === FILTERS[0] || q.gate === filter);
 
   return (
-    <PremiumGate feature="deeds" subtitle="Keys to Jannah">
+    <PremiumGate feature="deeds" subtitle="Deeds of Light">
       <Screen>
-        <AppHeader back subtitle="Keys to Jannah" right={<Pill label="+840 Noor" tone="gold" />} />
+        <AppHeader back subtitle="Deeds of Light" right={<Pill label="+840 Noor" tone="gold" />} />
         <T v="headlineLg">Deeds of Light & Gates</T>
         <T v="bodySm" color={colors.textMuted}>Daily sunnah deeds, verified sin erasers, and fortification of the 8 eternal portals.</T>
 
