@@ -1,96 +1,97 @@
-// Prayer · "Sacred Horizons & Prayer" (free).
-import { View } from 'react-native';
+// Prayer (free). Follows the clock: by day the five prayers lead and the Tahajjud
+// banner comes last; from Isha to Fajr it comes first. Azkar fills the rest.
+import { Pressable, View } from 'react-native';
+import { AfterPrayerAzkar } from '@/components/AfterPrayerAzkar';
+import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { TahajjudBanner } from '@/components/TahajjudBanner';
-import { PrayerRow } from '@/components/PrayerRow';
-import { AppHeader, Card, GoldButton, IconButton, Icon, Inset, Pill, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, GoldButton, Icon, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
-import { formatHijri, toHijri } from '@/lib/hijri';
 import { usePrayers } from '@/data/PrayerContext';
-import { colors, space } from '@/theme/tokens';
+import { formatHijri, toHijri } from '@/lib/hijri';
+import { formatMinutes } from '@/lib/prayerClock';
+import { colors, radius, space } from '@/theme/tokens';
 
-export default function PrayerScreen() {
-  const { states, fulfilled, active, markPrayed } = usePrayers();
+/** The open prayer (or the next one) and all five, in one card. */
+function FivePrayers() {
+  const { clock, states, fulfilled, active, markPrayed, unmarkPrayed } = usePrayers();
+  const { current, next } = clock;
+  const focus = active ?? next;
 
   return (
-    <Screen>
-      <AppHeader subtitle="Prayer" />
-
-      {/* Tahajjud Station (Tariq+): compact animated banner at the top */}
-      <TahajjudBanner />
-
-      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Pill label={formatHijri(toHijri(new Date()))} tone="gold" />
-        <Row gap={4}>
-          <Icon name="map-marker-outline" size={14} color={colors.emeraldBright} />
-          <T v="labelMd" color={colors.emeraldBright}>{USER.city}</T>
-        </Row>
+    <Card variant="gold" style={{ gap: space.md }}>
+      <Row gap={12} style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <T v="labelXs" color={colors.gold}>{active ? 'Now' : 'Next'}</T>
+          <Row gap={8}>
+            <T v="headlineLg">{focus.name}</T>
+            <T v="arabic" color={colors.textMuted} style={{ fontSize: 18, lineHeight: 28 }}>{focus.arabic}</T>
+          </Row>
+          <T v="bodySm" color={colors.textMuted}>
+            {active ? `${formatMinutes(clock.currentEndsIn)} left` : `${next.time} · in ${formatMinutes(clock.nextIn)}`}
+          </T>
+        </View>
+        {active ? (
+          <GoldButton label="I prayed" icon="check" onPress={() => markPrayed(active.id)} />
+        ) : current ? (
+          <Row gap={6}>
+            <Icon name="check-circle" size={18} color={colors.emeraldBright} />
+            <T v="labelMd" color={colors.emeraldBright}>{current.name} prayed</T>
+          </Row>
+        ) : null}
       </Row>
-      <T v="headlineLg">Sacred Horizons & Prayer</T>
+      {active ? <ProgressBar value={clock.elapsed} height={4} /> : null}
 
-      {active ? (
-        <Card variant="gold" style={{ gap: space.md }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Pill label={`Active now • ${active.arabic}`} tone="gold" />
-              <T v="displayHero">{active.name}</T>
-              <T v="quote" color={colors.textMuted}>{active.tag}</T>
-            </View>
-            <Inset style={{ alignItems: 'center', padding: 10 }}>
-              <Icon name="navigation-variant-outline" size={20} color={colors.gold} />
-              <T v="labelMd">122° SE</T>
-              <T v="labelXs" color={colors.textMuted}>Makkah</T>
-            </Inset>
-          </Row>
-          <Inset>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="labelMd" color={colors.textMuted}>Interval window</T>
-              <T v="labelMd" color={colors.gold}>18m left before closure</T>
-            </Row>
-            <ProgressBar value={0.8} />
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="bodySm" color={colors.textMuted}>Started {active.time}</T>
-              <T v="bodySm" color={colors.textMuted}>Next enters soon</T>
-            </Row>
-          </Inset>
-          <Row gap={10}>
-            <GoldButton label={`Record ${active.name} Prayed`} icon="check-circle-outline" onPress={() => markPrayed(active.id)} style={{ flex: 1 }} />
-            <IconButton icon="volume-high" />
-          </Row>
-          <Quote text="Maintain with care the [obligatory] prayers and [in particular] the middle prayer." source={`Al-Baqarah 2:238 · +${active.noor} Noor`} />
-        </Card>
-      ) : (
-        <Card variant="emerald" style={{ alignItems: 'center' }}>
-          <Icon name="check-decagram" size={28} color={colors.emeraldBright} />
-          <T v="headlineSm">All five prayers fulfilled today</T>
-        </Card>
-      )}
+      <Row gap={6}>
+        {PRAYERS.map((p) => {
+          const s = states[p.id];
+          const tint = s === 'done' ? colors.emeraldBright : s === 'active' ? colors.gold : s === 'missed' ? colors.sand : colors.textFaint;
+          return (
+            <Pressable
+              key={p.id}
+              disabled={s === 'upcoming'}
+              accessibilityRole="button"
+              accessibilityLabel={`${p.name}, ${p.time}, ${s === 'done' ? 'prayed' : s === 'upcoming' ? 'upcoming' : 'not logged'}`}
+              onPress={() => (s === 'done' ? unmarkPrayed(p.id) : markPrayed(p.id))}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                gap: 4,
+                paddingVertical: 10,
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: s === 'done' ? colors.emeraldStroke : s === 'active' ? colors.gold : colors.glassStroke,
+                backgroundColor: s === 'done' ? colors.emeraldSoft : s === 'active' ? colors.goldSoft : 'transparent',
+              }}
+            >
+              <Icon name={s === 'done' ? 'check-circle' : PRAYER_ICONS[p.id]} size={20} color={tint} />
+              <T v="labelMd" color={s === 'upcoming' ? colors.textMuted : colors.text} style={{ fontSize: 11, letterSpacing: 0 }} numberOfLines={1}>{p.name}</T>
+              <T v="bodySm" color={colors.textMuted} style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>{p.time}</T>
+            </Pressable>
+          );
+        })}
+      </Row>
+      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>
+        {fulfilled === 5 ? 'All five prayed today, alhamdulillah' : `${fulfilled} of 5 prayed · tap a prayer to log it`}
+      </T>
+    </Card>
+  );
+}
 
-      <SectionHeader title="Daily Prayer Horizon" right={<T v="labelMd" color={colors.emeraldBright}>{fulfilled} of 5 fulfilled</T>} />
-      {PRAYERS.map((p) => (
-        <PrayerRow key={p.id} prayer={p} state={states[p.id]} description={`${p.tag} · +${p.noor} Noor`} onLog={() => markPrayed(p.id)} />
-      ))}
+export default function PrayerScreen() {
+  const { clock } = usePrayers();
 
-      <Card variant="raised" style={{ gap: space.md }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View>
-            <T v="labelXs" color={colors.emeraldBright}>Sanctuary alignment</T>
-            <T v="headlineMd">Qibla Direction</T>
-            <T v="bodySm" color={colors.textMuted}>Makkah al-Mukarramah vector angle</T>
-          </View>
-          <Pill label="122.4° SE" tone="gold" />
-        </Row>
-        <Inset style={{ alignItems: 'center', paddingVertical: space.xl }}>
-          <View style={{ width: 120, height: 120, borderRadius: 60, borderWidth: 1, borderColor: colors.goldStroke, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ transform: [{ rotate: '122deg' }] }}>
-              <Icon name="navigation" size={40} color={colors.gold} />
-            </View>
-          </View>
-          <T v="bodyMd">Face Southeast (122°)</T>
-          <T v="bodySm" color={colors.emeraldBright}>True north calibrated</T>
-        </Inset>
-        {/* TODO: drive with expo-location + device heading */}
-      </Card>
+  return (
+    <Screen fill>
+      <AppHeader subtitle="Prayer" right={<View />} />
+      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center', marginTop: -space.md }}>
+        {formatHijri(toHijri(new Date()))} · {USER.city.split(',')[0]}
+      </T>
 
+      {clock.isNight ? <TahajjudBanner /> : null}
+      <FivePrayers />
+
+      <AfterPrayerAzkar />
+      {clock.isNight ? null : <TahajjudBanner />}
     </Screen>
   );
 }

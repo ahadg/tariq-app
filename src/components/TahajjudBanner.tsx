@@ -35,24 +35,26 @@ const POSES = {
   // Qiyam: standing with hands folded
   standing: (
     <G fill={FIGURE}>
-      <Circle cx={60} cy={26} r={7} />
-      <Path d="M51 36 Q60 31 69 36 L72 82 L48 82 Z" />
-      <Rect x={53} y={44} width={14} height={4} rx={2} fill="#1E293B" />
+      <Circle cx={60} cy={25} r={6.5} />
+      <Rect x={57} y={29} width={6} height={8} />
+      <Path d="M49 42 Q50 35 60 34 Q70 35 71 42 L74 84 L46 84 Z" />
+      <Path d="M52 49 Q60 53 68 49" fill="none" stroke="#334155" strokeWidth={2.5} strokeLinecap="round" />
     </G>
   ),
-  // Ruku: bowing
+  // Ruku: bowing, back level, hands on knees
   ruku: (
     <G fill={FIGURE}>
-      <Circle cx={80} cy={45} r={7} />
-      <Path d="M48 44 Q60 37 74 42 L74 52 L50 54 Z" />
-      <Path d="M48 50 L58 50 L60 82 L48 82 Z" />
+      <Circle cx={87} cy={46} r={6.5} />
+      <Path d="M44 84 L46 53 Q46 41 57 40 L77 40 Q84 41 83 47 Q82 52 75 52 L62 54 L63 84 Z" />
+      <Path d="M76 48 L61 65" stroke={FIGURE} strokeWidth={5} strokeLinecap="round" />
     </G>
   ),
-  // Sujud: prostrating
+  // Sujud: forehead and hands on the mat
   sujud: (
     <G fill={FIGURE}>
-      <Circle cx={84} cy={76} r={6.5} />
-      <Path d="M40 82 Q46 56 70 64 L80 74 L76 82 Z" />
+      <Circle cx={87} cy={78} r={6} />
+      <Path d="M38 84 Q37 76 44 71 Q45 57 57 58 Q74 61 85 73 L78 80 Q70 74 67 84 Z" />
+      <Path d="M76 75 L80 83 L94 84" fill="none" stroke={FIGURE} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
     </G>
   ),
 };

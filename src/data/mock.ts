@@ -21,13 +21,8 @@ export const PRAYERS: Prayer[] = [
   { id: 'isha', name: 'Isha', arabic: 'العشاء', time: '20:05', tag: 'Night Bastion', lantern: 'The final bastion against the night’s desolation', noor: 100 },
 ];
 
-export const INITIAL_PRAYER_STATE: Record<Prayer['id'], PrayerState> = {
-  fajr: 'done',
-  dhuhr: 'done',
-  asr: 'active',
-  maghrib: 'upcoming',
-  isha: 'upcoming',
-};
+/** End of the Fajr window. */
+export const SUNRISE = '06:18';
 
 export const USER = {
   name: 'The Traveler',

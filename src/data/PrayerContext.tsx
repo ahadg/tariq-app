@@ -1,40 +1,67 @@
+// Prayer log shared by Home and the Prayer tab. Status follows the clock, and the
+// log is saved on the device per prayer day (Fajr to Fajr).
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { INITIAL_PRAYER_STATE, PRAYERS, type Prayer, type PrayerState } from './mock';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { prayerClock, type PrayerClock } from '@/lib/prayerClock';
+import { PRAYERS, type Prayer, type PrayerState } from './mock';
+
+type PrayerId = Prayer['id'];
 
 type PrayerValue = {
-  states: Record<Prayer['id'], PrayerState>;
+  clock: PrayerClock;
+  states: Record<PrayerId, PrayerState>;
   fulfilled: number;
+  /** The prayer whose window is open and isn't logged yet. */
   active: Prayer | undefined;
-  markPrayed: (id: Prayer['id']) => void;
+  markPrayed: (id: PrayerId) => void;
+  unmarkPrayed: (id: PrayerId) => void;
 };
 
+const KEY = 'tariq.prayers.v1';
 const Ctx = createContext<PrayerValue | null>(null);
 
-/** In-memory prayer log shared by Home and Prayer tabs. Swap for persisted storage later. */
 export function PrayerProvider({ children }: { children: ReactNode }) {
-  const [states, setStates] = useState(INITIAL_PRAYER_STATE);
+  const [now, setNow] = useState(() => new Date());
+  const [log, setLog] = useState<Record<string, PrayerId[]>>({});
+
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => raw && setLog(JSON.parse(raw)))
+      .catch(() => {});
+    const t = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(t);
+  }, []);
 
   const value = useMemo<PrayerValue>(() => {
-    const fulfilled = Object.values(states).filter((s) => s === 'done').length;
+    const clock = prayerClock(now);
+    const done = log[clock.dayKey] ?? [];
+    const states = Object.fromEntries(
+      PRAYERS.map((p, i) => {
+        const state: PrayerState = done.includes(p.id) ? 'done' : p.id === clock.current?.id ? 'active' : i <= clock.startedIndex ? 'missed' : 'upcoming';
+        return [p.id, state];
+      }),
+    ) as Record<PrayerId, PrayerState>;
+
+    const save = (ids: PrayerId[]) => {
+      const next = { ...log, [clock.dayKey]: ids };
+      setLog(next);
+      AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+    };
+
     return {
+      clock,
       states,
-      fulfilled,
+      fulfilled: done.length,
       active: PRAYERS.find((p) => states[p.id] === 'active'),
       markPrayed: (id) => {
+        if (done.includes(id)) return;
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        setStates((prev) => {
-          const next = { ...prev, [id]: 'done' as const };
-          // Move "active" to the next upcoming prayer.
-          if (prev[id] === 'active') {
-            const nextUp = PRAYERS.find((p) => next[p.id] === 'upcoming');
-            if (nextUp) next[nextUp.id] = 'active';
-          }
-          return next;
-        });
+        save([...done, id]);
       },
+      unmarkPrayed: (id) => save(done.filter((x) => x !== id)),
     };
-  }, [states]);
+  }, [now, log]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

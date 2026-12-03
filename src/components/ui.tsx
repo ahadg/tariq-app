@@ -15,7 +15,7 @@ export function Icon({ name, size = 20, color = colors.text }: { name: IconName;
 
 /* ---------- Layout ---------- */
 
-export function Screen({ children, scroll = true, padded = true, transparent = false }: { children: ReactNode; scroll?: boolean; padded?: boolean; /** let an animated background behind the screen show through */ transparent?: boolean }) {
+export function Screen({ children, scroll = true, padded = true, transparent = false, fill = false }: { /** stretch short content to the bottom of the screen */ fill?: boolean; children: ReactNode; scroll?: boolean; padded?: boolean; /** let an animated background behind the screen show through */ transparent?: boolean }) {
   const insets = useSafeAreaInsets();
   const content = padded ? { paddingHorizontal: space.margin, paddingBottom: space.xl + 16 } : undefined;
   return (
@@ -29,7 +29,7 @@ export function Screen({ children, scroll = true, padded = true, transparent = f
       )}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content]}
+          contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content, fill && { flexGrow: 1, paddingBottom: space.md }]}
           showsVerticalScrollIndicator={false}
         >
           {children}

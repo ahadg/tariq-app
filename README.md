@@ -24,7 +24,8 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/member/[id]` (`/member/me` = preview) | New: member profile with shared streaks/stats, interests, buddy streak (send daily light, milestones 3/7/14/30/100 with Noor + celebration) | Free (3 buddy streaks; unlimited Tariq+) |
 | `/sakinah` | New: Sleep / Calm / Anxiety / Motivation / Naat listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
-| `/prayer` | prayer_sacred_horizons | Free |
+| `/prayer` | prayer_sacred_horizons, condensed. The five prayers lead by day; Tahajjud leads from Isha to Fajr (`src/lib/prayerClock.ts`) | Free |
+| `/qibla` (opened from Home) | Qibla bearing for a sample location | Free |
 | `/tasbih` (opened from Home quick actions) | tasbih_remembrance_counter | Free |
 | `/jannah` (opened from Home quick actions) | Rebuilt: 8 animated gates, target a gate, daily deeds with hadith sources, streaks. Free users see a dimmed/blurred preview with a lock | Tariq+ |
 | `/profile` (Me tab) | profile_spiritual_ledger (Qada, Wasiyyah and analytics locked) | Free + Tariq+ |

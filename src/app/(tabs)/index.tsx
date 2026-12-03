@@ -41,7 +41,7 @@ const ACTIONS: Action[] = [
   { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
   { icon: 'timeline-text-outline', label: 'Journey', href: '/journey', color: '#2DD4BF' },
   { icon: 'gate', label: 'Jannah', href: '/jannah', color: '#A78BFA', feature: 'jannah' },
-  { icon: 'compass-outline', label: 'Qibla', href: '/prayer', color: '#60A5FA' },
+  { icon: 'compass-outline', label: 'Qibla', href: '/qibla', color: '#60A5FA' },
   { icon: 'sleep', label: 'Sleep', href: { pathname: '/sakinah', params: { mood: 'sleep' } }, color: '#C4B5FD' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
@@ -176,7 +176,7 @@ export default function Home() {
                 </LinearGradient>
               </Pressable>
             ) : (
-              <Pill label="5/5 done" tone="emerald" icon="check-decagram" />
+              <Pill label={`${fulfilled}/5 prayed`} tone={fulfilled === 5 ? 'emerald' : 'neutral'} icon="check-decagram" />
             )}
           </Row>
 

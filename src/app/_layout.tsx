@@ -58,6 +58,7 @@ export default function RootLayout() {
           <Stack.Screen name="journey" />
           <Stack.Screen name="sakinah" />
           <Stack.Screen name="calendar" />
+          <Stack.Screen name="qibla" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="member/[id]" />
           <Stack.Screen name="quran/index" />
