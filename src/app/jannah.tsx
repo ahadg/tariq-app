@@ -9,7 +9,7 @@ import { GateArch } from '@/components/GateArch';
 import { AppHeader, Card, GoldButton, Icon, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';

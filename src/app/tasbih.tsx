@@ -6,6 +6,7 @@ import { Image, Modal, Pressable, ScrollView, TextInput, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TasbihStrand } from '@/components/TasbihStrand';
 import { AppHeader, Card, Chip, GoldButton, Icon, IconButton, type IconName, Inset, Pill, ProgressBar, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { useDevotion } from '@/data/DevotionContext';
 import { BEAD_TYPES } from '@/data/tasbih';
 import { useTasbih, type Vibration } from '@/data/useTasbih';
 import { PremiumBadge } from '@/premium/PremiumGate';
@@ -174,6 +175,7 @@ function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: (typeof DHIKR)[num
 
 export default function Tasbih() {
   const t = useTasbih();
+  const { markTasbih } = useDevotion();
   const [today, setToday] = useState(340);
   const [settings, setSettings] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -182,6 +184,7 @@ export default function Tasbih() {
 
   const tap = () => {
     t.next();
+    markTasbih();
     setToday((n) => n + 1);
   };
 

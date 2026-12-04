@@ -10,7 +10,7 @@ import { BuddyStreakPill, Flame, MilestoneCelebration } from '@/components/Strea
 import { AppHeader, Card, GhostButton, GoldButton, Icon, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { BUDDY_MILESTONES, dayKey, earnedMilestones, nextMilestone, useSocial, type Person, type ShareKey } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { FREE_BUDDIES } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';

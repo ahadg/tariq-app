@@ -7,9 +7,9 @@ import { USER } from '@/data/mock';
 import { useSocial, type ShareKey } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
 import { Flame, StreakBar } from '@/components/Streaks';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
-import { colors, space } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 const QADA = [
   { name: 'Fajr', owed: 4 },
@@ -43,7 +43,7 @@ const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
 ];
 
 export default function Profile() {
-  const { status, trialDaysLeft } = useEntitlement();
+  const { status, trialDaysLeft, purchase, reset } = useEntitlement();
   const streaks = useMyStreaks();
   const { myShares, setShare } = useSocial();
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
@@ -52,6 +52,18 @@ export default function Profile() {
   return (
     <Screen>
       <AppHeader subtitle="Me" right={<IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} />} />
+
+      {/* TEMPORARY: switch Tariq+ on and off while building paid features. Never in a release build. */}
+      {__DEV__ ? (
+        <Row gap={12} style={{ padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: status === 'free' ? colors.glassStrokeStrong : colors.gold, backgroundColor: status === 'free' ? colors.glass1 : colors.goldSoft }}>
+          <Icon name={status === 'free' ? 'lock' : 'lock-open-variant'} size={22} color={status === 'free' ? colors.textMuted : colors.gold} />
+          <View style={{ flex: 1 }}>
+            <T v="headlineSm">Tariq+ {status === 'free' ? 'off' : 'on'}</T>
+            <T v="bodySm" color={colors.textMuted}>For testing only</T>
+          </View>
+          <Switch accessibilityLabel="Tariq+ for testing" value={status !== 'free'} onValueChange={(on) => (on ? purchase() : reset())} trackColor={{ true: colors.gold, false: '#333' }} />
+        </Row>
+      ) : null}
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>

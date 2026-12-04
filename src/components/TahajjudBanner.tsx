@@ -9,7 +9,7 @@ import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { Stars } from '@/components/Ambient';
 import { lastThird } from '@/data/tahajjud';
 import { useTahajjud } from '@/data/TahajjudContext';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { fonts, radius } from '@/theme/tokens';
 import { Icon, Row, T } from './ui';
 

@@ -5,13 +5,12 @@ import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { azkarCategory } from '@/data/azkar';
+import { AZKAR_NOW } from '@/data/live';
 import { useDevotion } from '@/data/DevotionContext';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { Icon, type IconName, Row, T } from './ui';
 
 const CATEGORY = azkarCategory('afterPrayer')!;
-/** SAMPLE until there is a server to count real people. */
-const RECITING_NOW = 1284;
 
 function Stat({ icon, value, label, color }: { icon: IconName; value: string; label: string; color: string }) {
   return (
@@ -75,7 +74,7 @@ export function AfterPrayerAzkar() {
       <Row gap={8}>
         <Stat icon="check-circle" value={`${done}`} label="Done" color={colors.emeraldBright} />
         <Stat icon="timer-sand" value={`${total - done}`} label="Left" color={colors.goldBright} />
-        <Stat icon="account-group" value={RECITING_NOW.toLocaleString()} label="People (sample)" color="#93C5FD" />
+        <Stat icon="account-group" value={AZKAR_NOW.toLocaleString()} label="People (sample)" color="#93C5FD" />
       </Row>
     </LinearGradient>
   );

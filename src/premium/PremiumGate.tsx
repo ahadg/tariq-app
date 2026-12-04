@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppHeader, Card, GoldButton, Icon, Pill, Row, Screen, T } from '@/components/ui';
 import { colors, space } from '@/theme/tokens';
-import { useEntitlement } from './EntitlementContext';
+import { useEntitlement } from './entitlement';
 import { FEATURES, TRIAL_DAYS, type FeatureId } from './features';
 
 export const openPaywall = (feature?: FeatureId) =>

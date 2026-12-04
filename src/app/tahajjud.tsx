@@ -15,7 +15,7 @@ import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { ayahSource } from '@/lib/recitation';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';

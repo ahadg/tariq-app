@@ -13,7 +13,7 @@ import { RECITERS } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { BREATH, MOODS, type Mood, type Track } from '@/data/sakinah';
 import { ayahSource } from '@/lib/recitation';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 

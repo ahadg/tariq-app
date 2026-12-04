@@ -8,7 +8,7 @@ import { BuddyStreakPill, Flame } from '@/components/Streaks';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { INTERESTS, MOSQUES, useSocial, type PostKind } from '@/data/social';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { LockedSection, PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 

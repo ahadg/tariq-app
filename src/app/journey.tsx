@@ -11,7 +11,7 @@ import { BreathingOrb, GlowOrbs, Stars } from '@/components/Ambient';
 import { AppHeader, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { PROVISIONS, STAGES, type Stage } from '@/data/journey';
 import { useJannah } from '@/data/JannahContext';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 

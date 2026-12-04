@@ -22,6 +22,8 @@ type Stored = {
   azkarDay: string;
   /** count per `${categoryId}:${dhikrId}` for azkarDay */
   azkarCounts: Record<string, number>;
+  /** Last day a tasbih bead was counted */
+  tasbihDay: string;
 };
 
 const KEY = 'tariq.devotion.v1';
@@ -37,6 +39,7 @@ const EMPTY: Stored = {
   downloads: [],
   azkarDay: todayKey(),
   azkarCounts: {},
+  tasbihDay: '',
 };
 
 type Value = Stored & {
@@ -53,6 +56,7 @@ type Value = Stored & {
   dhikrCount: (categoryId: string, dhikrId: string) => number;
   categoryProgress: (categoryId: string) => { done: number; total: number };
   toggleFavoriteDhikr: (key: string) => void;
+  markTasbih: () => void;
   setReciter: (id: string) => void;
   markDownloaded: (reciter: string, surah: number, downloaded: boolean) => void;
 };
@@ -114,6 +118,9 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
         const cat = AZKAR.find((x) => x.id === c);
         if (!cat) return { done: 0, total: 0 };
         return { done: cat.items.filter((i) => dhikrCount(c, i.id) >= i.repeat).length, total: cat.items.length };
+      },
+      markTasbih: () => {
+        if (s.tasbihDay !== todayKey()) update((p) => ({ ...p, tasbihDay: todayKey() }));
       },
       setReciter: (id) => update((p) => ({ ...p, reciter: id })),
       markDownloaded: (r, n, on) =>

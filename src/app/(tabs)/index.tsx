@@ -19,10 +19,11 @@ import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
 import { reflectionOfTheDay } from '@/data/reflections';
 import { Stars } from '@/components/Ambient';
+import { LivePill } from '@/components/LivePill';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import type { FeatureId } from '@/premium/features';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -137,6 +138,7 @@ export default function Home() {
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
         <LogoBadge size={44} />
+        <LivePill />
         <Row gap={10}>
           <View>
             <IconButton icon="bell-outline" onPress={() => router.navigate('/messages')} />

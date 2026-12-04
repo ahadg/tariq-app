@@ -17,7 +17,6 @@ import { SocialProvider } from '@/data/social';
 import { DevotionProvider } from '@/data/DevotionContext';
 import { JannahProvider } from '@/data/JannahContext';
 import { TahajjudProvider } from '@/data/TahajjudContext';
-import { EntitlementProvider } from '@/premium/EntitlementContext';
 import { colors } from '@/theme/tokens';
 
 export default function RootLayout() {
@@ -36,7 +35,6 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <EntitlementProvider>
        <PrayerProvider>
        <SocialProvider>
        <DevotionProvider>
@@ -59,6 +57,7 @@ export default function RootLayout() {
           <Stack.Screen name="sakinah" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="qibla" />
+          <Stack.Screen name="live" />
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="member/[id]" />
           <Stack.Screen name="quran/index" />
@@ -72,7 +71,6 @@ export default function RootLayout() {
        </DevotionProvider>
        </SocialProvider>
        </PrayerProvider>
-      </EntitlementProvider>
     </SafeAreaProvider>
   );
 }

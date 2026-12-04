@@ -39,7 +39,7 @@ const seed = (): Stored => {
     nights[dayKey(d)] = 4;
   }
   return {
-    alarms: [{ id: 'a1', label: 'Last third of the night', time: lastThird().start, soundId: 'muzzammil', enabled: true }],
+    alarms: [{ id: 'a1', label: 'Last third of the night', time: lastThird().start, soundId: 'muzzammil', enabled: false }],
     defaultSound: 'muzzammil',
     nights,
   };
@@ -93,7 +93,12 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setS(JSON.parse(raw)))
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Stored;
+        // An alarm only shows as on if the phone really has it scheduled.
+        setS({ ...saved, alarms: saved.alarms.map((a) => ({ ...a, enabled: a.enabled && (!canSchedule || !!a.notificationId) })) });
+      })
       .catch(() => {});
   }, []);
 

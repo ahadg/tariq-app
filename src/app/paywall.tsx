@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { Card, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { LogoMark } from '@/components/Logo';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { FEATURES, TRIAL_DAYS, type FeatureId } from '@/premium/features';
 import { colors, space } from '@/theme/tokens';
 

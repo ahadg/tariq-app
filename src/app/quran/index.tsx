@@ -6,7 +6,7 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
-import { useEntitlement } from '@/premium/EntitlementContext';
+import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall, PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
