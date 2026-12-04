@@ -19,6 +19,7 @@ import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
 import { reflectionOfTheDay } from '@/data/reflections';
 import { Stars } from '@/components/Ambient';
+import { HomeFeatures } from '@/components/HomeFeatures';
 import { LivePill } from '@/components/LivePill';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
@@ -31,19 +32,13 @@ const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
 type Action = { icon: IconName; label: string; href: Href; color: string; feature?: FeatureId };
 
-/** Shown beside the Tasbih tile in the first row. */
-const FEATURED: Action[] = [
+const ACTIONS: Action[] = [
   { icon: 'book-open-page-variant', label: 'Quran', href: '/quran', color: '#F5C869' },
   { icon: 'hands-pray', label: 'Azkar', href: '/azkar', color: '#4EDEA3' },
-];
-
-const ACTIONS: Action[] = [
   { icon: 'weather-night', label: 'Sakinah', href: '/sakinah', color: '#818CF8' },
   { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
   { icon: 'timeline-text-outline', label: 'Journey', href: '/journey', color: '#2DD4BF' },
-  { icon: 'gate', label: 'Jannah', href: '/jannah', color: '#A78BFA', feature: 'jannah' },
   { icon: 'compass-outline', label: 'Qibla', href: '/qibla', color: '#60A5FA' },
-  { icon: 'sleep', label: 'Sleep', href: { pathname: '/sakinah', params: { mood: 'sleep' } }, color: '#C4B5FD' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
@@ -52,12 +47,12 @@ const ACTIONS: Action[] = [
   { icon: 'book-check-outline', label: 'Khatam', href: '/quran', color: '#60A5FA', feature: 'khatamPlan' },
 ];
 
-function ActionTile({ a, locked, tall }: { a: Action; locked?: boolean; tall?: boolean }) {
+function ActionTile({ a, locked }: { a: Action; locked?: boolean }) {
   return (
-    <Pressable onPress={() => router.push(a.href)} style={({ pressed }) => ({ flex: tall ? 1 : undefined, opacity: pressed ? 0.7 : 1 })}>
-      <View style={{ flex: tall ? 1 : undefined, alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.glass1, borderWidth: 1, borderColor: colors.glassStroke }}>
-        <View style={{ width: tall ? 46 : 38, height: tall ? 46 : 38, borderRadius: 14, backgroundColor: `${a.color}26`, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={a.icon} size={tall ? 26 : 22} color={a.color} />
+    <Pressable onPress={() => router.push(a.href)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.glass1, borderWidth: 1, borderColor: colors.glassStroke }}>
+        <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: `${a.color}26`, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={a.icon} size={22} color={a.color} />
         </View>
         <T v="labelMd">{a.label}</T>
         {locked ? (
@@ -202,33 +197,8 @@ export default function Home() {
       {/* Streaks: always visible right under the hero */}
       <StreakBar onPress={() => router.navigate('/profile')} />
 
-      {/* Quick actions: featured Tasbih + Quran + Azkar, then the grid */}
-      <Row gap={8} style={{ alignItems: 'stretch' }}>
-        <Pressable onPress={() => router.push('/tasbih')} style={({ pressed }) => ({ flex: 2, opacity: pressed ? 0.85 : 1 })}>
-          <LinearGradient
-            colors={['#10B981', '#0EA5A4', '#F5C869']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ flex: 1, borderRadius: radius.lg, padding: 14, gap: 6, minHeight: 118, justifyContent: 'space-between' }}
-          >
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="fingerprint" size={24} color="#fff" />
-              </View>
-              <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.full, backgroundColor: 'rgba(7,11,20,0.25)' }}>
-                <T v="labelXs" color="#fff">Count</T>
-              </View>
-            </Row>
-            <View>
-              <T v="headlineMd" color="#fff">Tasbih</T>
-              <T v="bodySm" color="rgba(255,255,255,0.9)" numberOfLines={1}>33 · 99 · 100 beads</T>
-            </View>
-          </LinearGradient>
-        </Pressable>
-        {FEATURED.map((a) => (
-          <ActionTile key={a.label} a={a} tall />
-        ))}
-      </Row>
+      {/* Main features, then the rest as a grid */}
+      <HomeFeatures />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginTop: -8 }}>
         {ACTIONS.map((a) => (
           <View key={a.label} style={{ width: '25%', padding: 4 }}>

@@ -32,7 +32,7 @@ export function liveActivities({ current, isNight }: PrayerClock): LiveActivity[
     : [];
   const tahajjud: LiveActivity = isNight
     ? { id: 'tahajjud', doing: 'up for Tahajjud', title: 'Up for Tahajjud', count: COMMUNITY_SAMPLE.awakeNow, icon: 'moon-waning-crescent', color: '#A78BFA', href: '/tahajjud', action: 'Join' }
-    : { id: 'tahajjud', doing: 'set Tahajjud alarms', title: 'Tahajjud alarms tonight', count: COMMUNITY_SAMPLE.alarmsTonight, icon: 'alarm', color: '#A78BFA', href: '/tahajjud', action: 'Set mine', later: true };
+    : { id: 'tahajjud', doing: 'Tahajjud alarms', title: 'Tahajjud alarms tonight', count: COMMUNITY_SAMPLE.alarmsTonight, icon: 'alarm', color: '#A78BFA', href: '/tahajjud', action: 'Set mine', later: true };
   const rest: LiveActivity[] = [
     { id: 'quran', doing: 'reading Quran', title: 'Reading Quran', count: 2730, icon: 'book-open-page-variant', color: '#60A5FA', href: '/quran', action: 'Join' },
     { id: 'tasbih', doing: 'doing tasbih', title: 'Doing tasbih', count: 1906, icon: 'dots-circle', color: '#F472B6', href: '/tasbih', action: 'Join' },

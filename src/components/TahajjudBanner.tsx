@@ -59,7 +59,7 @@ const POSES = {
   ),
 };
 
-function Worshipper() {
+export function Worshipper() {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const hold = (to: number) => [

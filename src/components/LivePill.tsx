@@ -43,14 +43,14 @@ export function LivePill() {
       accessibilityRole="button"
       accessibilityLabel={`${LIVE_LABEL}: ${a.count.toLocaleString()} ${a.doing}`}
       onPress={() => router.push('/live')}
-      style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, marginHorizontal: 10, paddingHorizontal: 12, borderRadius: radius.full, borderWidth: 1, borderColor: `${a.color}66`, backgroundColor: `${a.color}1A`, opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, marginHorizontal: 8, paddingLeft: 12, paddingRight: 4, borderRadius: radius.full, borderWidth: 1, borderColor: `${a.color}66`, backgroundColor: `${a.color}1A`, opacity: pressed ? 0.75 : 1 })}
     >
       <PulseDot color="#EF4444" />
       <View style={{ flex: 1 }}>
         <T v="labelXs" color="#FCA5A5" style={{ fontSize: 9 }}>{LIVE_LABEL}</T>
         <Animated.View style={{ opacity: fade }}>
-          <T v="bodySm" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
-            <T v="bodySm" color={a.color} style={{ fontSize: 12, fontFamily: fonts.bold }}>{a.count.toLocaleString()}</T> {a.doing}
+          <T v="bodySm" numberOfLines={1} style={{ fontSize: 11.5, lineHeight: 16, letterSpacing: -0.2 }}>
+            <T v="bodySm" color={a.color} style={{ fontSize: 11.5, letterSpacing: -0.2, fontFamily: fonts.bold }}>{a.count.toLocaleString()}</T> {a.doing}
           </T>
         </Animated.View>
       </View>
