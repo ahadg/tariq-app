@@ -6,6 +6,7 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
+import { RECITERS } from '@/config';
 import { SoulJourney } from '@/components/SoulJourney';
 import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, Inset, Pill, ProgressBar, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
@@ -64,6 +65,44 @@ function ActionTile({ a, locked }: { a: Action; locked?: boolean }) {
   );
 }
 
+// The line under "Quran" cycles through what the Quran section offers.
+const QURAN_HIGHLIGHTS: { icon?: IconName; text: string }[] = [
+  { text: 'القرآن الكريم' },
+  { icon: 'account-voice', text: `${RECITERS.filter((r) => !r.translation).length} reciters` },
+  { icon: 'translate', text: `${RECITERS.filter((r) => r.translation).length} languages` },
+  { icon: 'flag-checkered', text: 'Khatam' },
+  { icon: 'bookmark-multiple', text: 'Bookmarks' },
+];
+
+function QuranHighlights() {
+  const [i, setI] = useState(0);
+  const anim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const t = setInterval(() => {
+      Animated.timing(anim, { toValue: 0, duration: 250, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+        setI((n) => (n + 1) % QURAN_HIGHLIGHTS.length);
+        Animated.timing(anim, { toValue: 1, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      });
+    }, 2600);
+    return () => clearInterval(t);
+  }, [anim]);
+  const h = QURAN_HIGHLIGHTS[i];
+  return (
+    <View style={{ height: 24, justifyContent: 'center', overflow: 'hidden' }}>
+      <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
+        {h.icon ? (
+          <>
+            <Icon name={h.icon} size={12} color={colors.gold} />
+            <T v="labelMd" color={colors.gold} style={{ fontSize: 11, lineHeight: 14, flexShrink: 0 }}>{h.text}</T>
+          </>
+        ) : (
+          <T v="arabic" color={colors.gold} style={{ fontSize: 15, lineHeight: 24 }}>{h.text}</T>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
 /** The Quran shortcut: twice as wide, gold, with a slow shine across it. */
 function QuranTile() {
   const shine = useRef(new Animated.Value(0)).current;
@@ -92,13 +131,13 @@ function QuranTile() {
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -20, bottom: -20, width: 40, transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-60, w + 20] }) }, { rotate: '18deg' }] }}>
           <LinearGradient colors={['transparent', 'rgba(255,230,160,0.22)', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
         </Animated.View>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
-          <LinearGradient colors={['#FFE29A', colors.gold, '#C9952F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: colors.gold, shadowOpacity: 0.6, shadowRadius: 10 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10 }}>
+          <LinearGradient colors={['#FFE29A', colors.gold, '#C9952F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: colors.gold, shadowOpacity: 0.6, shadowRadius: 10 }}>
             <Icon name="book-open-page-variant" size={24} color={colors.onGold} />
           </LinearGradient>
           <View style={{ flex: 1 }}>
             <T v="headlineSm" color={colors.goldBright}>Quran</T>
-            <T v="arabic" color={colors.gold} style={{ fontSize: 15, lineHeight: 24 }}>القرآن الكريم</T>
+            <QuranHighlights />
           </View>
         </View>
       </View>
