@@ -5,8 +5,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppHeader, Card, Chip, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
-import { RECITERS } from '@/config';
+import { AppHeader, Card, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
+import { ReciterRow } from '@/components/ReciterRow';
+import { reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { SURAHS, surahByNumber } from '@/data/quran';
 import { QURAN_TEXT_CREDIT, getAyahs, type Ayah } from '@/lib/quranText';
@@ -31,7 +32,6 @@ export default function SurahReader() {
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null); // ayah number in the current queue
   const [continuous, setContinuous] = useState(true);
-  const [showReciters, setShowReciters] = useState(false);
   const [dl, setDl] = useState<{ done: number; total: number } | null>(null);
   const [downloaded, setDownloaded] = useState(() => isSurahDownloaded(d.reciter, n));
 
@@ -94,7 +94,7 @@ export default function SurahReader() {
     stop();
     router.replace({ pathname: '/quran/[surah]', params: { surah: String(to) } });
   };
-  const reciter = RECITERS.find((r) => r.id === d.reciter) ?? RECITERS[0];
+  const reciter = reciterLabel(reciterById(d.reciter));
   const initialIndex = params.ayah ? Math.max(0, Math.min(s.ayahs - 1, Number(params.ayah) - 1)) : 0;
 
   const header = (
@@ -112,22 +112,7 @@ export default function SurahReader() {
 
       {/* Recitation controls */}
       <Card variant="raised" style={{ gap: 10 }}>
-        <Pressable onPress={() => setShowReciters((v) => !v)}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={8} style={{ flex: 1 }}>
-              <Icon name="account-voice" size={18} color={colors.gold} />
-              <T v="bodyMd" numberOfLines={1} style={{ flex: 1 }}>{reciter.name}</T>
-            </Row>
-            <Icon name={showReciters ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
-          </Row>
-        </Pressable>
-        {showReciters ? (
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {RECITERS.map((r) => (
-              <Chip key={r.id} label={r.name.split(' ').slice(-1)[0]} active={r.id === d.reciter} onPress={() => { stop(); d.setReciter(r.id); setShowReciters(false); }} />
-            ))}
-          </Row>
-        ) : null}
+        <ReciterRow onOpen={stop} />
         <Row gap={8}>
           <GhostButton label={continuous ? 'Continuous' : 'One ayah'} icon={continuous ? 'repeat' : 'repeat-once'} onPress={() => setContinuous((c) => !c)} />
           {offlineSupported ? (
@@ -217,7 +202,7 @@ export default function SurahReader() {
             </Pressable>
             <View style={{ flex: 1 }}>
               <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{s.name} · Ayah {playing}</T>
-              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{reciter.name}{downloaded ? ' · offline' : ''}</T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{reciter}{downloaded ? ' · offline' : ''}</T>
             </View>
             <IconButton icon="skip-next" onPress={() => playing < s.ayahs && playAyah(playing + 1)} />
             <IconButton icon="stop" onPress={stop} />

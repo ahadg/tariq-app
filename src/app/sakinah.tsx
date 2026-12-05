@@ -9,7 +9,7 @@ import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BreathingOrb, GlowOrbs, Stars } from '@/components/Ambient';
 import { AppHeader, Card, Chip, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { RECITERS } from '@/config';
+import { reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { BREATH, MOODS, type Mood, type Track } from '@/data/sakinah';
 import { ayahSource } from '@/lib/recitation';
@@ -144,7 +144,7 @@ export default function SakinahScreen() {
     playAt(q, 0);
   };
 
-  const reciter = RECITERS.find((r) => r.id === d.reciter) ?? RECITERS[0];
+  const reciter = reciterLabel(reciterById(d.reciter));
   const freeCount = useMemo(() => mood.tracks.filter((t) => t.free).length, [mood]);
 
   return (
@@ -221,7 +221,7 @@ export default function SakinahScreen() {
         <BreathExercise mood={mood} />
 
         <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
-          Recitation by {reciter.name} (change it in the Quran reader). Voice-only naats will be added with licensed audio. No music is used.
+          Recitation by {reciter} (change it in Me). Voice-only naats will be added with licensed audio. No music is used.
         </T>
         <View style={{ height: track ? 140 : 20 }} />
       </Screen>

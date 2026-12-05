@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { ReciterRow } from '@/components/ReciterRow';
 import { useDevotion } from '@/data/DevotionContext';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
@@ -63,6 +64,8 @@ export default function QuranIndex() {
           </Pressable>
         ))}
       </Row>
+
+      <ReciterRow />
 
       {/* Reading plan + continue reading + bookmarks */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>

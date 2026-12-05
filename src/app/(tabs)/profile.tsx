@@ -6,6 +6,7 @@ import { AppHeader, Card, IconButton, GhostButton, GoldButton, Icon, type IconNa
 import { USER } from '@/data/mock';
 import { useSocial, type ShareKey } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
+import { ReciterRow } from '@/components/ReciterRow';
 import { Flame, StreakBar } from '@/components/Streaks';
 import { useEntitlement } from '@/premium/entitlement';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
@@ -99,6 +100,8 @@ export default function Profile() {
         </Row>
         <StreakBar />
       </Card>
+
+      <ReciterRow />
 
       {/* Privacy: what others can see */}
       <Card style={{ gap: 6 }}>

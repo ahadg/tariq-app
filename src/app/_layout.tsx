@@ -61,6 +61,7 @@ export default function RootLayout() {
           <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="member/[id]" />
           <Stack.Screen name="quran/index" />
+          <Stack.Screen name="reciters" />
           <Stack.Screen name="quran/[surah]" />
           <Stack.Screen name="azkar/index" />
           <Stack.Screen name="azkar/[id]" />
