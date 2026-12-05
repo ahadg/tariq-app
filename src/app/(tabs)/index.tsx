@@ -3,8 +3,8 @@
 // progress, community and the original "Soul's Journey" content.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { SoulJourney } from '@/components/SoulJourney';
 import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, Inset, Pill, ProgressBar, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
@@ -32,8 +32,8 @@ const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
 type Action = { icon: IconName; label: string; href: Href; color: string; feature?: FeatureId };
 
+// Quran gets its own wide tile (QuranTile). Khatam lives inside the Quran screen.
 const ACTIONS: Action[] = [
-  { icon: 'book-open-page-variant', label: 'Quran', href: '/quran', color: '#F5C869' },
   { icon: 'hands-pray', label: 'Azkar', href: '/azkar', color: '#4EDEA3' },
   { icon: 'weather-night', label: 'Sakinah', href: '/sakinah', color: '#818CF8' },
   { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
@@ -44,7 +44,6 @@ const ACTIONS: Action[] = [
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
   { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', color: '#F472B6', feature: 'garden' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
-  { icon: 'book-check-outline', label: 'Khatam', href: '/quran', color: '#60A5FA', feature: 'khatamPlan' },
 ];
 
 function ActionTile({ a, locked }: { a: Action; locked?: boolean }) {
@@ -65,6 +64,47 @@ function ActionTile({ a, locked }: { a: Action; locked?: boolean }) {
   );
 }
 
+/** The Quran shortcut: twice as wide, gold, with a slow shine across it. */
+function QuranTile() {
+  const shine = useRef(new Animated.Value(0)).current;
+  const [w, setW] = useState(170);
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(2200),
+        Animated.timing(shine, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(shine, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shine]);
+
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Quran: read, listen, reciters, translations, Khatam" onPress={() => router.push('/quran')} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 84, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,213,107,0.55)' }}>
+        <LinearGradient colors={['#3A2C0C', '#1E1A10', '#0F2A22']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        {/* Faint open-book watermark */}
+        <View pointerEvents="none" style={{ position: 'absolute', right: -10, bottom: -14 }}>
+          <Icon name="book-open-variant" size={70} color="rgba(255,213,107,0.08)" />
+        </View>
+        {/* Moving shine */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -20, bottom: -20, width: 40, transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-60, w + 20] }) }, { rotate: '18deg' }] }}>
+          <LinearGradient colors={['transparent', 'rgba(255,230,160,0.22)', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+        </Animated.View>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
+          <LinearGradient colors={['#FFE29A', colors.gold, '#C9952F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: colors.gold, shadowOpacity: 0.6, shadowRadius: 10 }}>
+            <Icon name="book-open-page-variant" size={24} color={colors.onGold} />
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <T v="headlineSm" color={colors.goldBright}>Quran</T>
+            <T v="arabic" color={colors.gold} style={{ fontSize: 15, lineHeight: 24 }}>القرآن الكريم</T>
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -200,6 +240,9 @@ export default function Home() {
       {/* Main features, then the rest as a grid */}
       <HomeFeatures />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginTop: -8 }}>
+        <View style={{ width: '50%', padding: 4 }}>
+          <QuranTile />
+        </View>
         {ACTIONS.map((a) => (
           <View key={a.label} style={{ width: '25%', padding: 4 }}>
             <ActionTile a={a} locked={a.feature ? !hasAccess(a.feature) : false} />
