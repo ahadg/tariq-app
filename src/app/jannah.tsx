@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GateArch } from '@/components/GateArch';
-import { AppHeader, Card, GoldButton, Icon, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { JannahSettingsSheet } from '@/components/JannahSettings';
+import { AppHeader, Card, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
+import { GATE_REMINDERS, useJannahSettings } from '@/data/jannahSettings';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -69,8 +71,11 @@ function DeedRow({ gate, deed, locked }: { gate: JannahGate; deed: GateDeed; loc
   );
 }
 
-function GateDetail({ gate, locked }: { gate: JannahGate; locked: boolean }) {
+function GateDetail({ gate, locked, onOpenSettings }: { gate: JannahGate; locked: boolean; onOpenSettings: () => void }) {
   const j = useJannah();
+  const settings = useJannahSettings();
+  const reminders = GATE_REMINDERS.map((k) => ({ k, r: settings.reminder(k.id) })).filter((x) => x.r.enabled);
+  const deeds = settings.dailyOnly ? gate.deeds.filter((d) => d.frequency === 'daily') : gate.deeds;
   const st = j.stats(gate.id);
   const isTarget = j.targetGate === gate.id;
   const fade = useRef(new Animated.Value(0)).current;
@@ -125,9 +130,19 @@ function GateDetail({ gate, locked }: { gate: JannahGate; locked: boolean }) {
         </LinearGradient>
       </View>
 
-      <SectionHeader title="Deeds that open this gate" subtitle="Tap to mark done today" />
+      {isTarget && !locked ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Reminder settings" onPress={onOpenSettings} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderWidth: 1, borderColor: reminders.length ? `${gate.color}66` : colors.glassStroke, backgroundColor: reminders.length ? `${gate.color}14` : colors.glass1, opacity: pressed ? 0.75 : 1 })}>
+          <Icon name={reminders.length ? 'bell-ring' : 'bell-plus-outline'} size={20} color={gate.color} />
+          <T v="bodySm" style={{ flex: 1 }} color={reminders.length ? colors.text : colors.textMuted}>
+            {reminders.length ? reminders.map(({ k, r }) => `${k.title} ${r.time}`).join(' · ') : 'Get a daily reminder for this gate'}
+          </T>
+          <T v="labelMd" color={gate.color}>{reminders.length ? 'Change' : 'Set'}</T>
+        </Pressable>
+      ) : null}
+
+      <SectionHeader title="Deeds that open this gate" subtitle={settings.dailyOnly ? 'Daily deeds · tap to mark done today' : 'Tap to mark done today'} />
       <View style={{ gap: 10 }}>
-        {gate.deeds.map((d) => (
+        {deeds.map((d) => (
           <DeedRow key={d.id} gate={gate} deed={d} locked={locked} />
         ))}
       </View>
@@ -148,11 +163,13 @@ export default function JannahScreen() {
   }, [j.targetGate]);
   const gate = gateById(selected) ?? GATES_OF_JANNAH[0];
   const target = j.targetGate ? gateById(j.targetGate) : null;
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <Pill label="Tariq+" tone="gold" icon="star-four-points" />} />
+        <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <IconButton icon="cog-outline" label="Gates of Jannah settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
+        <JannahSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
         <View style={{ gap: 6 }}>
           <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
@@ -191,7 +208,7 @@ export default function JannahScreen() {
         ) : null}
 
         <View style={{ opacity: locked ? 0.55 : 1 }}>
-          <GateDetail gate={gate} locked={locked} />
+          <GateDetail gate={gate} locked={locked} onOpenSettings={() => setSettingsOpen(true)} />
           {locked ? (
             // Blur the lower part so free users see the shape of it, not the full detail.
             <BlurView intensity={18} tint="dark" style={{ position: 'absolute', left: -8, right: -8, top: 260, bottom: 0, borderRadius: radius.lg }} />

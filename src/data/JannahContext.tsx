@@ -3,6 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { GATES_OF_JANNAH, gateById } from './gates';
+import { useJannahSettings } from './jannahSettings';
+
+const buzz = (fn: () => Promise<void>) => {
+  if (useJannahSettings.getState().haptics) fn().catch(() => {});
+};
 
 type Stored = {
   targetGate: string | null;
@@ -78,14 +83,15 @@ export function JannahProvider({ children }: { children: ReactNode }) {
     return {
       targetGate: s.targetGate,
       setTargetGate: (id) => {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
         save({ ...s, targetGate: id });
+        useJannahSettings.getState().onTargetChanged(id);
       },
       isDone: (g, d) => todays.includes(`${g}:${d}`),
       toggleDeed: (g, d) => {
         const k = `${g}:${d}`;
         const has = todays.includes(k);
-        Haptics.impactAsync(has ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        buzz(() => Haptics.impactAsync(has ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium));
         save({ ...s, log: { ...s.log, [today]: has ? todays.filter((x) => x !== k) : [...todays, k] } });
       },
       stats,

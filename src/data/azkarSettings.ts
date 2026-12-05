@@ -8,14 +8,13 @@
 // Reminders are daily local notifications on the phone. On the web preview they
 // are only saved.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { PRAYERS } from './mock';
+import { canScheduleReminders, cancelReminder, scheduleDaily } from '@/lib/dailyReminder';
 import { minutesToTime, timeToMinutes } from './tahajjud';
 
-export const canScheduleReminders = Platform.OS !== 'web';
+export { canScheduleReminders };
 
 const prayer = (id: string) => timeToMinutes(PRAYERS.find((p) => p.id === id)!.time);
 const SUNRISE = timeToMinutes('06:18'); // sample Cairo times, like the rest of the app
@@ -86,21 +85,12 @@ type Actions = {
   setPref: <K extends Exclude<keyof State, 'reminders'>>(key: K, value: State[K]) => void;
 };
 
-async function schedule(id: string, r: Reminder, sound: boolean): Promise<string | undefined> {
+const schedule = (id: string, r: Reminder, sound: boolean) => {
   const set = reminderSet(id);
-  if (!canScheduleReminders || !r.enabled || !set) return undefined;
-  const perm = await Notifications.requestPermissionsAsync();
-  if (!perm.granted) return undefined;
-  const mins = timeToMinutes(r.time);
-  return Notifications.scheduleNotificationAsync({
-    content: { title: `${set.title} 🤲`, body: set.body, sound, data: { route: `/azkar/${id}` } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(mins / 60), minute: mins % 60 },
-  });
-}
-
-async function unschedule(r?: Reminder) {
-  if (canScheduleReminders && r?.notificationId) await Notifications.cancelScheduledNotificationAsync(r.notificationId).catch(() => {});
-}
+  if (!r.enabled || !set) return Promise.resolve(undefined);
+  return scheduleDaily(r.time, { title: `${set.title} 🤲`, body: set.body, sound, route: `/azkar/${id}` });
+};
+const unschedule = (r?: Reminder) => cancelReminder(r?.notificationId);
 
 const off = (id: string): Reminder => ({ enabled: false, time: reminderSet(id)?.defaultTime ?? '08:00', touched: false });
 
