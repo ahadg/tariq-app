@@ -72,9 +72,9 @@ export function AppHeader({ subtitle, back, left, right }: HeaderProps) {
   );
 }
 
-export function IconButton({ icon, onPress, color = colors.text }: { icon: IconName; onPress?: () => void; color?: string }) {
+export function IconButton({ icon, onPress, color = colors.text, label }: { icon: IconName; onPress?: () => void; color?: string; label?: string }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
       <Icon name={icon} size={20} color={color} />
     </Pressable>
   );

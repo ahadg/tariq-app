@@ -1,13 +1,18 @@
 // Azkar categories with today's progress and favorites (free).
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { AppHeader, Card, Icon, Pill, ProgressBar, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AzkarSettingsSheet } from '@/components/AzkarSettings';
+import { AppHeader, Card, Icon, IconButton, Pill, ProgressBar, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { AZKAR } from '@/data/azkar';
+import { useAzkarSettings } from '@/data/azkarSettings';
 import { useDevotion } from '@/data/DevotionContext';
 import { colors, fonts, radius } from '@/theme/tokens';
 
 export default function AzkarIndex() {
   const d = useDevotion();
+  const settings = useAzkarSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const hour = new Date().getHours();
   const suggested = hour < 12 ? 'morning' : hour < 20 ? 'evening' : 'sleep';
   const totals = AZKAR.reduce((a, c) => {
@@ -25,7 +30,8 @@ export default function AzkarIndex() {
 
   return (
     <Screen>
-      <AppHeader back subtitle="Azkar" right={<View />} />
+      <AppHeader back subtitle="Azkar" right={<IconButton icon="cog-outline" label="Azkar settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
+      <AzkarSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <Card variant="emerald">
         <Row style={{ justifyContent: 'space-between' }}>
@@ -69,6 +75,12 @@ export default function AzkarIndex() {
                 {c.id === suggested ? <Pill label="Now" tone="gold" /> : null}
               </Row>
               <T v="bodySm" color={colors.textMuted}>Today’s reading {p.done}/{p.total} · {c.when}</T>
+              {settings.reminder(c.id).enabled ? (
+                <Row gap={4}>
+                  <Icon name="bell-ring-outline" size={12} color={colors.gold} />
+                  <T v="labelMd" color={colors.gold}>Daily at {settings.reminder(c.id).time}</T>
+                </Row>
+              ) : null}
             </View>
             <Icon name="chevron-right" size={20} color={colors.textFaint} />
           </Card>

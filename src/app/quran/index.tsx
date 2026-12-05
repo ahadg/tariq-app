@@ -1,28 +1,59 @@
 // Quran index: Surah / Juz / Favorites tabs, reading plan and bookmarks (free;
 // the Khatam reading plan is Tariq+).
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { ReciterRow } from '@/components/ReciterRow';
+import { AppHeader, Card, GoldButton, Icon, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { ReciterFab } from '@/components/ReciterPicker';
 import { useDevotion } from '@/data/DevotionContext';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
-import { openPaywall, PremiumBadge } from '@/premium/PremiumGate';
+import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 type Tab = 'surah' | 'juz' | 'favorites';
 const PLANS = [30, 60, 90];
+const SHELF_W = 160; // every card in the horizontal row is the same size
+const SHELF_H = 148;
 
 const openSurah = (n: number, ayah?: number) => router.push({ pathname: '/quran/[surah]', params: { surah: String(n), ...(ayah ? { ayah: String(ayah) } : {}) } });
 
+// A diamond number badge. The rotated square sits inside a wider box so its
+// corners never get clipped at the screen edge.
 function NumberBadge({ n }: { n: number | string }) {
   return (
-    <View style={{ width: 38, height: 38, borderRadius: 10, transform: [{ rotate: '45deg' }], borderWidth: 1, borderColor: colors.goldStroke, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft }}>
-      <View style={{ transform: [{ rotate: '-45deg' }] }}>
-        <T v="labelMd" color={colors.gold}>{n}</T>
-      </View>
+    <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: 30, height: 30, borderRadius: 8, transform: [{ rotate: '45deg' }], borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft }} />
+      <T v="labelMd" color={colors.gold}>{n}</T>
     </View>
+  );
+}
+
+// One card in the horizontal row: icon on top, title and detail, footer at the bottom.
+function ShelfCard({ icon, tint, variant, title, detail, footer, badge, onPress }: { icon: IconName; tint: string; variant?: 'glass' | 'gold' | 'emerald'; title: string; detail: string; footer: ReactNode; badge?: ReactNode; onPress?: () => void }) {
+  return (
+    <Card variant={variant} onPress={onPress} style={{ width: SHELF_W, height: SHELF_H, justifyContent: 'space-between', gap: 0 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: `${tint}22` }}>
+          <Icon name={icon} size={18} color={tint} />
+        </View>
+        {badge}
+      </Row>
+      <View>
+        <T v="headlineSm" numberOfLines={1}>{title}</T>
+        <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{detail}</T>
+      </View>
+      {footer}
+    </Card>
+  );
+}
+
+function ShelfFooter({ label, icon, color }: { label: string; icon: IconName; color: string }) {
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <T v="labelMd" color={color}>{label}</T>
+      <Icon name={icon} size={18} color={color} />
+    </Row>
   );
 }
 
@@ -65,58 +96,80 @@ export default function QuranIndex() {
         ))}
       </Row>
 
-      <ReciterRow />
-
-      {/* Reading plan + continue reading + bookmarks */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        <Card variant={d.plan ? 'emerald' : 'gold'} style={{ width: 220 }} onPress={() => (planUnlocked ? undefined : openPaywall('khatamPlan'))}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T v="headlineSm">Khatam Quran</T>
-            <PremiumBadge feature="khatamPlan" />
-          </Row>
-          {d.plan ? (
-            <>
-              <T v="bodySm" color={colors.textMuted}>Day {d.planDay} of {d.plan.days} · {d.pagesPerDay} pages/day</T>
-              <ProgressBar value={d.plan.pagesRead / TOTAL_PAGES} tone="emerald" />
-              <Row gap={6}>
-                <GhostButton label={`+${d.pagesPerDay} pages`} tone="emerald" onPress={() => d.logPages(d.pagesPerDay)} />
-                <GhostButton label="Reset" onPress={d.cancelPlan} />
-              </Row>
-            </>
-          ) : planUnlocked ? (
-            <>
-              <T v="bodySm" color={colors.textMuted}>Start a reading plan</T>
+      {/* Reading plan + continue reading + bookmarks, all the same size */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+        {d.plan ? (
+          <ShelfCard
+            icon="flag-checkered"
+            tint={colors.emeraldBright}
+            variant="emerald"
+            title="Khatam Quran"
+            detail={`Day ${d.planDay} of ${d.plan.days} · ${d.pagesPerDay} p/day`}
+            footer={
+              <View style={{ gap: 8 }}>
+                <ProgressBar value={d.plan.pagesRead / TOTAL_PAGES} tone="emerald" />
+                <Row gap={6}>
+                  <Pressable accessibilityRole="button" onPress={() => d.logPages(d.pagesPerDay)} style={{ flex: 1, paddingVertical: 5, borderRadius: radius.full, alignItems: 'center', backgroundColor: colors.emeraldSoft, borderWidth: 1, borderColor: colors.emeraldStroke }}>
+                    <T v="labelMd" color={colors.emeraldBright}>+{d.pagesPerDay} pages</T>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Reset plan" onPress={d.cancelPlan} style={{ padding: 5, borderRadius: radius.full, borderWidth: 1, borderColor: colors.glassStrokeStrong }}>
+                    <Icon name="restart" size={16} color={colors.textMuted} />
+                  </Pressable>
+                </Row>
+              </View>
+            }
+          />
+        ) : planUnlocked ? (
+          <ShelfCard
+            icon="flag-checkered"
+            tint={colors.gold}
+            variant="gold"
+            title="Khatam Quran"
+            detail="Pick a reading plan"
+            footer={
               <Row gap={6}>
                 {PLANS.map((p) => (
-                  <Chip key={p} label={`${p} days`} onPress={() => d.startPlan(p)} />
+                  <Pressable key={p} accessibilityRole="button" accessibilityLabel={`${p} day plan`} onPress={() => d.startPlan(p)} style={{ flex: 1, paddingVertical: 6, borderRadius: radius.full, alignItems: 'center', borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft }}>
+                    <T v="labelMd" color={colors.gold}>{p}d</T>
+                  </Pressable>
                 ))}
               </Row>
-            </>
-          ) : (
-            <T v="bodySm" color={colors.textMuted}>Finish the Quran in 30, 60 or 90 days with a daily target. Tap to unlock.</T>
-          )}
-        </Card>
+            }
+          />
+        ) : (
+          <ShelfCard
+            icon="flag-checkered"
+            tint={colors.gold}
+            variant="gold"
+            title="Khatam Quran"
+            detail="30–90 day plans"
+            badge={<Icon name="lock-outline" size={16} color={colors.gold} />}
+            footer={<ShelfFooter label="Unlock Tariq+" icon="star-four-points" color={colors.gold} />}
+            onPress={() => openPaywall('khatamPlan')}
+          />
+        )}
         {last && d.lastRead ? (
-          <Card style={{ width: 170 }} onPress={() => openSurah(last.n, d.lastRead!.ayah)}>
-            <T v="headlineSm">{last.name}</T>
-            <T v="bodySm" color={colors.textMuted}>{last.n}:{d.lastRead.ayah}</T>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="labelMd" color={colors.textMuted}>Last recitation</T>
-              <Icon name="book-open-page-variant" size={18} color={colors.gold} />
-            </Row>
-          </Card>
+          <ShelfCard
+            icon="book-open-page-variant"
+            tint={colors.gold}
+            title={last.name}
+            detail={`Ayah ${last.n}:${d.lastRead.ayah}`}
+            footer={<ShelfFooter label="Continue" icon="arrow-right" color={colors.gold} />}
+            onPress={() => openSurah(last.n, d.lastRead!.ayah)}
+          />
         ) : null}
         {d.bookmarks.map((b) => {
           const s = surahByNumber(b.surah);
           return (
-            <Card key={`${b.surah}:${b.ayah}`} style={{ width: 150 }} onPress={() => openSurah(b.surah, b.ayah)}>
-              <T v="headlineSm" numberOfLines={1}>{s.name}</T>
-              <T v="bodySm" color={colors.textMuted}>{b.surah}:{b.ayah}</T>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <T v="labelMd" color={colors.textMuted}>Bookmark</T>
-                <Icon name="bookmark" size={18} color={colors.emeraldBright} />
-              </Row>
-            </Card>
+            <ShelfCard
+              key={`${b.surah}:${b.ayah}`}
+              icon="bookmark"
+              tint={colors.emeraldBright}
+              title={s.name}
+              detail={`Ayah ${b.surah}:${b.ayah}`}
+              footer={<ShelfFooter label="Bookmark" icon="arrow-right" color={colors.emeraldBright} />}
+              onPress={() => openSurah(b.surah, b.ayah)}
+            />
           );
         })}
       </ScrollView>
@@ -138,6 +191,7 @@ export default function QuranIndex() {
 
   if (tab === 'surah') {
     return (
+      <View style={{ flex: 1 }}>
       <Screen scroll={false}>
         <FlatList
           data={surahs}
@@ -156,13 +210,16 @@ export default function QuranIndex() {
             </>
           )}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 40 }}
+          contentContainerStyle={{ paddingBottom: 110 }}
         />
       </Screen>
+      <ReciterFab />
+      </View>
     );
   }
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       {header}
       {tab === 'juz'
@@ -193,6 +250,9 @@ export default function QuranIndex() {
           </>
         )}
       {!planUnlocked ? <GoldButton label="Unlock Khatam reading plans" icon="star-four-points" onPress={() => openPaywall('khatamPlan')} /> : null}
+      <View style={{ height: 64 }} />
     </Screen>
+    <ReciterFab />
+    </View>
   );
 }

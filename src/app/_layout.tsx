@@ -8,9 +8,11 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PrayerProvider } from '@/data/PrayerContext';
 import { SocialProvider } from '@/data/social';
@@ -18,6 +20,20 @@ import { DevotionProvider } from '@/data/DevotionContext';
 import { JannahProvider } from '@/data/JannahContext';
 import { TahajjudProvider } from '@/data/TahajjudContext';
 import { colors } from '@/theme/tokens';
+
+// Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
+function useNotificationRoutes(ready: boolean) {
+  useEffect(() => {
+    if (Platform.OS === 'web' || !ready) return;
+    const go = (r?: Notifications.NotificationResponse | null) => {
+      const route = r?.notification.request.content.data?.route;
+      if (typeof route === 'string') router.push(route as never);
+    };
+    Notifications.getLastNotificationResponseAsync().then(go).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(go);
+    return () => sub.remove();
+  }, [ready]);
+}
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -30,6 +46,7 @@ export default function RootLayout() {
     NotoSerif_400Regular_Italic,
     AmiriQuran_400Regular,
   });
+  useNotificationRoutes(loaded);
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.void }} />;
 
