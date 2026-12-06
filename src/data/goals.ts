@@ -62,6 +62,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
     why: { text: 'Whoever is mindful of Allah, He will make a way out for him and provide for him from where he does not expect. And whoever relies on Allah, He is sufficient for him.', source: 'Quran 65:2–3' },
     deeds: [
       { id: 'istighfar', title: 'Istighfar', detail: '“Ask forgiveness of your Lord… He will send rain upon you in abundance and give you wealth and children.”', source: 'Quran 71:10–12' },
+      { id: 'shukr', title: 'Thanked Allah: Alhamdulillah', detail: '“If you are grateful, I will surely increase you.”', source: 'Quran 14:7' },
       { id: 'kin', title: 'Kept a family tie', detail: 'Whoever wants his provision expanded and his life lengthened should keep ties of kinship.', source: 'Bukhari 5986' },
       { id: 'sadaqah', title: 'Gave sadaqah', detail: 'Charity does not decrease wealth.', source: 'Muslim 2588' },
       { id: 'halal', title: 'Worked for halal earnings', detail: 'No one eats better food than what he earns with his own hands.', source: 'Bukhari 2072' },

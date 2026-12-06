@@ -15,15 +15,13 @@ type Saved = {
   volume: number;
   vibration: Vibration;
   target: number;
-  /** The three counts offered; each can be changed. */
-  presets: number[];
   dhikr: string;
   /** Beads counted since the last reset. */
   total: number;
 };
 
 const KEY = 'tariq.tasbih.v1';
-const START: Saved = { mode: 'beads', bead: 'aqeeq', volume: 6, vibration: 'light', target: 33, presets: [33, 99, 100], dhikr: 'subhan', total: 0 };
+const START: Saved = { mode: 'beads', bead: 'aqeeq', volume: 6, vibration: 'light', target: 33, dhikr: 'subhan', total: 0 };
 const IMPACT = { light: Haptics.ImpactFeedbackStyle.Soft, medium: Haptics.ImpactFeedbackStyle.Medium, strong: Haptics.ImpactFeedbackStyle.Heavy };
 
 /** Time a bead takes to slide across the gap and hit the next one. */
@@ -36,7 +34,11 @@ export function useTasbih() {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setSaved({ ...START, ...JSON.parse(raw), mode: 'beads' }))
+      .then((raw) => {
+        if (!raw) return;
+        const { presets: _old, ...rest } = JSON.parse(raw); // the old three editable counts are gone
+        setSaved({ ...START, ...rest, mode: 'beads' });
+      })
       .catch(() => {})
       .finally(() => setReady(true));
     // Clicks respect the silent switch and don't interrupt a recitation.
@@ -81,7 +83,8 @@ export function useTasbih() {
       const finished = (saved.total + 1) % saved.target === 0;
       const t = setTimeout(() => {
         timers.current.delete(t);
-        click(saved.volume, saved.vibration, finished);
+        // The counter is silent: only the beads make a click.
+        click(saved.mode === 'beads' ? saved.volume : 0, saved.vibration, finished);
       }, saved.mode === 'beads' ? SLIDE_MS : 0);
       timers.current.add(t);
     },

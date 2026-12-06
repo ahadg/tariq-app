@@ -24,6 +24,7 @@ export const FEATURES = {
   // Paid (Tariq+) features
   jannah: { tier: 'premium', title: 'Gates of Jannah' },
   deeds: { tier: 'premium', title: 'Deeds of Light' },
+  tasbihBeads: { tier: 'premium', title: 'All tasbih bead styles' },
   goalsUnlimited: { tier: 'premium', title: 'More than one goal at a time' },
   suhbah: { tier: 'premium', title: 'Suhbah companions' },
   companionProfile: { tier: 'premium', title: 'Companion ledgers & chat' },
@@ -39,6 +40,9 @@ export const FEATURES = {
 export type FeatureId = keyof typeof FEATURES;
 
 export const isPremiumFeature = (id: FeatureId) => FEATURES[id].tier === 'premium';
+
+/** Bead styles anyone can use; the rest need Tariq+. */
+export const FREE_BEADS = ['olive', 'aqeeq'];
 
 /** Free users can keep up to this many buddy streaks at once. */
 export const FREE_BUDDIES = 3;

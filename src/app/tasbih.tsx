@@ -1,21 +1,35 @@
 // Tasbih (free): a realistic string of beads, or a plain counter.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TasbihStrand } from '@/components/TasbihStrand';
-import { AppHeader, Card, Chip, GoldButton, Icon, IconButton, type IconName, Inset, Pill, ProgressBar, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, Chip, GoldButton, Icon, IconButton, type IconName, Inset, ProgressBar, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
 import { BEAD_TYPES } from '@/data/tasbih';
 import { useTasbih, type Vibration } from '@/data/useTasbih';
+import { useEntitlement } from '@/premium/entitlement';
+import { FREE_BEADS } from '@/premium/features';
+import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
+// Each dhikr and its promise come from the Quran or sahih hadith (source shown).
+// Please have a qualified scholar review before release.
 const DHIKR = [
-  { id: 'subhan', arabic: 'سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ', latin: 'SubhanAllah wa bi-Hamdihi', meaning: 'Glory be to Allah and His praise', title: 'SubhanAllah', sub: 'Glory & Praise', promise: 'Whoever says this 100 times, sins are forgiven even if they were like the foam of the sea.' },
-  { id: 'istighfar', arabic: 'أَسْتَغْفِرُ اللّٰهَ', latin: 'Astaghfirullah', meaning: 'I seek forgiveness from Allah', title: 'Seeking Forgiveness', sub: 'Lifting grave shadows', promise: 'Whoever holds fast to istighfar, Allah appoints for him an exit from every distress.' },
-  { id: 'hawqala', arabic: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ', latin: 'La hawla wa la quwwata illa billah', meaning: 'There is no might nor power except with Allah', title: 'La Hawla', sub: 'Treasure of Jannah', promise: 'It is one of the treasures of Paradise.' },
+  { id: 'subhan', arabic: 'سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ', latin: 'SubhanAllahi wa bi-hamdihi', meaning: 'Glory be to Allah and His praise', title: 'SubhanAllah', sub: 'Glory & Praise', promise: 'Whoever says it a hundred times a day, his sins are wiped away even if they were like the foam of the sea.', source: 'Bukhari 6405' },
+  { id: 'azim', arabic: 'سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ، سُبْحَانَ اللّٰهِ الْعَظِيمِ', latin: 'SubhanAllahi wa bi-hamdihi, SubhanAllahil-Azim', meaning: 'Glory be to Allah and His praise, glory be to Allah the Magnificent', title: 'Two Words', sub: 'Heavy on the scale', promise: 'Two words light on the tongue, heavy on the scale, and beloved to the Most Merciful.', source: 'Bukhari 6406' },
+  { id: 'istighfar', arabic: 'أَسْتَغْفِرُ اللّٰهَ وَأَتُوبُ إِلَيْهِ', latin: 'Astaghfirullaha wa atubu ilayh', meaning: 'I seek Allah’s forgiveness and turn to Him in repentance', title: 'Seeking Forgiveness', sub: 'Istighfar', promise: 'O people, turn to Allah in repentance, for I turn to Him a hundred times a day.', source: 'Muslim 2702' },
+  { id: 'hawqala', arabic: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ', latin: 'La hawla wa la quwwata illa billah', meaning: 'There is no might nor power except with Allah', title: 'La Hawla', sub: 'Treasure of Jannah', promise: 'It is one of the treasures of Paradise.', source: 'Bukhari 6384' },
+  { id: 'tahlil', arabic: 'لَا إِلٰهَ إِلَّا اللّٰهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ', latin: 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa huwa ala kulli shay’in qadir', meaning: 'None has the right to be worshipped but Allah alone, without partner. His is the dominion and His is the praise, and He has power over all things', title: 'Tahlil', sub: 'Protection all day', promise: 'Whoever says it a hundred times a day: the reward of freeing ten slaves, a hundred good deeds written, a hundred sins erased, and protection from Shaytan until evening.', source: 'Bukhari 6403' },
+  { id: 'salawat', arabic: 'اللّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ', latin: 'Allahumma salli ala Muhammad', meaning: 'O Allah, send blessings upon Muhammad', title: 'Salawat', sub: 'Ten blessings back', promise: 'Whoever sends one blessing upon me, Allah sends ten blessings upon him.', source: 'Muslim 408' },
+  { id: 'baqiyat', arabic: 'سُبْحَانَ اللّٰهِ، وَالْحَمْدُ لِلّٰهِ، وَلَا إِلٰهَ إِلَّا اللّٰهُ، وَاللّٰهُ أَكْبَرُ', latin: 'SubhanAllah, walhamdulillah, wa la ilaha illallah, wallahu akbar', meaning: 'Glory be to Allah, praise be to Allah, none is worthy of worship but Allah, and Allah is the Greatest', title: 'Four Beloved Words', sub: 'Most beloved to Allah', promise: 'The most beloved words to Allah are four. It does not matter which of them you begin with.', source: 'Muslim 2137' },
 ];
+
+type Dhikr = (typeof DHIKR)[number];
+/** "None": count your own dhikr, with no text shown. */
+const NONE = 'none';
+const CHOICES = [{ id: NONE, title: 'None', sub: 'Your own dhikr' }, ...DHIKR];
 
 const DAILY_GOAL = 500;
 
@@ -34,6 +48,7 @@ const VIBRATIONS: { id: Vibration; label: string; icon: IconName; color: string 
 /** Volume steps, quiet to loud. */
 const VOLUME_COLORS = ['#10B981', '#22C55E', '#4ADE80', '#A3E635', '#FACC15', '#FBBF24', '#F59E0B', '#FB923C', '#F97316', '#EF4444'];
 const MAX_TARGET = 9999;
+const PRESETS = [33, 100];
 
 type TasbihState = ReturnType<typeof useTasbih>;
 
@@ -103,7 +118,7 @@ function CountEditor({ t, onClose }: { t: TasbihState; onClose: () => void }) {
   const valid = n >= 1 && n <= MAX_TARGET;
   const save = () => {
     if (!valid) return;
-    if (n !== t.target) t.set({ target: n, total: 0, presets: t.presets.includes(n) ? t.presets : t.presets.map((p) => (p === t.target ? n : p)) });
+    if (n !== t.target) t.set({ target: n, total: 0 });
     onClose();
   };
   return (
@@ -133,7 +148,9 @@ function CountEditor({ t, onClose }: { t: TasbihState; onClose: () => void }) {
   );
 }
 
-function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: (typeof DHIKR)[number]; onNext: () => void }) {
+function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: Dhikr | null; onNext: () => void }) {
+  const { hasAccess } = useEntitlement();
+  const allBeads = hasAccess('tasbihBeads');
   return (
     <>
       <LinearGradient colors={['#17233D', '#0B1120']} style={{ flex: 1, borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassStroke }}>
@@ -142,7 +159,7 @@ function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: (typeof DHIKR)[num
           <T v="displayHero" style={{ fontSize: 64, lineHeight: 72, fontVariant: ['tabular-nums'] }}>{t.count}</T>
           <T v="bodyMd" color={colors.textMuted}>of {t.target}</T>
           {t.total >= t.target ? <T v="bodySm" color={colors.emeraldBright}>{Math.floor(t.total / t.target)} full round{t.total >= t.target * 2 ? 's' : ''}</T> : null}
-          <T v="arabic" color={colors.gold} style={{ fontSize: 20, lineHeight: 36, marginTop: 12, textAlign: 'left' }}>{dhikr.arabic}</T>
+          {dhikr ? <T v="arabic" color={colors.gold} style={{ fontSize: dhikr.arabic.length > 40 ? 15 : 20, lineHeight: dhikr.arabic.length > 40 ? 28 : 36, marginTop: 12, textAlign: 'left' }}>{dhikr.arabic}</T> : null}
         </View>
         <View style={{ position: 'absolute', left: 14, bottom: 14 }}>
           <IconButton icon="refresh" onPress={() => t.set({ total: 0 })} />
@@ -153,15 +170,24 @@ function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: (typeof DHIKR)[num
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {BEAD_TYPES.map((b) => {
             const active = b.id === t.bead.id;
+            const locked = !allBeads && !FREE_BEADS.includes(b.id);
             return (
               <Pressable
                 key={b.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                onPress={() => t.set({ bead: b.id })}
+                accessibilityLabel={locked ? `${b.name}, Tariq+` : b.name}
+                onPress={() => (locked ? openPaywall('tasbihBeads') : t.set({ bead: b.id }))}
                 style={{ width: 78, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: active ? colors.gold : 'transparent', backgroundColor: active ? colors.goldSoft : 'transparent' }}
               >
-                <Image source={b.beads[0]} style={{ width: 38, height: 38 }} />
+                <View>
+                  <Image source={b.beads[0]} style={{ width: 38, height: 38, opacity: locked ? 0.45 : 1 }} />
+                  {locked ? (
+                    <View style={{ position: 'absolute', right: -6, bottom: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="lock" size={11} color={colors.onGold} />
+                    </View>
+                  ) : null}
+                </View>
                 <T v="bodySm" color={active ? colors.text : colors.textMuted} style={{ fontSize: 11, lineHeight: 15 }} numberOfLines={1}>{b.name}</T>
               </Pressable>
             );
@@ -178,8 +204,17 @@ export default function Tasbih() {
   const [today, setToday] = useState(340);
   const [settings, setSettings] = useState(false);
   const [editing, setEditing] = useState(false);
-  const dhikr = DHIKR.find((d) => d.id === t.dhikr) ?? DHIKR[0];
+  const dhikr = t.dhikr === NONE ? null : DHIKR.find((d) => d.id === t.dhikr) ?? DHIKR[0];
+  const selected = dhikr?.id ?? NONE;
+  const index = CHOICES.findIndex((c) => c.id === selected);
+  const step = (dir: 1 | -1) => t.set({ dhikr: CHOICES[(index + dir + CHOICES.length) % CHOICES.length].id, total: 0 });
   const beads = t.mode === 'beads';
+  const { hasAccess } = useEntitlement();
+  const allBeads = hasAccess('tasbihBeads');
+  // If Tariq+ ends, fall back to a free bead.
+  useEffect(() => {
+    if (t.ready && !allBeads && !FREE_BEADS.includes(t.bead.id)) t.set({ bead: 'aqeeq' });
+  }, [t.ready, allBeads, t.bead.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tap = () => {
     t.next();
@@ -203,23 +238,27 @@ export default function Tasbih() {
           );
         })}
       </Row>
-      <Row gap={8}>
-        {t.presets.map((n) => {
-          const active = t.target === n;
-          return (
-            <Pressable
-              key={n}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={active ? `Change ${n}` : `Count to ${n}`}
-              onPress={() => (active ? setEditing(true) : t.set({ target: n, total: 0 }))}
-              style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 38, borderRadius: radius.full, borderWidth: 1, borderColor: active ? colors.gold : colors.glassStrokeStrong, backgroundColor: active ? colors.gold : colors.glass1 }}
-            >
-              <T v="bodyMd" color={active ? colors.onGold : colors.textMuted} style={{ fontFamily: fonts.bold }}>{n}</T>
-              {active ? <Icon name="pencil" size={14} color={colors.onGold} /> : null}
-            </Pressable>
-          );
-        })}
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T v="labelMd" color={colors.textMuted}>Count per round</T>
+        <Row gap={2} style={{ padding: 3, borderRadius: radius.full, backgroundColor: colors.glass1, borderWidth: 1, borderColor: colors.glassStroke }}>
+          {PRESETS.map((n) => {
+            const active = t.target === n;
+            return (
+              <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`Count to ${n}`} onPress={() => !active && t.set({ target: n, total: 0 })} style={{ minWidth: 46, height: 30, paddingHorizontal: 10, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.gold : 'transparent' }}>
+                <T v="labelMd" color={active ? colors.onGold : colors.textMuted} style={{ fontFamily: fonts.bold }}>{n}</T>
+              </Pressable>
+            );
+          })}
+          {(() => {
+            const custom = !PRESETS.includes(t.target);
+            return (
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: custom }} accessibilityLabel={custom ? `Custom count ${t.target}, change` : 'Set a custom count'} onPress={() => setEditing(true)} style={{ flexDirection: 'row', gap: 4, minWidth: 46, height: 30, paddingHorizontal: 10, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: custom ? colors.gold : 'transparent' }}>
+                {custom ? <T v="labelMd" color={colors.onGold} style={{ fontFamily: fonts.bold }}>{t.target}</T> : null}
+                <Icon name="pencil" size={14} color={custom ? colors.onGold : colors.textMuted} />
+              </Pressable>
+            );
+          })()}
+        </Row>
       </Row>
       {settings ? <SettingsSheet t={t} onClose={() => setSettings(false)} /> : null}
       {editing ? <CountEditor t={t} onClose={() => setEditing(false)} /> : null}
@@ -233,8 +272,8 @@ export default function Tasbih() {
           {top}
           <View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {DHIKR.map((d) => (
-                <Chip key={d.id} label={d.title} active={d.id === dhikr.id} onPress={() => t.set({ dhikr: d.id, total: 0 })} />
+              {CHOICES.map((d) => (
+                <Chip key={d.id} label={d.title} active={d.id === selected} onPress={() => t.set({ dhikr: d.id, total: 0 })} />
               ))}
             </ScrollView>
           </View>
@@ -270,27 +309,35 @@ export default function Tasbih() {
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Pill label="Selected sacred dhikr" tone="gold" icon="circle-medium" />
-          <Row gap={4}>
-            <Icon name="volume-high" size={16} color={colors.text} />
-            <T v="labelMd">Pronounce</T>
-          </Row>
+          <IconButton icon="chevron-left" label="Previous dhikr" onPress={() => step(-1)} />
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <T v="headlineSm">{CHOICES[index].title}</T>
+            <T v="labelMd" color={colors.textMuted}>{index + 1} of {CHOICES.length}</T>
+          </View>
+          <IconButton icon="chevron-right" label="Next dhikr" onPress={() => step(1)} />
         </Row>
-        <T v="arabic" color={colors.gold} style={{ textAlign: 'center' }}>{dhikr.arabic}</T>
-        <T v="headlineSm" style={{ textAlign: 'center' }}>{dhikr.latin}</T>
-        <T v="quote" color={colors.textMuted} style={{ textAlign: 'center' }}>“{dhikr.meaning}”</T>
-        <Inset style={{ flexDirection: 'row', gap: 10 }}>
-          <Icon name="star-four-points-outline" size={18} color={colors.gold} />
-          <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }}>
-            <T v="bodySm" color={colors.gold} style={{ fontFamily: fonts.semibold }}>Prophetic promise: </T>
-            “{dhikr.promise}”
-          </T>
-        </Inset>
+        {dhikr ? (
+          <>
+          <T v="arabic" color={colors.gold} style={{ textAlign: 'center' }}>{dhikr.arabic}</T>
+          <T v="headlineSm" style={{ textAlign: 'center' }}>{dhikr.latin}</T>
+          <T v="quote" color={colors.textMuted} style={{ textAlign: 'center' }}>“{dhikr.meaning}”</T>
+          <Inset style={{ flexDirection: 'row', gap: 10 }}>
+            <Icon name="star-four-points-outline" size={18} color={colors.gold} />
+            <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }}>
+              <T v="bodySm" color={colors.gold} style={{ fontFamily: fonts.semibold }}>Prophetic promise: </T>
+              “{dhikr.promise}”
+              <T v="bodySm" color={colors.textFaint}> {dhikr.source}</T>
+            </T>
+          </Inset>
+          </>
+        ) : (
+          <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Count your own dhikr. Nothing else is shown.</T>
+        )}
       </Card>
 
       <SectionHeader title="Treasures of Eternity" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        {DHIKR.map((d) => (
+        {CHOICES.map((d) => (
           <Pressable
             key={d.id}
             onPress={() => t.set({ dhikr: d.id, total: 0 })}
@@ -299,8 +346,8 @@ export default function Tasbih() {
               padding: space.md,
               borderRadius: radius.lg,
               borderWidth: 1,
-              borderColor: d.id === dhikr.id ? colors.goldStroke : colors.glassStroke,
-              backgroundColor: d.id === dhikr.id ? colors.glass2 : colors.glass1,
+              borderColor: d.id === selected ? colors.goldStroke : colors.glassStroke,
+              backgroundColor: d.id === selected ? colors.glass2 : colors.glass1,
               gap: 4,
             }}
           >

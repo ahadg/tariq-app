@@ -14,6 +14,7 @@ const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: st
   { icon: 'weather-night', title: 'All Sakinah tracks', body: 'Every sleep, calm, anxiety and motivation recitation, with sleep timer.' },
   { icon: 'key-variant', title: 'Deeds of Light', body: 'Daily sunnah deeds, sin-erasers and gate quests.' },
   { icon: 'flag-checkered', title: 'More goals at once', body: 'Run Tawbah, rizq, Quran and your own goals side by side (one free).' },
+  { icon: 'dots-circle', title: 'Every tasbih bead', body: 'Tiger’s eye, lapis, turquoise, amber, crystal and onyx (olive wood and red aqeeq free).' },
   { icon: 'account-group-outline', title: 'Suhbah companions', body: 'Circles, accountability partners and du’a.' },
   { icon: 'map-marker-radius-outline', title: 'Full nearby discovery', body: 'See every Muslim nearby and filter by distance.' },
   { icon: 'gate', title: 'Gates of Jannah', body: 'Target a gate and do the deeds tied to it every day.' },
