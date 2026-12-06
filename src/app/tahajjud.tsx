@@ -4,6 +4,7 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +14,7 @@ import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill,
 import { useDevotion } from '@/data/DevotionContext';
 import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
-import { useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
+import { ISHA_TIME, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { ayahSource } from '@/lib/recitation';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
@@ -98,8 +99,126 @@ function PulseDot({ color }: { color: string }) {
 
 /* ---------------- Tonight ---------------- */
 
-function Tonight({ locked }: { locked: boolean }) {
+const mmss = (sec: number) => `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`;
+
+/** Tonight's prayer: start a session when you stand to pray, finish after a few minutes. */
+function NightCard({ locked, wake }: { locked: boolean; wake: boolean }) {
   const t = useTahajjud();
+  const now = useNow();
+  const ses = t.session;
+  const done = t.prayedTonight > 0;
+  const record = t.records?.[t.tonight];
+  const open = inNightWindow(now);
+  const elapsed = ses ? Math.max(0, Math.floor((now.getTime() - ses.startedAt) / 1000)) : 0;
+  const waitLeft = Math.max(0, MIN_SESSION_MIN * 60 - elapsed);
+  const canFinish = !!ses && waitLeft === 0 && ses.rakahs >= 2;
+  const expiresIn = ses ? Math.max(0, Math.floor((sessionExpiresAt(ses) - now.getTime()) / 1000)) : 0;
+  const expiredTonight = t.expiredNight === t.tonight;
+  // Started, then nothing for 30 minutes: the session ends and tonight doesn't count.
+  useEffect(() => {
+    if (ses && expiresIn === 0) t.expireSession();
+  }, [ses, expiresIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guard = (fn: () => void) => (locked ? openPaywall('tahajjud') : fn());
+
+  const moons = (
+    <Row style={{ justifyContent: 'space-between' }}>
+      {t.last7.map((n) => {
+        const d = new Date(n.key);
+        return (
+          <View key={n.key} style={{ alignItems: 'center', gap: 4 }}>
+            <Icon name={n.rakahs ? 'moon-waning-crescent' : 'moon-new'} size={22} color={n.rakahs ? '#FDE68A' : 'rgba(255,255,255,0.18)'} />
+            <T v="labelXs" color={colors.textFaint} style={{ fontSize: 9 }}>{d.toLocaleDateString('en-GB', { weekday: 'narrow' })}</T>
+          </View>
+        );
+      })}
+    </Row>
+  );
+  const header = (title: string) => (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <T v="headlineSm">{title}</T>
+      <Row gap={4}>
+        <Icon name="fire" size={18} color="#FB923C" />
+        <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{t.streak} night streak</T>
+      </Row>
+    </Row>
+  );
+
+  if (done) {
+    return (
+      <Card variant="emerald" style={{ gap: 12 }}>
+        {header('Alhamdulillah')}
+        <T v="bodySm" color={colors.textMuted}>
+          {t.prayedTonight} rak’ahs tonight{record ? ` · ${Math.max(1, Math.round((record.endedAt - record.startedAt) / 60000))} min, started ${new Date(record.startedAt).toTimeString().slice(0, 5)}` : ''}. May Allah accept it.
+        </T>
+        {moons}
+      </Card>
+    );
+  }
+
+  if (ses) {
+    return (
+      <Card variant="gold" style={{ gap: 12, backgroundColor: 'rgba(16,20,45,0.95)' }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap={6}>
+            <PulseDot color={colors.emeraldBright} />
+            <T v="labelXs" color={colors.emeraldBright}>Praying now</T>
+          </Row>
+          <T v="displayHero" color="#FDE68A" style={{ fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{mmss(elapsed)}</T>
+        </Row>
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <T v="displayHero" style={{ fontSize: 52, lineHeight: 60, fontVariant: ['tabular-nums'] }}>{ses.rakahs}</T>
+          <T v="labelMd" color={colors.textMuted}>rak’ahs</T>
+        </View>
+        <Row gap={8}>
+          <View style={{ flex: 1 }}><GhostButton label="+2 rak’ahs" icon="plus" onPress={() => t.addRakahs(2)} /></View>
+          <View style={{ flex: 1 }}><GhostButton label="+1 Witr" icon="plus" onPress={() => t.addRakahs(1)} /></View>
+        </Row>
+        {ses.rakahs > 0 ? (
+          <Pressable accessibilityRole="button" onPress={() => t.addRakahs(-1)} style={{ alignSelf: 'center' }}>
+            <T v="labelMd" color={colors.textFaint}>Undo one</T>
+          </Pressable>
+        ) : null}
+        <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Pray two by two, then Witr. Tap after each pair. Then make du’a: He is asking “who is calling Me?”</T>
+        <GoldButton
+          label={canFinish ? 'I’ve finished, count tonight' : waitLeft > 0 ? `You can finish in ${mmss(waitLeft)}` : 'Pray at least 2 rak’ahs'}
+          icon="check"
+          disabled={!canFinish}
+          onPress={t.finishSession}
+        />
+        {expiresIn <= 10 * 60 ? (
+          <T v="bodySm" color={colors.ember} style={{ textAlign: 'center' }}>Finish or add a rak’ah within {mmss(expiresIn)}, or tonight won’t count.</T>
+        ) : null}
+        <Pressable accessibilityRole="button" onPress={t.cancelSession} style={{ alignSelf: 'center', padding: 4 }}>
+          <T v="labelMd" color={colors.textFaint}>Cancel session</T>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card variant="raised" style={{ gap: 12 }}>
+      {header(wake ? 'Your alarm rang 🌙' : 'Tonight’s Tahajjud')}
+      {expiredTonight ? (
+        <T v="bodySm" color={colors.ember}>Your session ended: nothing was tapped for {SESSION_EXPIRES_MIN} minutes, so it wasn’t counted. If you’re up, you can start again before Fajr.</T>
+      ) : null}
+      <T v="bodySm" color={colors.textMuted}>
+        {wake
+          ? 'Get up, make wudu, and tap Start when you stand to pray. If you go back to sleep, we’ll check on you in a few minutes.'
+          : `Tap Start when you stand to pray, and tap after each pair of rak’ahs. Finish within ${SESSION_EXPIRES_MIN} minutes of your last tap and the night counts.`}
+      </T>
+      <GoldButton
+        label={open ? 'Start Tahajjud' : `Opens after Isha (${ISHA_TIME})`}
+        icon="hands-pray"
+        disabled={!open}
+        onPress={() => guard(t.startSession)}
+      />
+      {moons}
+      <T v="bodySm" color={colors.textFaint}>This stays between you and Allah. It’s here to help you be honest with yourself.</T>
+    </Card>
+  );
+}
+
+function Tonight({ locked, wake }: { locked: boolean; wake: boolean }) {
   const [i, setI] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -115,31 +234,7 @@ function Tonight({ locked }: { locked: boolean }) {
 
   return (
     <View style={{ gap: space.md }}>
-      <Card variant="raised" style={{ gap: 12 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="headlineSm">Did you pray tonight?</T>
-          <Row gap={4}>
-            <Icon name="fire" size={18} color="#FB923C" />
-            <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{t.streak} night streak</T>
-          </Row>
-        </Row>
-        <Row gap={6} style={{ flexWrap: 'wrap' }}>
-          {[2, 4, 8, 11].map((r) => (
-            <Chip key={r} label={`${r} rak’ahs`} active={t.prayedTonight === r} onPress={() => (locked ? openPaywall('tahajjud') : t.logNight(t.prayedTonight === r ? 0 : r))} />
-          ))}
-        </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
-          {t.last7.map((n) => {
-            const d = new Date(n.key);
-            return (
-              <View key={n.key} style={{ alignItems: 'center', gap: 4 }}>
-                <Icon name={n.rakahs ? 'moon-waning-crescent' : 'moon-new'} size={22} color={n.rakahs ? '#FDE68A' : 'rgba(255,255,255,0.18)'} />
-                <T v="labelXs" color={colors.textFaint} style={{ fontSize: 9 }}>{d.toLocaleDateString('en-GB', { weekday: 'narrow' })}</T>
-              </View>
-            );
-          })}
-        </Row>
-      </Card>
+      <NightCard locked={locked} wake={wake} />
 
       <Animated.View style={{ opacity: fade }}>
         <Card variant="gold" style={{ gap: 8, minHeight: 150 }}>
@@ -400,6 +495,8 @@ export default function TahajjudScreen() {
   const insets = useSafeAreaInsets();
   const now = useNow();
   const [tab, setTab] = useState<Tab>('tonight');
+  // Opened from the alarm or an "Are you up?" nudge.
+  const wake = useLocalSearchParams<{ wake?: string }>().wake === '1';
   const lt = useMemo(() => lastThird(), []);
 
   // Countdown to the start of the last third (or to Fajr if we're inside it).
@@ -446,7 +543,7 @@ export default function TahajjudScreen() {
         </Row>
 
         <View style={{ opacity: locked && tab !== 'tonight' ? 0.55 : 1 }}>
-          {tab === 'tonight' ? <Tonight locked={locked} /> : tab === 'alarms' ? <Alarms locked={locked} /> : tab === 'sounds' ? <Sounds locked={locked} /> : <Community />}
+          {tab === 'tonight' ? <Tonight locked={locked} wake={wake} /> : tab === 'alarms' ? <Alarms locked={locked} /> : tab === 'sounds' ? <Sounds locked={locked} /> : <Community />}
           {locked && tab !== 'tonight' ? <BlurView intensity={14} tint="dark" style={{ position: 'absolute', left: -6, right: -6, top: 90, bottom: 0, borderRadius: radius.lg }} /> : null}
         </View>
         {locked ? <View style={{ height: 130 }} /> : null}

@@ -194,9 +194,9 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
 
 /* ---------- Buttons ---------- */
 
-export function GoldButton({ label, icon, onPress, style }: { label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
+export function GoldButton({ label, icon, onPress, style, disabled }: { label: string; icon?: IconName; onPress?: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }, style]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [{ opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, style]}>
       <LinearGradient colors={[colors.goldBright, colors.gold]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.goldButton}>
         {icon ? <Icon name={icon} size={18} color={colors.onGold} /> : null}
         <Text style={[type.bodyMd, { fontFamily: fonts.semibold, color: colors.onGold, textAlign: 'center' }]}>{label}</Text>
