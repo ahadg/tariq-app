@@ -4,7 +4,10 @@ import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { gateById } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
+import { useDarajat } from '@/data/darajat';
 import { GATE_REMINDERS, useJannahSettings } from '@/data/jannahSettings';
+import { lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
+import { PRAYERS } from '@/data/mock';
 import { canScheduleReminders } from '@/lib/dailyReminder';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { ReminderCard, SheetLabel, ToggleRow } from './SettingsParts';
@@ -14,15 +17,17 @@ import { Icon, T } from './ui';
 export function JannahSettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const j = useJannah();
   const s = useJannahSettings();
+  const darajat = useDarajat();
+  const isha = timeToMinutes(PRAYERS.find((p) => p.id === 'isha')!.time);
   const gate = j.targetGate ? gateById(j.targetGate) : undefined;
   useEffect(() => {
     if (visible) s.syncGate(j.targetGate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, j.targetGate]);
-  const on = GATE_REMINDERS.filter((k) => s.reminder(k.id).enabled).length;
+  const on = (gate ? GATE_REMINDERS.filter((k) => s.reminder(k.id).enabled).length : 0) + (darajat.duaReminder.enabled ? 1 : 0);
 
   return (
-    <Sheet visible={visible} onClose={onClose} icon="cog-outline" eyebrow="Gates of Jannah settings" title={gate ? (on ? `${on} daily reminder${on > 1 ? 's' : ''} on` : 'Reminders off') : 'No target gate yet'}>
+    <Sheet visible={visible} onClose={onClose} icon="cog-outline" eyebrow="Gates of Jannah settings" title={on ? `${on} daily reminder${on > 1 ? 's' : ''} on` : 'Reminders and tracking'}>
       <SheetLabel>Target gate</SheetLabel>
       {gate ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: `${gate.color}88`, backgroundColor: `${gate.color}14` }}>
@@ -51,8 +56,21 @@ export function JannahSettingsSheet({ visible, onClose }: { visible: boolean; on
           return <ReminderCard key={k.id} title={k.title} icon={k.icon} tint={k.tint} enabled={r.enabled} time={r.time} presets={k.presets} onToggle={(v) => s.setReminder(k.id, { enabled: v })} onTime={(time) => s.setReminder(k.id, { time })} />;
         })
       ) : (
-        <T v="bodySm" color={colors.textFaint}>Reminders appear here once you target a gate.</T>
+        <T v="bodySm" color={colors.textFaint}>Gate reminders appear here once you target a gate.</T>
       )}
+      <ReminderCard
+        title="Ask for Al-Firdaus"
+        icon="hands-pray"
+        tint={['#FFE29A', '#D4A017']}
+        enabled={darajat.duaReminder.enabled}
+        time={darajat.duaReminder.time}
+        presets={[
+          { label: 'After Isha', time: minutesToTime(isha + 30) },
+          { label: 'Last third', time: lastThird().start },
+        ]}
+        onToggle={(v) => darajat.setDuaReminder({ enabled: v }, s.reminderSound)}
+        onTime={(time) => darajat.setDuaReminder({ time }, s.reminderSound)}
+      />
       <ToggleRow icon="bell-ring-outline" title="Remind me when I target a gate" sub="Turns on the evening check-in the first time you choose a gate" value={s.autoReminders} onChange={(v) => s.setPref('autoReminders', v)} />
       <ToggleRow icon="volume-high" title="Reminder sound" sub="Off shows a silent notification" value={s.reminderSound} onChange={(v) => s.setPref('reminderSound', v)} />
       {!canScheduleReminders ? <T v="bodySm" color={colors.textFaint}>On the web preview reminders are saved only. On the phone they arrive as daily notifications.</T> : null}

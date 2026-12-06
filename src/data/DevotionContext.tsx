@@ -12,6 +12,8 @@ type Plan = { days: number; startedAt: number; pagesRead: number };
 
 type Stored = {
   lastRead: Bookmark | null;
+  /** days (YYYY-MM-DD) the Quran was read in the app, newest last */
+  quranDays?: string[];
   bookmarks: Bookmark[];
   favoriteSurahs: number[];
   plan: Plan | null;
@@ -96,7 +98,13 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
       ...s,
       planDay,
       pagesPerDay,
-      setLastRead: (surah, ayah) => update((p) => ({ ...p, lastRead: { surah, ayah, at: Date.now() } })),
+      setLastRead: (surah, ayah) =>
+        update((p) => {
+          const d = new Date();
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const days = p.quranDays ?? [];
+          return { ...p, lastRead: { surah, ayah, at: Date.now() }, quranDays: days.includes(k) ? days : [...days, k].slice(-400) };
+        }),
       toggleBookmark: (surah, ayah) =>
         update((p) => {
           const has = p.bookmarks.some((b) => b.surah === surah && b.ayah === ayah);

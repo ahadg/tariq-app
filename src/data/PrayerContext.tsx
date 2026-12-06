@@ -14,6 +14,8 @@ type PrayerValue = {
   fulfilled: number;
   /** The prayer whose window is open and isn't logged yet. */
   active: Prayer | undefined;
+  /** dayKey (YYYY-MM-DD, Fajr to Fajr) -> prayers logged that day */
+  history: Record<string, PrayerId[]>;
   markPrayed: (id: PrayerId) => void;
   unmarkPrayed: (id: PrayerId) => void;
 };
@@ -53,6 +55,7 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
       clock,
       states,
       fulfilled: done.length,
+      history: log,
       active: PRAYERS.find((p) => states[p.id] === 'active'),
       markPrayed: (id) => {
         if (done.includes(id)) return;

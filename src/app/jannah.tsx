@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DarajatView } from '@/components/Darajat';
 import { GateArch } from '@/components/GateArch';
 import { JannahSettingsSheet } from '@/components/JannahSettings';
 import { AppHeader, Card, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
@@ -164,6 +165,7 @@ export default function JannahScreen() {
   const gate = gateById(selected) ?? GATES_OF_JANNAH[0];
   const target = j.targetGate ? gateById(j.targetGate) : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [view, setView] = useState<'gates' | 'levels'>('gates');
 
   return (
     <View style={{ flex: 1 }}>
@@ -171,6 +173,20 @@ export default function JannahScreen() {
         <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <IconButton icon="cog-outline" label="Gates of Jannah settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
         <JannahSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
+        {/* Gates | Levels */}
+        <Row style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>
+          {([['gates', 'Gates', 'gate'], ['levels', 'Levels', 'stairs-up']] as const).map(([id, label, icon]) => (
+            <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: view === id }} onPress={() => setView(id)} style={{ flex: 1, flexDirection: 'row', gap: 6, paddingVertical: 10, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: view === id ? colors.gold : 'transparent' }}>
+              <Icon name={icon} size={16} color={view === id ? colors.onGold : colors.textMuted} />
+              <T v="labelMd" color={view === id ? colors.onGold : colors.textMuted}>{label}</T>
+            </Pressable>
+          ))}
+        </Row>
+
+        {view === 'levels' ? (
+          <DarajatView locked={locked} onOpenSettings={() => setSettingsOpen(true)} />
+        ) : (
+        <>
         <View style={{ gap: 6 }}>
           <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
           <T v="bodySm" color={colors.textMuted}>
@@ -226,6 +242,8 @@ export default function JannahScreen() {
         <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
           Hadith references compiled for guidance. Please confirm details with a qualified scholar. Only four gates are named together in Sahih hadith; others are described in hadith or named by scholars.
         </T>
+        </>
+        )}
         {locked ? <View style={{ height: 120 }} /> : null}
       </Screen>
 
@@ -238,7 +256,7 @@ export default function JannahScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <T v="headlineSm">Unlock the Gates of Jannah</T>
-                <T v="bodySm" color={colors.textMuted}>Target a gate, track its deeds daily and build your streak.</T>
+                <T v="bodySm" color={colors.textMuted}>Target a gate, log the deeds that raise ranks, and build your streak.</T>
               </View>
             </Row>
             <GoldButton label={`Start ${TRIAL_DAYS}-day free trial`} icon="star-four-points" onPress={() => openPaywall('jannah')} />
