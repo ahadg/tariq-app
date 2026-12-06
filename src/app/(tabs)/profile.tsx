@@ -130,7 +130,7 @@ export default function Profile() {
         <Icon name="star-four-points" size={22} color={status === 'free' ? colors.gold : colors.emeraldBright} />
         <View style={{ flex: 1 }}>
           <T v="headlineSm">{status === 'free' ? 'Upgrade to Tariq+' : status === 'trial' ? `Tariq+ trial · ${trialDaysLeft}d left` : 'Tariq+ active'}</T>
-          <T v="bodySm" color={colors.textMuted}>Deeds, garden, companions, Qada ledger & more</T>
+          <T v="bodySm" color={colors.textMuted}>Deeds, Jannah, more goals, Qada ledger & more</T>
         </View>
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
       </Card>

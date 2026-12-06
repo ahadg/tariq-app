@@ -21,7 +21,7 @@ export function useMyStreaks() {
   const azkarToday = Object.values(d.azkarCounts).some((n) => n > 0);
 
   const streaks: MyStreak[] = [
-    { id: 'prayer', label: 'Prayers', days: BASE.prayer + (fulfilled === 5 ? 1 : 0), icon: 'mosque', color: '#F5C869', doneToday: fulfilled === 5 },
+    // { id: 'prayer', label: 'Prayers', days: BASE.prayer + (fulfilled === 5 ? 1 : 0), icon: 'mosque', color: '#F5C869', doneToday: fulfilled === 5 },
     { id: 'tahajjud', label: 'Tahajjud', days: t.streak, icon: 'moon-waning-crescent', color: '#A78BFA', doneToday: t.prayedTonight > 0 },
     { id: 'tasbih', label: 'Tasbih', days: BASE.tasbih, icon: 'fingerprint', color: '#4EDEA3', doneToday: d.tasbihDay === new Date().toDateString() },
     { id: 'quran', label: 'Quran', days: BASE.quran + (quranToday ? 1 : 0), icon: 'book-open-page-variant', color: '#60A5FA', doneToday: quranToday },

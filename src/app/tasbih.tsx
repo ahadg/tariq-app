@@ -9,7 +9,6 @@ import { AppHeader, Card, Chip, GoldButton, Icon, IconButton, type IconName, Ins
 import { useDevotion } from '@/data/DevotionContext';
 import { BEAD_TYPES } from '@/data/tasbih';
 import { useTasbih, type Vibration } from '@/data/useTasbih';
-import { PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const DHIKR = [
@@ -320,16 +319,13 @@ export default function Tasbih() {
         <T v="bodySm" color={colors.textMuted}>{Math.round((today / DAILY_GOAL) * 100)}% of today’s goal</T>
       </Card>
 
-      <Card onPress={() => router.push('/garden')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Card onPress={() => router.push('/goals')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 48, height: 48, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="sprout-outline" size={24} color={colors.gold} />
+          <Icon name="weather-sunset-up" size={24} color={colors.gold} />
         </View>
         <View style={{ flex: 1 }}>
-          <Row gap={6}>
-            <T v="headlineSm">Garden of Istighfar</T>
-            <PremiumBadge feature="garden" />
-          </Row>
-          <T v="bodySm" color={colors.textMuted}>“Each pearl of remembrance becomes shade against the grave’s solitude.”</T>
+          <T v="headlineSm">Tawbah goal</T>
+          <T v="bodySm" color={colors.textMuted}>Istighfar 100 times a day, and a streak to help you turn back to Allah.</T>
         </View>
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
       </Card>

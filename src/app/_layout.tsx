@@ -65,6 +65,9 @@ export default function RootLayout() {
           <Stack.Screen name="tahajjud" />
           <Stack.Screen name="deeds" />
           <Stack.Screen name="garden" />
+          <Stack.Screen name="goals/index" />
+          <Stack.Screen name="goals/[id]" />
+          <Stack.Screen name="learn" />
           <Stack.Screen name="suhbah" />
           <Stack.Screen name="companion/[id]" />
           {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}

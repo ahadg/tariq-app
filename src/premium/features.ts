@@ -18,11 +18,13 @@ export const FEATURES = {
   akhirah: { tier: 'free', title: 'Dunya & Akhirah reflections' },
   journey: { tier: 'free', title: 'Journey of the Soul: death, grave, Barzakh, resurrection' },
   sakinah: { tier: 'free', title: 'Sakinah: free tracks & breathing' },
+  goals: { tier: 'free', title: 'Goals with daily streaks (one at a time)' },
+  learn: { tier: 'free', title: 'Learn: Journey of the Soul, Akhirah, tawbah & istighfar' },
 
   // Paid (Tariq+) features
   jannah: { tier: 'premium', title: 'Gates of Jannah' },
   deeds: { tier: 'premium', title: 'Deeds of Light' },
-  garden: { tier: 'premium', title: 'Garden of Istighfar' },
+  goalsUnlimited: { tier: 'premium', title: 'More than one goal at a time' },
   suhbah: { tier: 'premium', title: 'Suhbah companions' },
   companionProfile: { tier: 'premium', title: 'Companion ledgers & chat' },
   nearbyUnlimited: { tier: 'premium', title: 'Full nearby discovery' },

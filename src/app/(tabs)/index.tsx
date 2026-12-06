@@ -21,6 +21,8 @@ import { getAyah } from '@/lib/quranText';
 import { reflectionOfTheDay } from '@/data/reflections';
 import { Stars } from '@/components/Ambient';
 import { HomeFeatures } from '@/components/HomeFeatures';
+import { useGoalAuto } from '@/components/GoalBits';
+import { goalProgress, useGoals } from '@/data/goals';
 import { LivePill } from '@/components/LivePill';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
@@ -33,17 +35,18 @@ const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
 type Action = { icon: IconName; label: string; href: Href; color: string; feature?: FeatureId };
 
-// Quran gets its own wide tile (QuranTile). Khatam lives inside the Quran screen.
-const ACTIONS: Action[] = [
+// Quran and Goals get their own wide tiles. Khatam lives inside the Quran screen;
+// Journey and Akhirah live inside Learn; the Garden became the Tawbah goal.
+const ACTIONS_TOP: Action[] = [
   { icon: 'hands-pray', label: 'Azkar', href: '/azkar', color: '#4EDEA3' },
   { icon: 'weather-night', label: 'Sakinah', href: '/sakinah', color: '#818CF8' },
-  { icon: 'timer-sand', label: 'Akhirah', href: '/akhirah', color: '#F5C869' },
-  { icon: 'timeline-text-outline', label: 'Journey', href: '/journey', color: '#2DD4BF' },
+];
+const ACTIONS: Action[] = [
+  { icon: 'school-outline', label: 'Learn', href: '/learn', color: '#2DD4BF' },
   { icon: 'compass-outline', label: 'Qibla', href: '/qibla', color: '#60A5FA' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
   { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
-  { icon: 'flower-tulip-outline', label: 'Garden', href: '/garden', color: '#F472B6', feature: 'garden' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
 ];
 
@@ -138,6 +141,38 @@ function QuranTile() {
           <View style={{ flex: 1 }}>
             <T v="headlineSm" color={colors.goldBright}>Quran</T>
             <QuranHighlights />
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The Goals shortcut: wide, with your current goal's streak (or an invite to start one). */
+function GoalsTile() {
+  const { goals } = useGoals();
+  const auto = useGoalAuto();
+  const g = goals[0];
+  const p = g ? goalProgress(g, auto) : null;
+  const c: [string, string] = g ? g.colors : ['#FDBA74', '#F472B6'];
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={g ? `Goals: ${g.title}, day ${p!.day} of ${g.days}, ${p!.streak} day streak` : 'Goals: set a goal'} onPress={() => router.push(g && goals.length === 1 ? { pathname: '/goals/[id]', params: { id: g.id } } : '/goals')} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}>
+      <View style={{ flex: 1, minHeight: 84, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: `${c[1]}88` }}>
+        <LinearGradient colors={[`${c[1]}40`, '#1A1630', '#101B31']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10 }}>
+          <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={g ? g.icon : 'flag-checkered'} size={22} color={colors.onGold} />
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <T v="headlineSm" numberOfLines={1}>{g ? g.title : 'Goals'}</T>
+            {g && p ? (
+              <Row gap={3}>
+                <Icon name="fire" size={12} color="#FB923C" />
+                <T v="labelMd" color={c[0]} style={{ fontSize: 11 }}>{p.streak} · Day {p.day}/{g.days}</T>
+              </Row>
+            ) : (
+              <T v="labelMd" color={c[0]} style={{ fontSize: 11 }}>Start a streak</T>
+            )}
           </View>
         </View>
       </View>
@@ -282,6 +317,14 @@ export default function Home() {
         <View style={{ width: '50%', padding: 4 }}>
           <QuranTile />
         </View>
+        {ACTIONS_TOP.map((a) => (
+          <View key={a.label} style={{ width: '25%', padding: 4 }}>
+            <ActionTile a={a} />
+          </View>
+        ))}
+        <View style={{ width: '50%', padding: 4 }}>
+          <GoalsTile />
+        </View>
         {ACTIONS.map((a) => (
           <View key={a.label} style={{ width: '25%', padding: 4 }}>
             <ActionTile a={a} locked={a.feature ? !hasAccess(a.feature) : false} />
@@ -409,7 +452,7 @@ export default function Home() {
         <View style={{ width: space.margin - 10 }} />
       </ScrollView>
 
-      {daysToRamadan != null && daysToRamadan > 0 ? (
+      {/* {daysToRamadan != null && daysToRamadan > 0 ? (
         <Card variant="emerald" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="moon-waning-crescent" size={30} color={colors.goldBright} />
           <View style={{ flex: 1 }}>
@@ -419,7 +462,7 @@ export default function Home() {
             </T>
           </View>
         </Card>
-      ) : null}
+      ) : null} */}
 
       {/* Today's progress */}
       <SectionHeader title="Today’s progress" />
@@ -486,19 +529,19 @@ export default function Home() {
         </Card>
       ) : null}
 
-      <Card onPress={() => router.navigate('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {/* <Card onPress={() => router.navigate('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="message-text-outline" size={22} color={colors.gold} />
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>Messages</T>
           <T v="bodySm" color={colors.textMuted}>{unread ? `${unread} unread from your companions` : 'No new messages'}</T>
         </View>
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
-      </Card>
+      </Card> */}
 
       {/* Original Soul's Journey */}
-      <SoulJourney />
+      {/* <SoulJourney /> */}
 
-      <Card variant="raised">
+      {/* <Card variant="raised">
         <Row gap={8}>
           <Icon name="heart-outline" size={18} color={colors.gold} />
           <T v="headlineSm">Aspiration & Sakinah</T>
@@ -527,7 +570,7 @@ export default function Home() {
         ) : (
           <T v="bodySm" color={colors.textMuted}>Choose a gate to aim for and do the deeds that open it.</T>
         )}
-      </Card>
+      </Card> */}
     </Screen>
   );
 }

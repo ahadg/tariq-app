@@ -63,13 +63,13 @@ export function StreakBar({ onPress }: { onPress?: () => void }) {
           </View>
         </Pressable>
       ))}
-      <Pressable onPress={() => router.navigate('/messages')}>
+      {/* <Pressable onPress={() => router.navigate('/messages')}>
         <LinearGradient colors={['#BE185D', '#F59E0B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full }}>
           <Icon name="account-heart" size={14} color="#fff" />
           <T v="bodyMd" color="#fff" style={{ fontFamily: fonts.bold }}>{bestBuddy}</T>
           <T v="labelMd" color="#fff">Buddy</T>
         </LinearGradient>
-      </Pressable>
+      </Pressable> */}
     </ScrollView>
   );
 }
