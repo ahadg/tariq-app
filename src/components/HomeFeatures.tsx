@@ -61,7 +61,7 @@ function TasbihCard() {
         </Row>
         <View>
           <T v="headlineMd" color="#fff">Tasbih</T>
-          <T v="bodySm" color="rgba(255,255,255,0.9)" numberOfLines={1}>33 · 99 · 100 beads</T>
+          <T v="bodySm" color="rgba(255,255,255,0.9)" numberOfLines={1}>33 · 100 · your own count</T>
         </View>
       </LinearGradient>
     </Pressable>

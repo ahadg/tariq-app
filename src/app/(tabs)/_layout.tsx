@@ -1,46 +1,36 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Icon, type IconName } from '@/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BAR_HEIGHT, FloatingTabBar, barBottom, type TabIcon } from '@/components/FloatingTabBar';
+import { TabBarInset } from '@/components/tabBarInset';
 import { useSocial } from '@/data/social';
-import { colors, fonts } from '@/theme/tokens';
+import { colors } from '@/theme/tokens';
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Home', icon: 'home-variant-outline' },
-  { name: 'prayer', title: 'Prayer', icon: 'clock-outline' },
-  { name: 'ummah', title: 'Ummah', icon: 'account-group-outline' },
-  { name: 'messages', title: 'Messages', icon: 'message-text-outline' },
-  { name: 'profile', title: 'Me', icon: 'account-circle-outline' },
+const TABS: { name: string; title: string; icon: TabIcon }[] = [
+  { name: 'index', title: 'Home', icon: { outline: 'home-variant-outline', filled: 'home-variant' } },
+  { name: 'prayer', title: 'Prayer', icon: { outline: 'clock-outline', filled: 'clock' } },
+  { name: 'ummah', title: 'Ummah', icon: { outline: 'account-group-outline', filled: 'account-group' } },
+  { name: 'messages', title: 'Messages', icon: { outline: 'message-text-outline', filled: 'message-text' } },
+  { name: 'profile', title: 'Me', icon: { outline: 'account-circle-outline', filled: 'account-circle' } },
 ];
+const ICONS = Object.fromEntries(TABS.map((t) => [t.name, t.icon]));
 
 export default function TabsLayout() {
   const { threads } = useSocial();
   const unread = threads.reduce((a, t) => a + t.unread, 0);
+  const insets = useSafeAreaInsets();
+  // Tab screens pad their content so nothing hides under the floating bar.
+  const inset = BAR_HEIGHT + barBottom(insets.bottom) + 8;
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.gold,
-        tabBarInactiveTintColor: colors.textFaint,
-        tabBarStyle: {
-          backgroundColor: 'rgba(7, 11, 20, 0.96)',
-          borderTopColor: colors.glassStroke,
-        },
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
-        tabBarBadgeStyle: { backgroundColor: colors.ember, fontSize: 10 },
-        sceneStyle: { backgroundColor: colors.void },
-      }}
-    >
-      {TABS.map((t) => (
-        <Tabs.Screen
-          key={t.name}
-          name={t.name}
-          options={{
-            title: t.title,
-            tabBarIcon: ({ color }) => <Icon name={t.icon} size={22} color={color as string} />,
-            tabBarBadge: t.name === 'messages' && unread ? unread : undefined,
-          }}
-        />
-      ))}
-    </Tabs>
+    <TabBarInset.Provider value={inset}>
+      <Tabs
+        tabBar={(props) => <FloatingTabBar {...props} icons={ICONS} badges={{ messages: unread || undefined }} />}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.void } }}
+      >
+        {TABS.map((t) => (
+          <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title }} />
+        ))}
+      </Tabs>
+    </TabBarInset.Provider>
   );
 }

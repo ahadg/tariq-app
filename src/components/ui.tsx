@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTabBarInset } from './tabBarInset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
@@ -17,7 +18,8 @@ export function Icon({ name, size = 20, color = colors.text }: { name: IconName;
 
 export function Screen({ children, scroll = true, padded = true, transparent = false, fill = false }: { /** stretch short content to the bottom of the screen */ fill?: boolean; children: ReactNode; scroll?: boolean; padded?: boolean; /** let an animated background behind the screen show through */ transparent?: boolean }) {
   const insets = useSafeAreaInsets();
-  const content = padded ? { paddingHorizontal: space.margin, paddingBottom: space.xl + 16 } : undefined;
+  const barInset = useTabBarInset();
+  const content = padded ? { paddingHorizontal: space.margin, paddingBottom: space.xl + 16 + barInset } : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: transparent ? 'transparent' : colors.void }}>
       {transparent ? null : (
@@ -29,7 +31,7 @@ export function Screen({ children, scroll = true, padded = true, transparent = f
       )}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content, fill && { flexGrow: 1, paddingBottom: space.md }]}
+          contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content, fill && { flexGrow: 1, paddingBottom: space.md + barInset }]}
           showsVerticalScrollIndicator={false}
         >
           {children}
