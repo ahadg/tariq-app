@@ -6,6 +6,7 @@ import { AppHeader, Card, IconButton, GhostButton, GoldButton, Icon, type IconNa
 import { USER } from '@/data/mock';
 import { useSocial, type ShareKey } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
+import { useTestMode } from '@/data/testMode';
 import { ReciterRow } from '@/components/ReciterRow';
 import { Flame, StreakBar } from '@/components/Streaks';
 import { useEntitlement } from '@/premium/entitlement';
@@ -46,6 +47,7 @@ const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
 export default function Profile() {
   const { status, trialDaysLeft, purchase, reset } = useEntitlement();
   const streaks = useMyStreaks();
+  const testMode = useTestMode();
   const { myShares, setShare } = useSocial();
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
   const heat = Array.from({ length: 30 }, (_, i) => (i === 4 || i === 11 ? 'repaired' : i === 29 ? 'missed' : 'ontime'));
@@ -63,6 +65,17 @@ export default function Profile() {
             <T v="bodySm" color={colors.textMuted}>For testing only</T>
           </View>
           <Switch accessibilityLabel="Tariq+ for testing" value={status !== 'free'} onValueChange={(on) => (on ? purchase() : reset())} trackColor={{ true: colors.gold, false: '#333' }} />
+        </Row>
+      ) : null}
+      {/* TEMPORARY: test mode shows buttons that trigger things on demand (e.g. the Tahajjud alarm). Remove before release. */}
+      {__DEV__ ? (
+        <Row gap={12} style={{ padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: testMode.on ? colors.emeraldBright : colors.glassStrokeStrong, backgroundColor: testMode.on ? 'rgba(16,185,129,0.1)' : colors.glass1 }}>
+          <Icon name="flask-outline" size={22} color={testMode.on ? colors.emeraldBright : colors.textMuted} />
+          <View style={{ flex: 1 }}>
+            <T v="headlineSm">Test mode {testMode.on ? 'on' : 'off'}</T>
+            <T v="bodySm" color={colors.textMuted}>Adds test buttons, like ringing the Tahajjud alarm now</T>
+          </View>
+          <Switch accessibilityLabel="Test mode" value={testMode.on} onValueChange={testMode.set} trackColor={{ true: colors.emerald, false: '#333' }} />
         </Row>
       ) : null}
 

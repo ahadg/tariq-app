@@ -8,6 +8,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AlarmSetup, AlarmTestCard, AlarmTones } from '@/components/AlarmParts';
+import { useTestMode } from '@/data/testMode';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
@@ -29,6 +31,9 @@ const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }
   { id: 'community', label: 'Ummah', icon: 'account-group-outline' },
 ];
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Gentle wake: start at 5% volume and rise to full over 15 seconds. */
+const FADE_FROM = 0.05;
+const FADE_MS = 15_000;
 
 function useNow() {
   const [now, setNow] = useState(new Date());
@@ -323,6 +328,7 @@ function Alarms({ locked }: { locked: boolean }) {
   const lt = lastThird();
   return (
     <View style={{ gap: 10 }}>
+      <AlarmSetup locked={locked} />
       {t.alarms.map((a) => (
         <AlarmRow key={a.id} alarm={a} locked={locked} />
       ))}
@@ -339,7 +345,7 @@ function Alarms({ locked }: { locked: boolean }) {
       ) : null}
       <T v="bodySm" color={colors.textFaint}>
         {t.canSchedule
-          ? 'Alarms repeat daily as notifications. Add a backup 10–15 minutes later so you don’t sleep through.'
+          ? 'Alarms repeat every night. To keep your streak, press Start Tahajjud on the alarm (or open Tahajjud Station) when you stand to pray. Add a backup 10–15 minutes later so you don’t sleep through.'
           : 'On the web preview alarms are saved only; on the phone they ring as daily notifications.'}
       </T>
     </View>
@@ -373,20 +379,45 @@ function Sounds({ locked }: { locked: boolean }) {
     } else setPlaying(null);
   }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Previews fade in from a whisper to full volume, the way a gentle alarm should wake you.
+  const fade = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopFade = () => {
+    if (fade.current) clearInterval(fade.current);
+    fade.current = null;
+  };
+  useEffect(() => stopFade, []);
+  const fadeIn = () => {
+    stopFade();
+    const started = Date.now();
+    player.volume = FADE_FROM;
+    fade.current = setInterval(() => {
+      const k = Math.min(1, (Date.now() - started) / FADE_MS);
+      player.volume = FADE_FROM + (1 - FADE_FROM) * k * k; // eases in, like a rising voice
+      if (k >= 1) stopFade();
+    }, 200);
+  };
+
   const preview = (id: string, ref: [number, number, number]) => {
     if (playing?.id === id) {
+      stopFade();
       player.pause();
       setPlaying(null);
       return;
     }
     const queue: [number, number][] = Array.from({ length: ref[2] - ref[1] + 1 }, (_, k) => [ref[0], ref[1] + k]);
     player.replace({ uri: ayahSource(d.reciter, queue[0][0], queue[0][1]) });
+    fadeIn();
     player.play();
     setPlaying({ id, queue, pos: 0 });
   };
 
   return (
     <View style={{ gap: 10 }}>
+      <AlarmTones locked={locked} />
+      <View style={{ gap: 2, marginTop: 6 }}>
+        <T v="headlineSm">Wake-up ayah</T>
+        <T v="bodySm" color={colors.textMuted}>Shown on the alarm screen when it rings. Tap play to listen to the recitation.</T>
+      </View>
       {ALARM_SOUNDS.map((s, k) => {
         const isDefault = t.defaultSound === s.id;
         const isPlaying = playing?.id === s.id;
@@ -415,7 +446,7 @@ function Sounds({ locked }: { locked: boolean }) {
           </View>
         );
       })}
-      <T v="bodySm" color={colors.textFaint}>*Sample popularity until live usage data is connected. Previews stream from the recitation server.</T>
+      <T v="bodySm" color={colors.textFaint}>Previews start quietly and rise to full volume over 15 seconds. *Sample popularity until live usage data is connected. Previews stream from the recitation server.</T>
     </View>
   );
 }
@@ -495,6 +526,8 @@ export default function TahajjudScreen() {
   const insets = useSafeAreaInsets();
   const now = useNow();
   const [tab, setTab] = useState<Tab>('tonight');
+  const testOn = useTestMode((x) => x.on);
+  const testMode = __DEV__ && testOn;
   // Opened from the alarm or an "Are you up?" nudge.
   const wake = useLocalSearchParams<{ wake?: string }>().wake === '1';
   const lt = useMemo(() => lastThird(), []);
@@ -526,6 +559,9 @@ export default function TahajjudScreen() {
             <T v="bodySm" color={colors.textMuted}>{inLastThird ? `Your Lord is calling · until Fajr ${NIGHT.fajr}` : `until the descent · Fajr ${NIGHT.fajr}`}</T>
           </View>
         </Row>
+
+        {/* TEMPORARY test button (Profile → Test mode). */}
+        {testMode ? <AlarmTestCard /> : null}
 
         {/* Tabs */}
         <Row gap={6}>

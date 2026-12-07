@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TariqAlarmModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.tariqalarm.TariqAlarmModule"]
+  }
+}

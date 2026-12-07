@@ -8,7 +8,10 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tariq.app"
+      "bundleIdentifier": "com.tariq.app",
+      "infoPlist": {
+        "NSAlarmKitUsageDescription": "Tariq uses alarms to wake you gently for Tahajjud at the time you choose."
+      }
     },
     "android": {
       "adaptiveIcon": {

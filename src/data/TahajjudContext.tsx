@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
+import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm';
 import { PRAYERS } from './mock';
 import { ALARM_SOUNDS, NIGHT, lastThird, timeToMinutes } from './tahajjud';
 
@@ -50,7 +51,20 @@ export type TahajjudAlarm = {
   notificationId?: string;
 };
 
+/** How the alarm sounds. */
+export type AlarmStyle = {
+  /** A Tariq tone id, or 'custom' for the person's own sound */
+  tone: string;
+  custom?: { uri: string; name: string };
+  /** seconds to rise from a whisper to full volume */
+  fadeSeconds: number;
+  snoozeMinutes: number;
+  vibrate: boolean;
+};
+export const DEFAULT_STYLE: AlarmStyle = { tone: 'tariq_gentle_chime', fadeSeconds: 30, snoozeMinutes: 5, vibrate: true };
+
 type Stored = {
+  style?: AlarmStyle;
   alarms: TahajjudAlarm[];
   defaultSound: string;
   /** dateKey (YYYY-MM-DD) -> rak'ahs prayed */
@@ -90,16 +104,41 @@ if (canSchedule) {
   });
 }
 
-async function schedule(alarm: TahajjudAlarm): Promise<string | undefined> {
+/** What a native alarm needs: time, words on the alarm screen, and how it sounds. */
+export function alarmSpec(alarm: TahajjudAlarm, style: AlarmStyle) {
+  const ayah = ALARM_SOUNDS.find((s) => s.id === alarm.soundId);
+  const mins = timeToMinutes(alarm.time);
+  return {
+    id: alarm.id,
+    hour: Math.floor(mins / 60),
+    minute: mins % 60,
+    title: 'Time for Tahajjud',
+    body: ayah ? `${ayah.ar}\n“${ayah.title}” · ${ayah.note.split(' · ')[0]}` : 'Your Lord is calling in the last third of the night.',
+    sound: style.tone === 'custom' && style.custom ? style.custom.uri : style.tone === 'custom' ? DEFAULT_STYLE.tone : style.tone,
+    fadeSeconds: style.fadeSeconds,
+    snoozeMinutes: style.snoozeMinutes,
+    vibrate: style.vibrate,
+  };
+}
+
+async function schedule(alarm: TahajjudAlarm, style: AlarmStyle = DEFAULT_STYLE): Promise<string | undefined> {
   if (!canSchedule || !alarm.enabled) return undefined;
   const perm = await Notifications.requestPermissionsAsync();
-  if (!perm.granted) return undefined;
+  if (!perm.granted && !nativeAlarmReady) return undefined;
+  if (nativeAlarmReady && nativeAlarm) {
+    // The full-screen alarm. If it can't be set (e.g. alarms not allowed), fall back to a notification.
+    try {
+      return NATIVE_PREFIX + (await nativeAlarm.schedule(alarmSpec(alarm, style)));
+    } catch {
+      if (!perm.granted) return undefined;
+    }
+  }
   const sound = ALARM_SOUNDS.find((s) => s.id === alarm.soundId);
   const mins = timeToMinutes(alarm.time);
   return Notifications.scheduleNotificationAsync({
     content: {
       title: 'Time for Tahajjud 🌙',
-      body: sound ? `“${sound.title}” · ${sound.note.split(' · ')[0]}` : 'Your Lord is calling in the last third of the night.',
+      body: `${sound ? `“${sound.title}” · ${sound.note.split(' · ')[0]}. ` : ''}To keep your streak, tap here and press Start Tahajjud when you stand to pray.`,
       sound: true,
       data: { route: '/tahajjud?wake=1', soundId: alarm.soundId },
     },
@@ -150,7 +189,7 @@ async function planNudges(s: Stored): Promise<string[]> {
         const id = await scheduleAt(
           at,
           i === 0 ? 'Are you up for Tahajjud? 🌙' : 'There is still time before Fajr',
-          i === 0 ? 'If you’re up, tap to start your prayer. Your Lord is calling in the last third.' : 'Two rak’ahs is enough. Tap to start.',
+          i === 0 ? 'Tap here and press Start Tahajjud to keep your streak. Your Lord is calling in the last third.' : 'Two rak’ahs is enough. Tap here and press Start Tahajjud to keep your streak.',
           '/tahajjud?wake=1',
         );
         if (id) ids.push(id);
@@ -161,6 +200,10 @@ async function planNudges(s: Stored): Promise<string[]> {
 }
 
 async function unschedule(alarm: TahajjudAlarm) {
+  if (alarm.notificationId?.startsWith(NATIVE_PREFIX)) {
+    await nativeAlarm?.cancel(alarm.notificationId.slice(NATIVE_PREFIX.length)).catch(() => {});
+    return;
+  }
   if (canSchedule && alarm.notificationId) await Notifications.cancelScheduledNotificationAsync(alarm.notificationId).catch(() => {});
 }
 
@@ -169,12 +212,16 @@ type Value = Stored & {
   updateAlarm: (id: string, patch: Partial<TahajjudAlarm>) => Promise<void>;
   removeAlarm: (id: string) => Promise<void>;
   setDefaultSound: (id: string) => void;
+  style: AlarmStyle;
+  /** Change how alarms sound; every alarm that is on is set again. */
+  setStyle: (patch: Partial<AlarmStyle>) => Promise<void>;
   startSession: () => void;
   addRakahs: (n: number) => void;
   finishSession: () => void;
   cancelSession: () => void;
   expireSession: () => void;
   tonight: string;
+  ready: boolean;
   prayedTonight: number;
   streak: number;
   last7: { key: string; rakahs: number }[];
@@ -185,6 +232,8 @@ const Ctx = createContext<Value | null>(null);
 
 export function TahajjudProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Stored>(seed);
+  /** True once saved data has loaded, so nothing acts on the sample seed. */
+  const [ready, setReady] = useState(false);
 
   const save = (next: Stored) => {
     setS(next);
@@ -212,8 +261,24 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
         // Nor does one left untouched for too long: the night doesn't count.
         if (next.session && Date.now() > sessionExpiresAt(next.session)) next = { ...next, session: undefined, expiredNight: next.session.night };
         saveAndPlan(next);
+        // On a build with the full-screen alarm, move alarms that were notifications over to it.
+        if (nativeAlarmReady && next.alarms.some((a) => a.enabled && !a.notificationId?.startsWith(NATIVE_PREFIX))) {
+          const style = next.style ?? DEFAULT_STYLE;
+          Promise.all(
+            next.alarms.map(async (a) => {
+              if (!a.enabled || a.notificationId?.startsWith(NATIVE_PREFIX)) return a;
+              await unschedule(a);
+              return { ...a, notificationId: await schedule(a, style) };
+            }),
+          ).then((alarms) => setS((cur) => {
+            const merged = { ...cur, alarms };
+            AsyncStorage.setItem(KEY, JSON.stringify(merged)).catch(() => {});
+            return merged;
+          })).catch(() => {});
+        }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setReady(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<Value>(() => {
@@ -228,8 +293,8 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
     const planChecks = async (from: number) => {
       if (!canSchedule) return [];
       const ids = await Promise.all([
-        scheduleAt(new Date(from + CHECK_AFTER_MIN * 60_000), 'Are you done praying? 🤲', 'Tap to finish and count tonight’s Tahajjud.', '/tahajjud'),
-        scheduleAt(new Date(from + LAST_CALL_MIN * 60_000), 'Last call: 5 minutes to confirm', 'Tonight’s Tahajjud won’t count unless you finish it.', '/tahajjud'),
+        scheduleAt(new Date(from + CHECK_AFTER_MIN * 60_000), 'Are you done praying? 🤲', 'Tap here and press Finish to count tonight for your streak.', '/tahajjud'),
+        scheduleAt(new Date(from + LAST_CALL_MIN * 60_000), 'Last call: 5 minutes to confirm', 'Tap here and press Finish, or tonight won’t count and your streak will reset.', '/tahajjud'),
       ]);
       return ids.filter((x): x is string => !!x);
     };
@@ -251,13 +316,14 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
     return {
       ...s,
       canSchedule,
+      ready,
       tonight,
       prayedTonight: s.nights[tonight] ?? 0,
       streak,
       last7,
       addAlarm: async (a) => {
         const alarm: TahajjudAlarm = { ...a, id: `a${Date.now()}`, enabled: true };
-        alarm.notificationId = await schedule(alarm);
+        alarm.notificationId = await schedule(alarm, s.style);
         saveAndPlan({ ...s, alarms: [...s.alarms, alarm].sort((x, y) => x.time.localeCompare(y.time)) });
       },
       updateAlarm: async (id, patch) => {
@@ -265,7 +331,7 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
         if (!old) return;
         await unschedule(old);
         const next = { ...old, ...patch };
-        next.notificationId = await schedule(next);
+        next.notificationId = await schedule(next, s.style);
         saveAndPlan({ ...s, alarms: s.alarms.map((a) => (a.id === id ? next : a)).sort((x, y) => x.time.localeCompare(y.time)) });
       },
       removeAlarm: async (id) => {
@@ -274,6 +340,18 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
         saveAndPlan({ ...s, alarms: s.alarms.filter((a) => a.id !== id) });
       },
       setDefaultSound: (id) => save({ ...s, defaultSound: id }),
+      style: s.style ?? DEFAULT_STYLE,
+      setStyle: async (patch) => {
+        const style = { ...(s.style ?? DEFAULT_STYLE), ...patch };
+        const alarms = await Promise.all(
+          s.alarms.map(async (a) => {
+            if (!a.enabled) return a;
+            await unschedule(a);
+            return { ...a, notificationId: await schedule(a, style) };
+          }),
+        );
+        save({ ...s, style, alarms });
+      },
       startSession: async () => {
         if (s.session || s.nights[tonight]) return;
         const at = Date.now();
@@ -307,7 +385,7 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
         saveAndPlan({ ...s, session: undefined });
       },
     };
-  }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
