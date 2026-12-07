@@ -9,6 +9,14 @@ import SwiftUI
 private let launchActionKey = "tariq.alarm.launchAction"
 private let idsKey = "tariq.alarm.ids" // our alarm id -> AlarmKit UUID
 
+/** Library/Sounds, where iOS reads custom alarm and notification sounds from. */
+private func alarmSoundsDirectory() throws -> URL {
+  let lib = try FileManager.default.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+  let dir = lib.appendingPathComponent("Sounds", isDirectory: true)
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  return dir
+}
+
 struct AlarmRecord: Record {
   @Field var id: String = ""
   @Field var hour: Int = 3
@@ -77,7 +85,7 @@ public class TariqAlarmModule: Module {
     /** Copies a sound the person picked into Library/Sounds, where alarm sounds are read from. */
     AsyncFunction("importSound") { (uri: String, name: String) throws -> String in
       guard let src = URL(string: uri) else { throw Exception(name: "BadFile", description: "Could not read the sound file") }
-      let dir = try TahajjudAlarms.soundsDirectory()
+      let dir = try alarmSoundsDirectory()
       let safe = name.replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression)
       let dest = dir.appendingPathComponent(safe)
       try? FileManager.default.removeItem(at: dest)
@@ -131,13 +139,6 @@ struct StartTahajjudIntent: LiveActivityIntent {
 
 @available(iOS 26.0, *)
 enum TahajjudAlarms {
-  static func soundsDirectory() throws -> URL {
-    let lib = try FileManager.default.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    let dir = lib.appendingPathComponent("Sounds", isDirectory: true)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir
-  }
-
   private static func ids() -> [String: String] { UserDefaults.standard.dictionary(forKey: idsKey) as? [String: String] ?? [:] }
   private static func saveIds(_ v: [String: String]) { UserDefaults.standard.set(v, forKey: idsKey) }
 
@@ -172,7 +173,7 @@ enum TahajjudAlarms {
       schedule = .fixed(Date().addingTimeInterval(delay))
     } else {
       let time = Alarm.Schedule.Relative.Time(hour: r.hour, minute: r.minute)
-      schedule = .relative(.init(time: time, repeats: .weekly(Locale.Weekday.allCases)))
+      schedule = .relative(.init(time: time, repeats: .weekly([.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday])))
     }
 
     let config = AlarmManager.AlarmConfiguration<TahajjudMetadata>(

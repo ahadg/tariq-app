@@ -4,7 +4,8 @@ This is an Expo (SDK 58) and expo-router app. It was converted from the Google S
 
 ```bash
 npm install
-npx expo start        # then press i (iOS), a (Android) or w (web)
+npx expo start 
+npx expo run:android       # then press i (iOS), a (Android) or w (web)
 ```
 
 ## Screens

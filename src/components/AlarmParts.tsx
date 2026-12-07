@@ -2,7 +2,7 @@
 import { useAudioPlayer } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Notifications from 'expo-notifications';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Switch, View } from 'react-native';
 import { Card, Chip, GhostButton, Icon, Row, T } from '@/components/ui';
 import { DEFAULT_STYLE, alarmSpec, useTahajjud } from '@/data/TahajjudContext';
@@ -99,12 +99,7 @@ export function AlarmTones({ locked }: { locked: boolean }) {
   };
 
   return (
-    <Card style={{ gap: 10 }}>
-      <Row gap={8}>
-        <Icon name="alarm-note" size={20} color="#FDE68A" />
-        <T v="headlineSm">Alarm sound</T>
-      </Row>
-      <T v="bodySm" color={colors.textMuted}>Every Tariq tone starts as a whisper and rises slowly, so you wake gently instead of with a fright.</T>
+    <View style={{ gap: 8 }}>
       {ALARM_TONES.map((x) => (
         <ToneRow key={x.id} id={x.id} title={x.title} note={x.note} source={x.file} />
       ))}
@@ -113,27 +108,57 @@ export function AlarmTones({ locked }: { locked: boolean }) {
       ) : null}
       <GhostButton label={busy ? 'Adding your sound…' : style.custom ? 'Choose a different sound' : 'Use a sound from your phone'} icon="folder-music-outline" onPress={() => guard(pickOwn)} />
       {error ? <T v="bodySm" color={colors.ember}>{error}</T> : null}
-      {Platform.OS === 'ios' ? (
-        <T v="bodySm" color={colors.textFaint}>On iPhone your own sound plays as it is, without the fade, and should be 30 seconds or shorter (.wav, .m4a, .caf or .aiff).</T>
-      ) : null}
+      <T v="bodySm" color={colors.textFaint}>
+        {Platform.OS === 'ios'
+          ? 'Tariq tones start as a whisper and rise slowly. Your own sound plays as it is and should be 30 seconds or shorter (.wav, .m4a, .caf or .aiff).'
+          : 'Every sound starts as a whisper and rises slowly, so you wake gently instead of with a fright.'}
+      </T>
+    </View>
+  );
+}
 
-      <T v="labelXs" color={colors.textMuted} style={{ marginTop: 4 }}>Rise to full volume over</T>
-      <Row gap={6}>
-        {FADES.map((f) => (
-          <Chip key={f} label={`${f} sec`} active={style.fadeSeconds === f} onPress={() => guard(() => t.setStyle({ fadeSeconds: f }))} />
-        ))}
+/** One compact card: what the alarm rings with, how fast it rises, snooze and vibration. */
+export function AlarmRingSettings({ locked, summary }: { locked: boolean; summary: string }) {
+  const t = useTahajjud();
+  const style = t.style;
+  const guard = (fn: () => void) => (locked ? openPaywall('tahajjud') : fn());
+  const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
+    <Row style={{ justifyContent: 'space-between' }} gap={8}>
+      <T v="bodyMd" color={colors.textMuted}>{label}</T>
+      <Row gap={6}>{children}</Row>
+    </Row>
+  );
+  return (
+    <Card style={{ gap: 10 }}>
+      <Row gap={10}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(253,230,138,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="alarm-note" size={20} color="#FDE68A" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T v="labelXs" color={colors.textMuted}>Your alarm</T>
+          <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={2}>{summary}</T>
+        </View>
       </Row>
-      <T v="labelXs" color={colors.textMuted}>Snooze</T>
-      <Row gap={6}>
-        {SNOOZES.map((m) => (
-          <Chip key={m} label={`${m} min`} active={style.snoozeMinutes === m} onPress={() => guard(() => t.setStyle({ snoozeMinutes: m }))} />
-        ))}
-      </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T v="bodyMd">Gentle vibration</T>
-        <Switch value={style.vibrate} onValueChange={(v) => guard(() => t.setStyle({ vibrate: v }))} trackColor={{ true: '#CA8A04', false: '#333' }} />
-      </Row>
-      {Platform.OS === 'ios' ? <T v="bodySm" color={colors.textFaint}>On iPhone, Apple’s alarm controls the fade length, snooze and vibration.</T> : null}
+      <View style={{ height: 1, backgroundColor: colors.glassStroke }} />
+      {Platform.OS === 'ios' ? (
+        <T v="bodySm" color={colors.textFaint}>On iPhone, Apple’s alarm controls the rise, snooze and vibration.</T>
+      ) : (
+        <>
+          <SettingRow label="Rise to full">
+            {FADES.map((f) => (
+              <Chip key={f} label={`${f}s`} active={style.fadeSeconds === f} onPress={() => guard(() => t.setStyle({ fadeSeconds: f }))} />
+            ))}
+          </SettingRow>
+          <SettingRow label="Snooze">
+            {SNOOZES.map((m) => (
+              <Chip key={m} label={`${m} min`} active={style.snoozeMinutes === m} onPress={() => guard(() => t.setStyle({ snoozeMinutes: m }))} />
+            ))}
+          </SettingRow>
+          <SettingRow label="Vibrate">
+            <Switch value={style.vibrate} onValueChange={(v) => guard(() => t.setStyle({ vibrate: v }))} trackColor={{ true: '#CA8A04', false: '#333' }} />
+          </SettingRow>
+        </>
+      )}
     </Card>
   );
 }

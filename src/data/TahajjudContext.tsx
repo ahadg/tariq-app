@@ -26,7 +26,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Platform } from 'react-native';
 import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm';
 import { PRAYERS } from './mock';
-import { ALARM_SOUNDS, NIGHT, lastThird, timeToMinutes } from './tahajjud';
+import { ALARM_SOUNDS, NIGHT, WAKE_MEANING, lastThird, timeToMinutes } from './tahajjud';
 
 /** Two rak'ahs take a few minutes; finishing is possible after this. */
 export const MIN_SESSION_MIN = 4;
@@ -60,8 +60,23 @@ export type AlarmStyle = {
   fadeSeconds: number;
   snoozeMinutes: number;
   vibrate: boolean;
+  /** The language the wake-up ayah is heard in: 'ar' for the recitation, or a WAKE_VOICES id. */
+  voice?: string;
 };
-export const DEFAULT_STYLE: AlarmStyle = { tone: 'tariq_gentle_chime', fadeSeconds: 30, snoozeMinutes: 5, vibrate: true };
+export type MeaningLang = 'off' | 'en' | 'ur';
+export const DEFAULT_STYLE: AlarmStyle = { tone: 'tariq_gentle_chime', fadeSeconds: 30, snoozeMinutes: 5, vibrate: true, voice: 'ar' };
+
+/** The written meaning that matches the chosen language (Urdu or English); none for Arabic. */
+export const meaningFor = (voice?: string): MeaningLang => (voice === 'ur.khan' ? 'ur' : voice && voice !== 'ar' ? 'en' : 'off');
+
+/** What the alarm screen says under the title: the Arabic, its meaning in your language, and the reference. */
+export function alarmBody(soundId: string, meaning: MeaningLang = 'off') {
+  const ayah = ALARM_SOUNDS.find((s) => s.id === soundId);
+  if (!ayah) return 'Your Lord is calling in the last third of the night.';
+  const ref = ayah.note.split(' · ')[0];
+  const m = meaning === 'off' ? undefined : WAKE_MEANING[ayah.id]?.[meaning];
+  return m ? `${ayah.ar}\n${m}\n${ref}` : `${ayah.ar}\n“${ayah.title}” · ${ref}`;
+}
 
 type Stored = {
   style?: AlarmStyle;
@@ -106,14 +121,13 @@ if (canSchedule) {
 
 /** What a native alarm needs: time, words on the alarm screen, and how it sounds. */
 export function alarmSpec(alarm: TahajjudAlarm, style: AlarmStyle) {
-  const ayah = ALARM_SOUNDS.find((s) => s.id === alarm.soundId);
   const mins = timeToMinutes(alarm.time);
   return {
     id: alarm.id,
     hour: Math.floor(mins / 60),
     minute: mins % 60,
     title: 'Time for Tahajjud',
-    body: ayah ? `${ayah.ar}\n“${ayah.title}” · ${ayah.note.split(' · ')[0]}` : 'Your Lord is calling in the last third of the night.',
+    body: alarmBody(alarm.soundId, meaningFor(style.voice)),
     sound: style.tone === 'custom' && style.custom ? style.custom.uri : style.tone === 'custom' ? DEFAULT_STYLE.tone : style.tone,
     fadeSeconds: style.fadeSeconds,
     snoozeMinutes: style.snoozeMinutes,

@@ -6,18 +6,19 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Switch, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlarmSetup, AlarmTestCard, AlarmTones } from '@/components/AlarmParts';
+import { AlarmRingSettings, AlarmSetup, AlarmTestCard, AlarmTones } from '@/components/AlarmParts';
+import { ALARM_TONES } from '@/lib/nativeAlarm';
+import { ayahAudioUrl } from '@/config';
+import { globalAyahNumber } from '@/lib/quranText';
 import { useTestMode } from '@/data/testMode';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
-import { useDevotion } from '@/data/DevotionContext';
 import { useSocial } from '@/data/social';
-import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
-import { ISHA_TIME, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
-import { ayahSource } from '@/lib/recitation';
+import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, WAKE_MEANING, WAKE_VOICES, WAKE_VOICE_CLIPS, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
+import { ISHA_TIME, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -31,9 +32,9 @@ const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }
   { id: 'community', label: 'Ummah', icon: 'account-group-outline' },
 ];
 const pad = (n: number) => String(n).padStart(2, '0');
-/** Gentle wake: start at 5% volume and rise to full over 15 seconds. */
-const FADE_FROM = 0.05;
-const FADE_MS = 15_000;
+/** Recitation previews start softly and reach full volume over 3 seconds. */
+const FADE_FROM = 0.3;
+const FADE_MS = 3_000;
 
 function useNow() {
   const [now, setNow] = useState(new Date());
@@ -354,32 +355,37 @@ function Alarms({ locked }: { locked: boolean }) {
 
 /* ---------------- Sounds ---------------- */
 
+type SoundTab = 'ayah' | 'tone';
+const SOUND_TABS: { id: SoundTab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
+  { id: 'ayah', label: 'Ayah', icon: 'book-open-variant' },
+  { id: 'tone', label: 'Sound', icon: 'bell-ring-outline' },
+];
+
 function Sounds({ locked }: { locked: boolean }) {
   const t = useTahajjud();
-  const d = useDevotion();
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
-  const [playing, setPlaying] = useState<{ id: string; queue: [number, number][]; pos: number } | null>(null);
-  const bars = useRef(ALARM_SOUNDS.map(() => new Animated.Value(0))).current;
+  const [playing, setPlaying] = useState<string | null>(null);
+  const queue = useRef<(number | { uri: string })[]>([]);
+  const [sub, setSub] = useState<SoundTab>('ayah');
+  const voice = WAKE_VOICES.find((v) => v.id === (t.style.voice ?? 'ar')) ?? WAKE_VOICES[0];
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
-    Animated.stagger(90, bars.map((b, k) => Animated.timing(b, { toValue: ALARM_SOUNDS[k].popularity, duration: 900, useNativeDriver: false }))).start();
     return () => player.pause();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A streamed language plays one ayah after another.
   useEffect(() => {
-    if (!status.didJustFinish || !playing) return;
-    const next = playing.pos + 1;
-    if (next < playing.queue.length) {
-      const [s, a] = playing.queue[next];
-      player.replace({ uri: ayahSource(d.reciter, s, a) });
-      player.play();
-      setPlaying({ ...playing, pos: next });
-    } else setPlaying(null);
+    if (!status.didJustFinish) return;
+    const next = queue.current.shift();
+    if (next === undefined) return setPlaying(null);
+    player.replace(next);
+    player.volume = 1;
+    player.play();
   }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Previews fade in from a whisper to full volume, the way a gentle alarm should wake you.
+  // The recitation starts softly and settles at full volume over a few seconds.
   const fade = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopFade = () => {
     if (fade.current) clearInterval(fade.current);
@@ -392,61 +398,118 @@ function Sounds({ locked }: { locked: boolean }) {
     player.volume = FADE_FROM;
     fade.current = setInterval(() => {
       const k = Math.min(1, (Date.now() - started) / FADE_MS);
-      player.volume = FADE_FROM + (1 - FADE_FROM) * k * k; // eases in, like a rising voice
+      player.volume = FADE_FROM + (1 - FADE_FROM) * k * k;
       if (k >= 1) stopFade();
-    }, 200);
+    }, 100);
   };
 
-  const preview = (id: string, ref: [number, number, number]) => {
-    if (playing?.id === id) {
+  // Clips are bundled in the app, so they start at once and play through without pauses.
+  const pickVoice = (id: string) => {
+    if (locked) return openPaywall('tahajjud');
+    stopFade();
+    queue.current = [];
+    player.pause();
+    setPlaying(null);
+    t.setStyle({ voice: id });
+  };
+
+  // Arabic plays the recitation; Urdu/English play the saved translation; other languages stream ayah by ayah.
+  const clipsFor = (s: (typeof ALARM_SOUNDS)[number]): (number | { uri: string })[] => {
+    if (voice.id === 'ar') return [s.clip];
+    if (voice.bundled) return [WAKE_VOICE_CLIPS[s.id][voice.bundled]];
+    const [surah, from, to] = s.ref;
+    return Array.from({ length: to - from + 1 }, (_, k) => ({ uri: ayahAudioUrl(voice.id, globalAyahNumber(surah, from + k)) }));
+  };
+  const preview = (s: (typeof ALARM_SOUNDS)[number]) => {
+    const id = s.id;
+    if (playing === id) {
       stopFade();
+      queue.current = [];
       player.pause();
       setPlaying(null);
       return;
     }
-    const queue: [number, number][] = Array.from({ length: ref[2] - ref[1] + 1 }, (_, k) => [ref[0], ref[1] + k]);
-    player.replace({ uri: ayahSource(d.reciter, queue[0][0], queue[0][1]) });
+    const [first, ...rest] = clipsFor(s);
+    queue.current = rest;
+    player.replace(first);
+    player.seekTo(0).catch(() => {});
     fadeIn();
     player.play();
-    setPlaying({ id, queue, pos: 0 });
+    setPlaying(id);
   };
+
+  const ayah = ALARM_SOUNDS.find((s) => s.id === t.defaultSound) ?? ALARM_SOUNDS[0];
+  const meaning = meaningFor(voice.id);
+  const tone = t.style.tone === 'custom' ? 'your own sound' : (ALARM_TONES.find((x) => x.id === t.style.tone)?.title ?? 'Gentle chime');
+  const summary = `Rings with ${tone.charAt(0).toLowerCase()}${tone.slice(1)} · shows ${ayah.note.split(' · ')[0]}`;
 
   return (
     <View style={{ gap: 10 }}>
-      <AlarmTones locked={locked} />
-      <View style={{ gap: 2, marginTop: 6 }}>
-        <T v="headlineSm">Wake-up ayah</T>
-        <T v="bodySm" color={colors.textMuted}>Shown on the alarm screen when it rings. Tap play to listen to the recitation.</T>
+      <AlarmRingSettings locked={locked} summary={summary} />
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.full, backgroundColor: 'rgba(13,21,39,0.8)', borderWidth: 1, borderColor: colors.glassStroke }}>
+        {SOUND_TABS.map((x) => {
+          const on = sub === x.id;
+          return (
+            <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSub(x.id)} style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: radius.full, backgroundColor: on ? 'rgba(253,230,138,0.14)' : 'transparent' }}>
+              <Icon name={x.icon} size={16} color={on ? '#FDE68A' : colors.textMuted} />
+              <T v="labelMd" color={on ? '#FDE68A' : colors.textMuted}>{x.label}</T>
+            </Pressable>
+          );
+        })}
       </View>
-      {ALARM_SOUNDS.map((s, k) => {
-        const isDefault = t.defaultSound === s.id;
-        const isPlaying = playing?.id === s.id;
-        return (
-          <View key={s.id} style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: isDefault ? 'rgba(253,230,138,0.5)' : colors.glassStroke, backgroundColor: 'rgba(13,21,39,0.8)', padding: 12, gap: 8 }}>
-            <Row gap={12}>
-              <Pressable onPress={() => preview(s.id, s.ref)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: isPlaying ? '#FDE68A' : 'rgba(253,230,138,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={isPlaying ? 'stop' : 'play'} size={22} color={isPlaying ? '#0B1120' : '#FDE68A'} />
+
+      {sub === 'tone' ? (
+        <AlarmTones locked={locked} />
+      ) : (
+        <View style={{ gap: 8 }}>
+          <T v="labelXs" color={colors.textMuted}>Listen in</T>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {WAKE_VOICES.map((v) => (
+              <Chip key={v.id} label={v.label} active={voice.id === v.id} onPress={() => pickVoice(v.id)} />
+            ))}
+          </ScrollView>
+          {ALARM_SOUNDS.map((s, k) => {
+            const chosen = t.defaultSound === s.id;
+            const isPlaying = playing === s.id;
+            return (
+              <Pressable
+                key={s.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: chosen }}
+                onPress={() => (locked ? openPaywall('tahajjud') : t.setDefaultSound(s.id))}
+                style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: chosen ? 'rgba(253,230,138,0.55)' : colors.glassStroke, backgroundColor: chosen ? 'rgba(253,230,138,0.08)' : 'rgba(13,21,39,0.8)', padding: 12, gap: 6 }}
+              >
+                <Row gap={12}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? `Stop ${s.title}` : `Play ${s.title}`} onPress={() => preview(s)} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: isPlaying ? '#FDE68A' : 'rgba(253,230,138,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={isPlaying ? 'stop' : 'play'} size={20} color={isPlaying ? '#0B1120' : '#FDE68A'} />
+                  </Pressable>
+                  <View style={{ flex: 1 }}>
+                    <Row gap={6}>
+                      <T v="bodyMd" style={{ fontFamily: fonts.semibold, flexShrink: 1 }} numberOfLines={1}>{s.title}</T>
+                      {k === 0 ? <Icon name="fire" size={14} color={colors.gold} /> : null}
+                    </Row>
+                    <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{s.note.split(' · ')[0]}</T>
+                  </View>
+                  <Icon name={chosen ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={chosen ? '#FDE68A' : colors.textFaint} />
+                </Row>
+                <T v="arabic" color="#FDE68A" style={{ fontSize: 18, lineHeight: 28, textAlign: 'right' }}>{s.ar}</T>
+                {chosen && meaning !== 'off' ? (
+                  <T v="bodySm" color={colors.textMuted} style={meaning === 'ur' ? { writingDirection: 'rtl', textAlign: 'right', fontSize: 16, lineHeight: 28 } : undefined}>
+                    {WAKE_MEANING[s.id]?.[meaning]}
+                  </T>
+                ) : null}
               </Pressable>
-              <View style={{ flex: 1 }}>
-                <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{s.title}</T>
-                <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{s.note}</T>
-              </View>
-              {k === 0 ? <Pill label="Most used" tone="gold" icon="fire" /> : null}
-            </Row>
-            <T v="arabic" color="#FDE68A" style={{ fontSize: 20, lineHeight: 30, textAlign: 'right' }}>{s.ar}</T>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-              <Animated.View style={{ height: '100%', borderRadius: 3, backgroundColor: '#CA8A04', width: bars[k].interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
-            </View>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="labelMd" color={colors.textFaint}>{Math.round(s.popularity * 100)}% of Tahajjud alarms*</T>
-              <Pressable onPress={() => (locked ? openPaywall('tahajjud') : t.setDefaultSound(s.id))}>
-                <T v="labelMd" color={isDefault ? colors.emeraldBright : colors.gold}>{isDefault ? '✓ Default' : 'Use as default'}</T>
-              </Pressable>
-            </Row>
-          </View>
-        );
-      })}
-      <T v="bodySm" color={colors.textFaint}>Previews start quietly and rise to full volume over 15 seconds. *Sample popularity until live usage data is connected. Previews stream from the recitation server.</T>
+            );
+          })}
+          <T v="bodySm" color={colors.textFaint}>
+            {voice.id === 'ar'
+              ? 'Recited by Mishary Alafasy. The ayah you choose is shown on the alarm screen.'
+              : voice.bundled
+                ? `Plays the ${voice.bundled === 'ur' ? 'Urdu' : 'English'} translation (${voice.bundled === 'ur' ? 'Shamshad Ali Khan' : 'Ibrahim Walk'}), saved in the app. The alarm screen shows the Arabic with its ${voice.bundled === 'ur' ? 'Urdu (Junagarhi, QuranEnc.com)' : 'English (Pickthall)'} meaning.`
+                : 'This language streams, so it needs internet. The alarm screen shows the Arabic with its English meaning.'}
+          </T>
+        </View>
+      )}
     </View>
   );
 }
