@@ -10,9 +10,11 @@ import { Animated, Easing, Pressable, ScrollView, Switch, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlarmRingSettings, AlarmSetup, AlarmTestCard, AlarmTones } from '@/components/AlarmParts';
 import { ALARM_TONES } from '@/lib/nativeAlarm';
+import { AYAH_TONE } from '@/lib/alarmSound';
 import { ayahAudioUrl } from '@/config';
 import { globalAyahNumber } from '@/lib/quranText';
 import { useTestMode } from '@/data/testMode';
+import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
@@ -410,7 +412,7 @@ function Sounds({ locked }: { locked: boolean }) {
     queue.current = [];
     player.pause();
     setPlaying(null);
-    t.setStyle({ voice: id });
+    t.setStyle({ voice: id, tone: AYAH_TONE });
   };
 
   // Arabic plays the recitation; Urdu/English play the saved translation; other languages stream ayah by ayah.
@@ -440,8 +442,9 @@ function Sounds({ locked }: { locked: boolean }) {
 
   const ayah = ALARM_SOUNDS.find((s) => s.id === t.defaultSound) ?? ALARM_SOUNDS[0];
   const meaning = meaningFor(voice.id);
-  const tone = t.style.tone === 'custom' ? 'your own sound' : (ALARM_TONES.find((x) => x.id === t.style.tone)?.title ?? 'Gentle chime');
-  const summary = `Rings with ${tone.charAt(0).toLowerCase()}${tone.slice(1)} · shows ${ayah.note.split(' · ')[0]}`;
+  const lang = voice.bundled === 'ur' ? 'Urdu' : voice.bundled === 'en' ? 'English' : 'Arabic';
+  const tone = t.style.tone === AYAH_TONE ? `the ayah in ${lang}` : t.style.tone === 'custom' ? 'your own sound' : (ALARM_TONES.find((x) => x.id === t.style.tone)?.title ?? 'Gentle chime');
+  const summary = `Rings with ${tone.charAt(0).toLowerCase()}${tone.slice(1)} · ${ayah.note.split(' · ')[0]}`;
 
   return (
     <View style={{ gap: 10 }}>
@@ -476,7 +479,10 @@ function Sounds({ locked }: { locked: boolean }) {
                 key={s.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: chosen }}
-                onPress={() => (locked ? openPaywall('tahajjud') : t.setDefaultSound(s.id))}
+                onPress={() => {
+                  if (locked) return openPaywall('tahajjud');
+                  t.setDefaultSound(s.id, t.style.tone === AYAH_TONE ? undefined : { tone: AYAH_TONE });
+                }}
                 style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: chosen ? 'rgba(253,230,138,0.55)' : colors.glassStroke, backgroundColor: chosen ? 'rgba(253,230,138,0.08)' : 'rgba(13,21,39,0.8)', padding: 12, gap: 6 }}
               >
                 <Row gap={12}>
@@ -625,6 +631,13 @@ export default function TahajjudScreen() {
 
         {/* TEMPORARY test button (Profile → Test mode). */}
         {testMode ? <AlarmTestCard /> : null}
+        <ReminderTestCard
+          reminders={[
+            { label: 'Are you up?', icon: 'weather-night', title: 'Are you up for Tahajjud? 🌙', body: 'Tap here and press Start Tahajjud to keep your streak. Your Lord is calling in the last third.', route: '/tahajjud?wake=1' },
+            { label: 'Are you done?', icon: 'hands-pray', title: 'Are you done praying? 🤲', body: 'Tap here and press Finish to count tonight for your streak.', route: '/tahajjud' },
+            { label: 'Last call', icon: 'timer-sand', title: 'Last call: 5 minutes to confirm', body: 'Tap here and press Finish, or tonight won’t count and your streak will reset.', route: '/tahajjud' },
+          ]}
+        />
 
         {/* Tabs */}
         <Row gap={6}>

@@ -3,15 +3,18 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Animated, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DarajatView } from '@/components/Darajat';
 import { GateArch } from '@/components/GateArch';
 import { JannahSettingsSheet } from '@/components/JannahSettings';
-import { AppHeader, Card, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
-import { GATE_REMINDERS, useJannahSettings } from '@/data/jannahSettings';
+import { GATE_REMINDERS, gateReminderContent, useJannahSettings, type GateReminderId } from '@/data/jannahSettings';
+import { ReminderTestCard } from '@/components/ReminderTestCard';
+import { Sheet } from '@/components/Sheet';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -151,6 +154,38 @@ function GateDetail({ gate, locked, onOpenSettings }: { gate: JannahGate; locked
   );
 }
 
+/**
+ * Opened from a gate reminder: today's deeds for the target gate, ready to tick,
+ * so nobody has to scroll down the gate page to find them.
+ */
+function TodaySheet({ visible, kind, gate, locked, onClose }: { visible: boolean; kind: GateReminderId; gate: JannahGate; locked: boolean; onClose: () => void }) {
+  const j = useJannah();
+  const settings = useJannahSettings();
+  const deeds = settings.dailyOnly ? gate.deeds.filter((d) => d.frequency === 'daily') : gate.deeds;
+  const done = deeds.filter((d) => j.isDone(gate.id, d.id)).length;
+  const all = deeds.length > 0 && done === deeds.length;
+  const morning = kind === 'intention';
+  return (
+    <Sheet visible={visible} onClose={onClose} icon={morning ? 'white-balance-sunny' : 'weather-night'} eyebrow={morning ? 'Morning intention' : 'Evening check-in'} title={gate.name}>
+      {morning ? (
+        <Quote text="Actions are only by intentions, and everyone gets what they intended." source="Bukhari 1, Muslim 1907" />
+      ) : null}
+      <Row gap={12} style={{ paddingVertical: 4 }}>
+        <Ring value={deeds.length ? done / deeds.length : 0} size={56} stroke={6}>
+          <T v="labelMd">{done}/{deeds.length}</T>
+        </Ring>
+        <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }}>
+          {all ? 'Every deed done today. Alhamdulillah.' : morning ? 'Today’s deeds for this gate. Tap one when you’ve done it.' : 'Tick what you did today to keep your streak.'}
+        </T>
+      </Row>
+      {deeds.map((d) => (
+        <DeedRow key={d.id} gate={gate} deed={d} locked={locked} />
+      ))}
+      <GoldButton label={all ? 'Done' : 'Close'} icon={all ? 'check' : undefined} onPress={onClose} style={{ marginTop: 6 }} />
+    </Sheet>
+  );
+}
+
 export default function JannahScreen() {
   const { hasAccess } = useEntitlement();
   const locked = !hasAccess('jannah');
@@ -166,12 +201,28 @@ export default function JannahScreen() {
   const target = j.targetGate ? gateById(j.targetGate) : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [view, setView] = useState<'gates' | 'levels'>('gates');
+  // A reminder opens this screen with ?today=intention|checkin: show today's deeds at once.
+  const params = useLocalSearchParams<{ today?: string }>();
+  const [today, setToday] = useState<GateReminderId | null>(null);
+  useEffect(() => {
+    if (params.today === 'intention' || params.today === 'checkin') setToday(params.today);
+  }, [params.today]);
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <IconButton icon="cog-outline" label="Gates of Jannah settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
         <JannahSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <TodaySheet visible={!!today} kind={today ?? 'checkin'} gate={target ?? gate} locked={locked} onClose={() => setToday(null)} />
+        <ReminderTestCard
+          reminders={[
+            ...(['intention', 'checkin'] as const).flatMap((id) => {
+              const c = gateReminderContent(id, (target ?? gate).id);
+              return c ? [{ label: id === 'intention' ? 'Morning intention' : 'Evening check-in', icon: id === 'intention' ? ('white-balance-sunny' as const) : ('weather-night' as const), ...c }] : [];
+            }),
+            { label: 'Ask for Al-Firdaus', icon: 'hands-pray', title: 'Ask Allah for Al-Firdaus 🤲', body: '“When you ask Allah, ask Him for Al-Firdaus.” (Bukhari 2790)', route: '/jannah' },
+          ]}
+        />
 
         {/* Gates | Levels */}
         <Row style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>
@@ -186,63 +237,63 @@ export default function JannahScreen() {
         {view === 'levels' ? (
           <DarajatView locked={locked} onOpenSettings={() => setSettingsOpen(true)} />
         ) : (
-        <>
-        <View style={{ gap: 6 }}>
-          <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
-          <T v="bodySm" color={colors.textMuted}>
-            “Paradise has eight gates” (Bukhari 3257). Choose the gate you long for, and walk toward it with the deeds the Prophet (peace be upon him) tied to it.
-          </T>
-        </View>
+          <>
+            <View style={{ gap: 6 }}>
+              <T v="headlineLg" color={colors.gold}>The 8 Gates of Jannah</T>
+              <T v="bodySm" color={colors.textMuted}>
+                “Paradise has eight gates” (Bukhari 3257). Choose the gate you long for, and walk toward it with the deeds the Prophet (peace be upon him) tied to it.
+              </T>
+            </View>
 
-        {/* Gate grid */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
-          {GATES_OF_JANNAH.map((g) => {
-            const st = j.stats(g.id);
-            return (
-              <GateArch
-                key={g.id}
-                gate={g}
-                width={62}
-                open={g.id === selected}
-                targeted={g.id === j.targetGate}
-                light={Math.min(1, st.daysActive / 30)}
-                onPress={() => {
-                  picked.current = true;
-                  setSelected(g.id);
-                }}
-              />
-            );
-          })}
-        </View>
+            {/* Gate grid */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
+              {GATES_OF_JANNAH.map((g) => {
+                const st = j.stats(g.id);
+                return (
+                  <GateArch
+                    key={g.id}
+                    gate={g}
+                    width={62}
+                    open={g.id === selected}
+                    targeted={g.id === j.targetGate}
+                    light={Math.min(1, st.daysActive / 30)}
+                    onPress={() => {
+                      picked.current = true;
+                      setSelected(g.id);
+                    }}
+                  />
+                );
+              })}
+            </View>
 
-        {target && target.id !== selected ? (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSelected(target.id)}>
-            <Icon name="target" size={20} color={target.color} />
-            <T v="bodySm" style={{ flex: 1 }}>Your target: <T v="bodySm" color={target.color} style={{ fontFamily: fonts.semibold }}>{target.name}</T></T>
-            <Icon name="chevron-right" size={18} color={colors.textFaint} />
-          </Card>
-        ) : null}
+            {target && target.id !== selected ? (
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => setSelected(target.id)}>
+                <Icon name="target" size={20} color={target.color} />
+                <T v="bodySm" style={{ flex: 1 }}>Your target: <T v="bodySm" color={target.color} style={{ fontFamily: fonts.semibold }}>{target.name}</T></T>
+                <Icon name="chevron-right" size={18} color={colors.textFaint} />
+              </Card>
+            ) : null}
 
-        <View style={{ opacity: locked ? 0.55 : 1 }}>
-          <GateDetail gate={gate} locked={locked} onOpenSettings={() => setSettingsOpen(true)} />
-          {locked ? (
-            // Blur the lower part so free users see the shape of it, not the full detail.
-            <BlurView intensity={18} tint="dark" style={{ position: 'absolute', left: -8, right: -8, top: 260, bottom: 0, borderRadius: radius.lg }} />
-          ) : null}
-        </View>
-
+            <View style={{ opacity: locked ? 0.55 : 1 }}>
+              <GateDetail gate={gate} locked={locked} onOpenSettings={() => setSettingsOpen(true)} />
+              {locked ? (
+                // Blur the lower part so free users see the shape of it, not the full detail.
+                <BlurView intensity={18} tint="dark" style={{ position: 'absolute', left: -8, right: -8, top: 260, bottom: 0, borderRadius: radius.lg }} />
+              ) : null}
+            </View>
+            {/* 
         <Card variant="gold">
           <Row gap={8}>
             <Icon name="key-variant" size={18} color={colors.gold} />
             <T v="headlineSm">The key to all eight</T>
           </Row>
           <Quote text={ALL_GATES_KEY.text} source={ALL_GATES_KEY.source} />
-        </Card>
+        </Card> */}
 
-        <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
-          Hadith references compiled for guidance. Please confirm details with a qualified scholar. Only four gates are named together in Sahih hadith; others are described in hadith or named by scholars.
-        </T>
-        </>
+            {/* <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
+              Hadith references compiled for guidance. Please confirm details with a qualified scholar. Only four gates are named together in Sahih hadith; others are described in hadith or named by scholars.
+            </T> */}
+          </>
         )}
         {locked ? <View style={{ height: 120 }} /> : null}
       </Screen>

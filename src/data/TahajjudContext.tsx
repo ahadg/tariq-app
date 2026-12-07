@@ -26,6 +26,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Platform } from 'react-native';
 import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm';
 import { PRAYERS } from './mock';
+import { AYAH_TONE, ayahAlarmSound } from '@/lib/alarmSound';
 import { ALARM_SOUNDS, NIGHT, WAKE_MEANING, lastThird, timeToMinutes } from './tahajjud';
 
 /** Two rak'ahs take a few minutes; finishing is possible after this. */
@@ -128,11 +129,22 @@ export function alarmSpec(alarm: TahajjudAlarm, style: AlarmStyle) {
     minute: mins % 60,
     title: 'Time for Tahajjud',
     body: alarmBody(alarm.soundId, meaningFor(style.voice)),
-    sound: style.tone === 'custom' && style.custom ? style.custom.uri : style.tone === 'custom' ? DEFAULT_STYLE.tone : style.tone,
+    sound: style.tone === 'custom' && style.custom ? style.custom.uri : style.tone === 'custom' || style.tone === AYAH_TONE ? DEFAULT_STYLE.tone : style.tone,
     fadeSeconds: style.fadeSeconds,
     snoozeMinutes: style.snoozeMinutes,
     vibrate: style.vibrate,
   };
+}
+
+/** alarmSpec, with the wake-up ayah turned into a file the alarm can play (falls back to the default tone). */
+export async function nativeAlarmSpec(alarm: TahajjudAlarm, style: AlarmStyle) {
+  const spec = alarmSpec(alarm, style);
+  if (style.tone !== AYAH_TONE) return spec;
+  try {
+    return { ...spec, sound: await ayahAlarmSound(alarm.soundId, style.voice) };
+  } catch {
+    return spec;
+  }
 }
 
 async function schedule(alarm: TahajjudAlarm, style: AlarmStyle = DEFAULT_STYLE): Promise<string | undefined> {
@@ -142,7 +154,7 @@ async function schedule(alarm: TahajjudAlarm, style: AlarmStyle = DEFAULT_STYLE)
   if (nativeAlarmReady && nativeAlarm) {
     // The full-screen alarm. If it can't be set (e.g. alarms not allowed), fall back to a notification.
     try {
-      return NATIVE_PREFIX + (await nativeAlarm.schedule(alarmSpec(alarm, style)));
+      return NATIVE_PREFIX + (await nativeAlarm.schedule(await nativeAlarmSpec(alarm, style)));
     } catch {
       if (!perm.granted) return undefined;
     }
@@ -225,7 +237,8 @@ type Value = Stored & {
   addAlarm: (a: Omit<TahajjudAlarm, 'id' | 'enabled'>) => Promise<void>;
   updateAlarm: (id: string, patch: Partial<TahajjudAlarm>) => Promise<void>;
   removeAlarm: (id: string) => Promise<void>;
-  setDefaultSound: (id: string) => void;
+  /** Sets the wake-up ayah for every alarm, optionally changing the sound style in the same save. */
+  setDefaultSound: (id: string, stylePatch?: Partial<AlarmStyle>) => void;
   style: AlarmStyle;
   /** Change how alarms sound; every alarm that is on is set again. */
   setStyle: (patch: Partial<AlarmStyle>) => Promise<void>;
@@ -353,7 +366,20 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
         if (old) await unschedule(old);
         saveAndPlan({ ...s, alarms: s.alarms.filter((a) => a.id !== id) });
       },
-      setDefaultSound: (id) => save({ ...s, defaultSound: id }),
+      // The Sounds tab choice applies to every alarm (one alarm can still differ in the Alarms tab).
+      setDefaultSound: async (id, stylePatch) => {
+        const style = stylePatch ? { ...(s.style ?? DEFAULT_STYLE), ...stylePatch } : s.style;
+        const alarms = await Promise.all(
+          s.alarms.map(async (a) => {
+            if (a.soundId === id && !stylePatch) return a;
+            const next = { ...a, soundId: id };
+            if (!a.enabled) return next;
+            await unschedule(a);
+            return { ...next, notificationId: await schedule(next, style) };
+          }),
+        );
+        save({ ...s, defaultSound: id, style, alarms });
+      },
       style: s.style ?? DEFAULT_STYLE,
       setStyle: async (patch) => {
         const style = { ...(s.style ?? DEFAULT_STYLE), ...patch };

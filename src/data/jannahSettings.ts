@@ -67,6 +67,14 @@ type Actions = {
   setPref: <K extends 'autoReminders' | 'reminderSound' | 'dailyOnly' | 'haptics'>(key: K, value: State[K]) => void;
 };
 
+/** The words a gate reminder uses, and where tapping it goes: straight to today's deeds. */
+export function gateReminderContent(id: GateReminderId, gateId: string) {
+  const gate = gateById(gateId);
+  if (!gate) return undefined;
+  const daily = gate.deeds.filter((d) => d.frequency === 'daily').length || gate.deeds.length;
+  return { ...kind(id).text(gate.name, daily), route: `/jannah?today=${id}` };
+}
+
 const kind = (id: GateReminderId) => GATE_REMINDERS.find((k) => k.id === id)!;
 const off = (id: GateReminderId): GateReminder => ({ enabled: false, time: kind(id).defaultTime, touched: false });
 
@@ -81,7 +89,7 @@ export const useJannahSettings = create<State & Actions>()(
         if (next.enabled && gate) {
           const daily = gate.deeds.filter((d) => d.frequency === 'daily').length || gate.deeds.length;
           const t = kind(id).text(gate.name, daily);
-          next.notificationId = await scheduleDaily(next.time, { ...t, sound: get().reminderSound, route: '/jannah' });
+          next.notificationId = await scheduleDaily(next.time, { ...t, sound: get().reminderSound, route: `/jannah?today=${id}` });
           // On the phone, if permission was refused, don't show the reminder as on.
           if (canScheduleReminders && !next.notificationId) next.enabled = false;
         }

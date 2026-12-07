@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AzkarSettingsSheet } from '@/components/AzkarSettings';
+import { ReminderTestCard } from '@/components/ReminderTestCard';
+import { REMINDER_SETS } from '@/data/azkarSettings';
 import { AppHeader, Card, Icon, IconButton, Pill, ProgressBar, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { AZKAR } from '@/data/azkar';
 import { useAzkarSettings } from '@/data/azkarSettings';
@@ -32,6 +34,7 @@ export default function AzkarIndex() {
     <Screen>
       <AppHeader back subtitle="Azkar" right={<IconButton icon="cog-outline" label="Azkar settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
       <AzkarSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ReminderTestCard reminders={REMINDER_SETS.map((r) => ({ label: r.title, icon: r.id === 'morning' ? 'white-balance-sunny' : r.id === 'evening' ? 'weather-sunset' : 'bed-outline', title: `${r.title} 🤲`, body: r.body, route: `/azkar/${r.id}` }))} />
 
       <Card variant="emerald">
         <Row style={{ justifyContent: 'space-between' }}>

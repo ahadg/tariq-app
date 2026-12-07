@@ -5,7 +5,9 @@ import * as Notifications from 'expo-notifications';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Switch, View } from 'react-native';
 import { Card, Chip, GhostButton, Icon, Row, T } from '@/components/ui';
-import { DEFAULT_STYLE, alarmSpec, useTahajjud } from '@/data/TahajjudContext';
+import { DEFAULT_STYLE, nativeAlarmSpec, useTahajjud } from '@/data/TahajjudContext';
+import { ALARM_SOUNDS, WAKE_VOICES } from '@/data/tahajjud';
+import { AYAH_TONE, ayahAlarmClip } from '@/lib/alarmSound';
 import { ALARM_TONES, nativeAlarm, nativeAlarmReady, type AlarmStatus, type SettingsKind } from '@/lib/nativeAlarm';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius } from '@/theme/tokens';
@@ -51,6 +53,8 @@ export function AlarmTones({ locked }: { locked: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const guard = (fn: () => void) => (locked ? openPaywall('tahajjud') : fn());
+  const voice = WAKE_VOICES.find((v) => v.id === (style.voice ?? 'ar'));
+  const ayahLang = voice?.bundled === 'ur' ? 'Urdu' : voice?.bundled === 'en' ? 'English' : 'Arabic';
 
   const pickOwn = async () => {
     setError(null);
@@ -100,6 +104,12 @@ export function AlarmTones({ locked }: { locked: boolean }) {
 
   return (
     <View style={{ gap: 8 }}>
+      <ToneRow
+        id={AYAH_TONE}
+        title="Your wake-up ayah"
+        note={`${(ALARM_SOUNDS.find((x) => x.id === t.defaultSound) ?? ALARM_SOUNDS[0]).note.split(' · ')[0]} · ${ayahLang}`}
+        source={ayahAlarmClip(t.defaultSound, style.voice).module}
+      />
       {ALARM_TONES.map((x) => (
         <ToneRow key={x.id} id={x.id} title={x.title} note={x.note} source={x.file} />
       ))}
@@ -216,7 +226,7 @@ export function AlarmSetup({ locked }: { locked: boolean }) {
   const tryIt = async () => {
     if (locked) return openPaywall('tahajjud');
     const alarm = t.alarms[0] ?? { id: 'try', label: '', time: '03:30', soundId: t.defaultSound, enabled: true };
-    await nativeAlarm?.test(alarmSpec(alarm, t.style ?? DEFAULT_STYLE), 10).catch(() => {});
+    await nativeAlarm?.test(await nativeAlarmSpec(alarm, t.style ?? DEFAULT_STYLE), 10).catch(() => {});
     setTried(true);
   };
 
@@ -258,7 +268,7 @@ export function AlarmTestCard() {
     await Notifications.requestPermissionsAsync().catch(() => null);
     const alarm = t.alarms[0] ?? { id: 'try', label: '', time: '03:30', soundId: t.defaultSound, enabled: true };
     try {
-      await nativeAlarm.test(alarmSpec(alarm, t.style ?? DEFAULT_STYLE), SECONDS);
+      await nativeAlarm.test(await nativeAlarmSpec(alarm, t.style ?? DEFAULT_STYLE), SECONDS);
       setMsg(`Ringing in ${SECONDS} seconds. Lock your phone now.`);
     } catch (e) {
       setMsg(`Could not set the alarm: ${(e as Error).message}`);
