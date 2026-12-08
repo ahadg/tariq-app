@@ -34,6 +34,10 @@ type State = {
   tools: boolean;
   /** Keep the screen on while a surah is open. */
   keepAwake: boolean;
+  /** What you hear: the recitation, the spoken meaning, or each ayah then its meaning. */
+  listen: 'arabic' | 'translation' | 'both';
+  /** Spoken translation voice (a RECITERS id with translation: true). */
+  speaker: string;
 };
 type Actions = { set: (patch: Partial<State>) => void; reset: () => void };
 
@@ -47,6 +51,8 @@ const DEFAULTS: State = {
   follow: true,
   tools: true,
   keepAwake: true,
+  listen: 'arabic',
+  speaker: 'ur.khan',
 };
 
 export const useReaderSettings = create<State & Actions>()(

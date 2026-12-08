@@ -2,7 +2,8 @@
 // adhkar; review wording with a scholar / verified source before release.
 import type { IconName } from '@/components/ui';
 
-export type Dhikr = { id: string; ar: string; latin?: string; en: string; repeat: number; source: string };
+/** `quran` marks a dhikr that is whole ayat, so it can be played as recitation. */
+export type Dhikr = { id: string; ar: string; latin?: string; en: string; repeat: number; source: string; quran?: { surah: number; from: number; to: number } };
 export type AzkarCategory = { id: string; title: string; ar: string; icon: IconName; when: string; items: Dhikr[] };
 
 const kursi: Dhikr = {
@@ -12,10 +13,11 @@ const kursi: Dhikr = {
   en: 'Allah, there is no god but Him, the Ever-Living, the Sustainer of all. Neither drowsiness nor sleep overtakes Him...',
   repeat: 1,
   source: 'An-Nasa’i',
+  quran: { surah: 2, from: 255, to: 255 },
 };
-const ikhlas: Dhikr = { id: 'ikhlas', ar: 'قُلْ هُوَ اللَّهُ أَحَدٌ ...', latin: 'Surah Al-Ikhlas', en: 'Say: He is Allah, the One...', repeat: 3, source: 'Abu Dawud, Tirmidhi' };
-const falaq: Dhikr = { id: 'falaq', ar: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ...', latin: 'Surah Al-Falaq', en: 'Say: I seek refuge in the Lord of daybreak...', repeat: 3, source: 'Abu Dawud, Tirmidhi' };
-const nas: Dhikr = { id: 'nas', ar: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ ...', latin: 'Surah An-Nas', en: 'Say: I seek refuge in the Lord of mankind...', repeat: 3, source: 'Abu Dawud, Tirmidhi' };
+const ikhlas: Dhikr = { id: 'ikhlas', ar: 'قُلْ هُوَ اللَّهُ أَحَدٌ ...', latin: 'Surah Al-Ikhlas', en: 'Say: He is Allah, the One...', repeat: 3, source: 'Abu Dawud, Tirmidhi', quran: { surah: 112, from: 1, to: 4 } };
+const falaq: Dhikr = { id: 'falaq', ar: 'قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ...', latin: 'Surah Al-Falaq', en: 'Say: I seek refuge in the Lord of daybreak...', repeat: 3, source: 'Abu Dawud, Tirmidhi', quran: { surah: 113, from: 1, to: 5 } };
+const nas: Dhikr = { id: 'nas', ar: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ ...', latin: 'Surah An-Nas', en: 'Say: I seek refuge in the Lord of mankind...', repeat: 3, source: 'Abu Dawud, Tirmidhi', quran: { surah: 114, from: 1, to: 6 } };
 const sayyid: Dhikr = {
   id: 'sayyid',
   ar: 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ ...',

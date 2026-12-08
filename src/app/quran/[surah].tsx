@@ -4,7 +4,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Card, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { ReciterRow } from '@/components/ReciterRow';
@@ -16,6 +16,8 @@ import { khatamStatus, resumeAt } from '@/data/khatam';
 import { useEntitlement } from '@/premium/entitlement';
 import { ReaderSettingsSheet } from '@/components/ReaderSettings';
 import { arabicStyle, useReaderSettings } from '@/data/readerSettings';
+import { sakinahVoices } from '@/data/sakinahSettings';
+import { langById, surahTranslation, useTranslationLang } from '@/lib/translations';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -49,6 +51,31 @@ export default function SurahReader() {
   const indexOfAyah = (an: number) => Math.max(0, items.findIndex((it) => it.ayahs.some((a) => a.n === an)));
   const [selected, setSelected] = useState<number | null>(null); // mushaf layout: tapped ayah
   const arStyle = arabicStyle(rs);
+  // Translation in the chosen language (English is bundled; others load once, then work offline).
+  const lang = useTranslationLang((x) => x.lang);
+  const tl = langById(lang);
+  const [trans, setTrans] = useState<{ key: string; list?: string[]; error?: boolean }>({ key: '' });
+  const transKey = `${lang}:${n}`;
+  useEffect(() => {
+    if (!rs.translation || !tl.key) return;
+    let live = true;
+    surahTranslation(lang, n)
+      .then((list) => live && setTrans({ key: transKey, list }))
+      .catch(() => live && setTrans({ key: transKey, error: true }));
+    return () => {
+      live = false;
+    };
+  }, [transKey, rs.translation]); // eslint-disable-line react-hooks/exhaustive-deps
+  const translationOf = (a: Ayah): string | undefined => (!tl.key ? a.en : trans.key === transKey ? trans.list?.[a.n - 1] : undefined);
+  const transStyle = {
+    fontSize: tl.rtl ? rs.translationSize + 3 : rs.translationSize,
+    lineHeight: Math.round((tl.rtl ? rs.translationSize + 3 : rs.translationSize) * (tl.rtl ? 1.8 : 1.45)),
+    textAlign: tl.rtl ? ('right' as const) : ('left' as const),
+    writingDirection: tl.rtl ? ('rtl' as const) : ('ltr' as const),
+  };
+  // Once the big header scrolls away, a slim bar keeps Back and settings in reach.
+  const [scrolled, setScrolled] = useState(false);
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/quran'));
   // Keep the screen on while reading (if chosen); released when leaving the reader.
   useEffect(() => {
     if (!rs.keepAwake) return;
@@ -73,8 +100,10 @@ export default function SurahReader() {
   const measureVisible = () => {
     if (measureTimer.current) clearTimeout(measureTimer.current);
     measureTimer.current = setTimeout(() => {
-      if (!bar.current) return;
-      bar.current.measureInWindow((_bx, barTop) => {
+      // Without the khatam bar, measure against the bottom of the screen (above the play button).
+      const withBottom = (fn: (barTop: number) => void) =>
+        bar.current ? bar.current.measureInWindow((_bx, top) => fn(top)) : fn(Dimensions.get('window').height - insets.bottom - 80);
+      withBottom((barTop) => {
         const found: number[] = [];
         let partial: { last: number; frac: number } | null = null;
         let pending = rows.current.size;
@@ -125,31 +154,37 @@ export default function SurahReader() {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null); // ayah number in the current queue
+  // Voices per ayah: the reciter, the spoken meaning, or both one after the other.
+  const voices = rs.listen === 'arabic' ? [d.reciter] : sakinahVoices({ mode: rs.listen, reciter: null, speaker: rs.speaker }, d.reciter);
+  const [voiceStep, setVoiceStep] = useState(0);
   const [continuous, setContinuous] = useState(true);
   const [dl, setDl] = useState<{ done: number; total: number } | null>(null);
-  const [downloaded, setDownloaded] = useState(() => isSurahDownloaded(d.reciter, n));
+  const [downloaded, setDownloaded] = useState(() => voices.every((v) => isSurahDownloaded(v, n)));
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
   }, []);
-  useEffect(() => setDownloaded(isSurahDownloaded(d.reciter, n)), [d.reciter, n]);
+  useEffect(() => setDownloaded(voices.every((v) => isSurahDownloaded(v, n))), [voices.join(), n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const playAyah = useCallback(
-    (a: number) => {
-      player.replace({ uri: ayahSource(d.reciter, n, a) });
+    (a: number, step = 0) => {
+      player.replace({ uri: ayahSource(voices[step] ?? voices[0], n, a) });
       player.play();
       setPlaying(a);
+      setVoiceStep(step);
+      if (step > 0) return; // same ayah, next voice: no scroll
       d.setLastRead(n, a);
       if (useReaderSettings.getState().follow) list.current?.scrollToIndex({ index: indexOfAyah(a), viewPosition: 0.3, animated: true });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [player, d.reciter, n, items],
+    [player, voices.join(), n, items],
   );
 
   // Auto-advance to the next ayah when one finishes.
   useEffect(() => {
     if (!status.didJustFinish || playing == null) return;
-    if (continuous && playing < s.ayahs) playAyah(playing + 1);
+    if (voiceStep + 1 < voices.length) playAyah(playing, voiceStep + 1); // e.g. the Urdu meaning after the Arabic
+    else if (continuous && playing < s.ayahs) playAyah(playing + 1);
     else setPlaying(null);
   }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -169,8 +204,12 @@ export default function SurahReader() {
   const download = async () => {
     setDl({ done: 0, total: s.ayahs });
     try {
-      await downloadSurah(d.reciter, n, (done, total) => setDl({ done, total }));
-      d.markDownloaded(d.reciter, n, true);
+      // Every voice you hear (e.g. the reciter and the Urdu meaning).
+      for (let i = 0; i < voices.length; i++) {
+        await downloadSurah(voices[i], n, (done, total) => setDl({ done: i * total + done, total: total * voices.length }));
+        d.markDownloaded(voices[i], n, true);
+      }
+      surahTranslation(lang, n).catch(() => undefined);
       setDownloaded(true);
     } catch {
       // keep streaming; a partial download resumes next time
@@ -179,8 +218,10 @@ export default function SurahReader() {
     }
   };
   const removeDownload = () => {
-    deleteSurahDownload(d.reciter, n);
-    d.markDownloaded(d.reciter, n, false);
+    voices.forEach((v) => {
+      deleteSurahDownload(v, n);
+      d.markDownloaded(v, n, false);
+    });
     setDownloaded(false);
   };
 
@@ -188,7 +229,7 @@ export default function SurahReader() {
     stop();
     router.replace({ pathname: '/quran/[surah]', params: { surah: String(to) } });
   };
-  const reciter = reciterLabel(reciterById(d.reciter));
+  const reciter = voices.map((v) => reciterLabel(reciterById(v))).join(' + ');
   const initialIndex = params.ayah ? indexOfAyah(Math.max(1, Math.min(s.ayahs, Number(params.ayah)))) : 0;
 
   const header = (
@@ -260,9 +301,13 @@ export default function SurahReader() {
         initialScrollIndex={initialIndex > 0 ? initialIndex : undefined}
         onScrollToIndexFailed={({ index }) => setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.3, animated: false }), 300)}
         contentContainerStyle={{ paddingBottom: (playing != null ? 110 : 40) + (khatam ? 90 : 0) + (selected != null ? 70 : 0) + insets.bottom }}
-        onScroll={khatam ? measureVisible : undefined}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > 220;
+          if (past !== scrolled) setScrolled(past);
+          measureVisible();
+        }}
         scrollEventThrottle={100}
-        onContentSizeChange={khatam ? measureVisible : undefined}
+        onContentSizeChange={measureVisible}
         showsVerticalScrollIndicator={false}
         initialNumToRender={mushaf ? 4 : 20}
         windowSize={11}
@@ -351,19 +396,38 @@ export default function SurahReader() {
                   {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>
                   {!rs.tools && a.sajda ? ' ۩' : ''}
                 </T>
-                {rs.translation ? <T v="bodyMd" color={colors.textMuted} style={{ fontSize: rs.translationSize, lineHeight: Math.round(rs.translationSize * 1.45) }}>{a.en}</T> : null}
+                {rs.translation ? (
+                  translationOf(a) ? (
+                    <T v="bodyMd" color={colors.textMuted} style={transStyle}>{translationOf(a)}</T>
+                  ) : trans.key === transKey && trans.error ? (
+                    <T v="bodySm" color={colors.textFaint}>{tl.label} translation needs the internet once, then it’s saved. Showing English: {a.en}</T>
+                  ) : (
+                    <T v="bodySm" color={colors.textFaint}>Loading {tl.label}…</T>
+                  )
+                ) : null}
               </View>
             </Pressable>
           );
         }}
       />
 
+      {scrolled ? (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: space.margin, paddingTop: insets.top + 6, paddingBottom: 8, backgroundColor: 'rgba(6,11,22,0.96)', borderBottomWidth: 1, borderBottomColor: colors.glassStroke }}>
+          <IconButton icon="chevron-left" label="Back" onPress={goBack} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to the top of the surah" onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })} style={{ flex: 1, alignItems: 'center' }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{s.name}</T>
+            <T v="labelXs" color={colors.textFaint}>Page {ayahs[lastVisible - 1]?.page ?? ayahs[0].page} · Juz {ayahs[lastVisible - 1]?.juz ?? s.juz} · tap for top</T>
+          </Pressable>
+          <IconButton icon="format-size" label="Reading settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />
+        </View>
+      ) : null}
+
       {/* Khatam bar + mini player / play button */}
       <View style={{ position: 'absolute', left: space.margin, right: space.margin, bottom: insets.bottom + 12, gap: 8 }}>
         {mushaf && selected != null ? (
           <Card variant="raised" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: 'rgba(16,27,49,0.97)' }}>
             <Pill label={`${n}:${selected}`} tone="gold" />
-            <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }} numberOfLines={2}>{ayahs[selected - 1]?.en}</T>
+            <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }} numberOfLines={2}>{(ayahs[selected - 1] && translationOf(ayahs[selected - 1])) ?? ayahs[selected - 1]?.en}</T>
             <IconButton icon={d.isBookmarked(n, selected) ? 'bookmark' : 'bookmark-outline'} label="Bookmark" color={colors.emeraldBright} onPress={() => d.toggleBookmark(n, selected)} />
             <IconButton icon="play-circle-outline" label="Play from here" color={colors.gold} onPress={() => playAyah(selected)} />
             <IconButton icon="close" label="Close" onPress={() => setSelected(null)} />
@@ -392,7 +456,7 @@ export default function SurahReader() {
             </Pressable>
             <View style={{ flex: 1 }}>
               <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{s.name} · Ayah {playing}</T>
-              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{reciter}{downloaded ? ' · offline' : ''}</T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{voices.length > 1 ? `Now: ${reciterLabel(reciterById(voices[voiceStep] ?? voices[0]))} · then ${voiceStep === 0 ? 'meaning' : 'next ayah'}` : reciter}{downloaded ? ' · offline' : ''}</T>
             </View>
             <IconButton icon="skip-next" onPress={() => playing < s.ayahs && playAyah(playing + 1)} />
             <IconButton icon="stop" onPress={stop} />

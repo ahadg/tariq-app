@@ -4,9 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { AppHeader, Card, GoldButton, Icon, type IconName, Pill, Ring, Row, Screen, T } from '@/components/ui';
+import { AppHeader, Card, GoldButton, Icon, IconButton, type IconName, Pill, Ring, Row, Screen, T } from '@/components/ui';
 import { khatamStatus } from '@/data/khatam';
 import { ReciterFab } from '@/components/ReciterPicker';
+import { ReaderSettingsSheet } from '@/components/ReaderSettings';
 import { useDevotion } from '@/data/DevotionContext';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
@@ -74,6 +75,7 @@ function SurahRow({ s }: { s: Surah }) {
 export default function QuranIndex() {
   const [tab, setTab] = useState<Tab>('surah');
   const [query, setQuery] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const d = useDevotion();
   const { hasAccess } = useEntitlement();
   const planUnlocked = hasAccess('khatamPlan');
@@ -88,7 +90,8 @@ export default function QuranIndex() {
 
   const header = (
     <View style={{ gap: space.md }}>
-      <AppHeader back subtitle="Quran" right={<View />} />
+      <AppHeader back subtitle="Quran" right={<IconButton icon="cog-outline" label="Quran settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
+      <ReaderSettingsSheet scope="quran" visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <Row style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>
         {(['surah', 'juz', 'favorites'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={{ flex: 1, paddingVertical: 10, borderRadius: radius.full, alignItems: 'center', backgroundColor: tab === t ? colors.gold : 'transparent' }}>

@@ -52,3 +52,45 @@ export function deleteSurahDownload(reciterId: string, surah: number) {
   const dir = surahDir(reciterId, surah);
   if (dir.exists) dir.delete();
 }
+
+export type AyahRef = { surah: number; ayah: number };
+
+/** How many of these ayat are saved on the device for this reciter. */
+export function countDownloaded(reciterId: string, items: AyahRef[]): number {
+  if (!offlineSupported) return 0;
+  let n = 0;
+  for (const it of items) {
+    try {
+      if (ayahFile(reciterId, it.surah, it.ayah).exists) n++;
+    } catch {
+      // not downloaded
+    }
+  }
+  return n;
+}
+
+/** Downloads a list of ayat (e.g. a Sakinah track). Calls onProgress(done, total). */
+export async function downloadAyahs(reciterId: string, items: AyahRef[], onProgress?: (done: number, total: number) => void) {
+  if (!offlineSupported) throw new Error('Offline download is not available on web');
+  let done = 0;
+  for (const it of items) {
+    const dir = surahDir(reciterId, it.surah);
+    if (!dir.exists) dir.create({ intermediates: true });
+    const f = ayahFile(reciterId, it.surah, it.ayah);
+    if (!f.exists) await File.downloadFileAsync(ayahAudioUrl(reciterId, globalAyahNumber(it.surah, it.ayah)), f);
+    onProgress?.(++done, items.length);
+  }
+}
+
+/** Removes these ayat from the device (other ayat of the same surah stay). */
+export function deleteAyahs(reciterId: string, items: AyahRef[]) {
+  if (!offlineSupported) return;
+  for (const it of items) {
+    try {
+      const f = ayahFile(reciterId, it.surah, it.ayah);
+      if (f.exists) f.delete();
+    } catch {
+      // already gone
+    }
+  }
+}

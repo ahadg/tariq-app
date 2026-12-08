@@ -1,13 +1,17 @@
 // One azkar category: tap each card to count its repetitions (free).
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AzkarSettingsSheet } from '@/components/AzkarSettings';
 import { AppHeader, Card, Icon, IconButton, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { azkarCategory } from '@/data/azkar';
 import { ARABIC_SIZES, reminderSet, useAzkarSettings } from '@/data/azkarSettings';
 import { useDevotion } from '@/data/DevotionContext';
+import { useReaderSettings } from '@/data/readerSettings';
+import { sakinahVoices, SPEAKERS } from '@/data/sakinahSettings';
+import { ayahSource } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 export default function AzkarCategoryScreen() {
@@ -17,6 +21,40 @@ export default function AzkarCategoryScreen() {
   const settings = useAzkarSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [justOn, setJustOn] = useState(false);
+  // Quranic azkar play ayah by ayah, in the voices chosen under Listening
+  // (Arabic, its spoken meaning, or each ayah then its meaning).
+  const rs = useReaderSettings();
+  const voices = sakinahVoices({ mode: rs.listen, reciter: null, speaker: rs.speaker }, d.reciter);
+  const player = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(player);
+  const [playing, setPlaying] = useState<{ id: string; queue: { surah: number; ayah: number; voice: string }[]; i: number } | null>(null);
+  const start = (i: number, q: NonNullable<typeof playing>) => {
+    setPlaying({ ...q, i });
+    player.replace({ uri: ayahSource(q.queue[i].voice, q.queue[i].surah, q.queue[i].ayah) });
+    player.play();
+  };
+  const toggle = (itemId: string, ref: { surah: number; from: number; to: number }) => {
+    if (playing?.id === itemId) {
+      player.pause();
+      setPlaying(null);
+      return;
+    }
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    const queue = [];
+    for (let a = ref.from; a <= ref.to; a++) for (const voice of voices) queue.push({ surah: ref.surah, ayah: a, voice });
+    start(0, { id: itemId, queue, i: 0 });
+  };
+  useEffect(() => {
+    if (!status.didJustFinish || !playing) return;
+    if (playing.i + 1 < playing.queue.length) start(playing.i + 1, playing);
+    else {
+      // Heard in full: count it once, like a tap on the card.
+      const item = cat?.items.find((x) => x.id === playing.id);
+      if (item) tap(item.id, item.repeat);
+      setPlaying(null);
+    }
+  }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => player.pause(), [player]);
   if (!cat) return null;
   const p = d.categoryProgress(cat.id);
   const timed = !!reminderSet(cat.id);
@@ -74,8 +112,23 @@ export default function AzkarCategoryScreen() {
               <T v="arabic" style={{ ...size, textAlign: 'right' }} color={done ? colors.text : colors.goldBright}>{item.ar}</T>
               {item.latin && settings.showTransliteration ? <T v="bodySm" color={colors.gold} style={{ fontFamily: fonts.semibold }}>{item.latin}</T> : null}
               {settings.showTranslation ? <T v="bodyMd" color={colors.textMuted}>{item.en}</T> : null}
+              {item.quran ? (() => {
+                const ref = item.quran;
+                const on = playing?.id === item.id;
+                const now = on ? playing.queue[playing.i] : null;
+                const meaning = now ? SPEAKERS.find((x) => x.id === now.voice)?.name : null;
+                const label = on
+                  ? `${meaning ? `Meaning in ${meaning}` : 'Reciting'}${ref.to > ref.from ? ` · ayah ${now!.ayah}` : ''}`
+                  : rs.listen === 'both' ? 'Listen, then hear its meaning' : rs.listen === 'translation' ? 'Hear its meaning' : 'Listen';
+                return (
+                  <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Stop' : label} hitSlop={6} onPress={() => toggle(item.id, ref)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.full, borderWidth: 1, borderColor: on ? colors.gold : colors.goldStroke, backgroundColor: on ? colors.goldSoft : 'transparent', opacity: pressed ? 0.7 : 1 })}>
+                    <Icon name={on ? 'stop-circle-outline' : 'play-circle-outline'} size={18} color={colors.gold} />
+                    <T v="labelMd" color={colors.gold}>{label}</T>
+                  </Pressable>
+                );
+              })() : null}
               <Row style={{ justifyContent: 'space-between' }}>
-                <T v="labelMd" color={colors.textMuted}>{done ? 'Completed' : 'Tap card to count'}</T>
+                <T v="labelMd" color={colors.textMuted}>{done ? 'Completed' : item.quran ? 'Tap card or listen to count' : 'Tap card to count'}</T>
                 <View style={{ minWidth: 72, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, backgroundColor: done ? colors.emerald : colors.goldSoft, alignItems: 'center' }}>
                   <T v="labelMd" color={done ? colors.onGold : colors.gold}>
                     {done ? '✓ ' : ''}{count} / {item.repeat}

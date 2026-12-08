@@ -4,6 +4,7 @@ import { AZKAR } from '@/data/azkar';
 import { ARABIC_SIZES, REMINDER_SETS, useAzkarSettings, type ArabicSize, type ReminderSet } from '@/data/azkarSettings';
 import { canScheduleReminders } from '@/lib/dailyReminder';
 import { colors, radius } from '@/theme/tokens';
+import { ListenPicker } from './ReaderSettings';
 import { ReminderCard, SheetLabel, ToggleRow } from './SettingsParts';
 import { Sheet } from './Sheet';
 import { Icon, T } from './ui';
@@ -65,6 +66,10 @@ export function AzkarSettingsSheet({ visible, onClose }: { visible: boolean; onC
       </View>
       <ToggleRow icon="alphabetical-variant" title="Show transliteration" sub="How to pronounce each dhikr" value={s.showTransliteration} onChange={(v) => s.setPref('showTransliteration', v)} />
       <ToggleRow icon="translate" title="Show translation" sub="The English meaning under the Arabic" value={s.showTranslation} onChange={(v) => s.setPref('showTranslation', v)} />
+
+      <SheetLabel>Listening</SheetLabel>
+      <T v="bodySm" color={colors.textFaint}>For the Quranic azkar (Ayat al-Kursi and the last three surahs). Shared with the Quran reader.</T>
+      <ListenPicker />
 
       <SheetLabel>Counting</SheetLabel>
       <ToggleRow icon="vibrate" title="Vibrate on each count" sub="A light tap, and a stronger one when a dhikr is complete" value={s.haptics} onChange={(v) => s.setPref('haptics', v)} />
