@@ -1,9 +1,10 @@
 // Surah reader (free). Full text is bundled in the app; recitation streams
 // from the configured audio server, or plays from an offline download.
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Card, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { ReciterRow } from '@/components/ReciterRow';
@@ -13,10 +14,14 @@ import { SURAHS, surahByNumber } from '@/data/quran';
 import { QURAN_TEXT_CREDIT, getAyahs, nextAyah, pageOf, type Ayah } from '@/lib/quranText';
 import { khatamStatus, resumeAt } from '@/data/khatam';
 import { useEntitlement } from '@/premium/entitlement';
+import { ReaderSettingsSheet } from '@/components/ReaderSettings';
+import { arabicStyle, useReaderSettings } from '@/data/readerSettings';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+/** A list row: one ayah (ayah layout) or a whole mushaf page (mushaf layout). */
+type Item = { key: string; page: number; ayahs: Ayah[] };
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 export default function SurahReader() {
@@ -27,7 +32,31 @@ export default function SurahReader() {
   const insets = useSafeAreaInsets();
   const ayahs = useMemo(() => getAyahs(n), [n]);
   const fav = d.favoriteSurahs.includes(n);
-  const list = useRef<ComponentRef<typeof FlatList<Ayah>>>(null);
+  const list = useRef<ComponentRef<typeof FlatList<Item>>>(null);
+  const rs = useReaderSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const mushaf = rs.mode === 'mushaf';
+  const items = useMemo<Item[]>(() => {
+    if (!mushaf) return ayahs.map((a) => ({ key: String(a.n), page: a.page, ayahs: [a] }));
+    const out: Item[] = [];
+    for (const a of ayahs) {
+      const last = out[out.length - 1];
+      if (last && last.page === a.page) last.ayahs.push(a);
+      else out.push({ key: `p${a.page}`, page: a.page, ayahs: [a] });
+    }
+    return out;
+  }, [ayahs, mushaf]);
+  const indexOfAyah = (an: number) => Math.max(0, items.findIndex((it) => it.ayahs.some((a) => a.n === an)));
+  const [selected, setSelected] = useState<number | null>(null); // mushaf layout: tapped ayah
+  const arStyle = arabicStyle(rs);
+  // Keep the screen on while reading (if chosen); released when leaving the reader.
+  useEffect(() => {
+    if (!rs.keepAwake) return;
+    activateKeepAwakeAsync('quran-reader').catch(() => {});
+    return () => {
+      deactivateKeepAwake('quran-reader').catch(() => {});
+    };
+  }, [rs.keepAwake]);
 
   // ---- khatam ----
   const { hasAccess } = useEntitlement();
@@ -47,12 +76,27 @@ export default function SurahReader() {
       if (!bar.current) return;
       bar.current.measureInWindow((_bx, barTop) => {
         const found: number[] = [];
+        let partial: { last: number; frac: number } | null = null;
         let pending = rows.current.size;
         if (!pending) return;
         rows.current.forEach((r, an) =>
           r.measureInWindow((_x, y, _w, h) => {
             if (h > 0 && y + h > 0 && y + h <= barTop) found.push(an); // ends on screen, above the bar
-            if (--pending === 0 && found.length) setLastVisible(Math.max(...found));
+            else if (h > 0 && y < barTop && y + h > barTop) partial = { last: an, frac: (barTop - y) / h }; // runs under the bar
+            if (--pending > 0) return;
+            let pick = found.length ? Math.max(...found) : 0;
+            // A tall row (a mushaf page) crossing the bar: estimate the last ayah above it by text length.
+            const p = partial as { last: number; frac: number } | null;
+            const item = p ? items.find((it) => it.ayahs[it.ayahs.length - 1].n === p.last) : undefined;
+            if (p && item) {
+              const total = item.ayahs.reduce((t, x) => t + x.ar.length, 0);
+              let acc = 0;
+              for (const x of item.ayahs) {
+                acc += x.ar.length;
+                if (acc / total <= p.frac && x.n > pick) pick = x.n;
+              }
+            }
+            if (pick) setLastVisible(pick);
           }),
         );
       });
@@ -96,10 +140,10 @@ export default function SurahReader() {
       player.play();
       setPlaying(a);
       d.setLastRead(n, a);
-      list.current?.scrollToIndex({ index: a - 1, viewPosition: 0.3, animated: true });
+      if (useReaderSettings.getState().follow) list.current?.scrollToIndex({ index: indexOfAyah(a), viewPosition: 0.3, animated: true });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [player, d.reciter, n],
+    [player, d.reciter, n, items],
   );
 
   // Auto-advance to the next ayah when one finishes.
@@ -145,11 +189,16 @@ export default function SurahReader() {
     router.replace({ pathname: '/quran/[surah]', params: { surah: String(to) } });
   };
   const reciter = reciterLabel(reciterById(d.reciter));
-  const initialIndex = params.ayah ? Math.max(0, Math.min(s.ayahs - 1, Number(params.ayah) - 1)) : 0;
+  const initialIndex = params.ayah ? indexOfAyah(Math.max(1, Math.min(s.ayahs, Number(params.ayah)))) : 0;
 
   const header = (
     <View style={{ gap: space.md, marginBottom: space.sm }}>
-      <AppHeader back subtitle={`Surah ${n}`} right={<IconButton icon={fav ? 'star' : 'star-outline'} color={colors.gold} onPress={() => d.toggleFavoriteSurah(n)} />} />
+      <AppHeader back subtitle={`Surah ${n}`} right={
+          <Row gap={6}>
+            <IconButton icon="format-size" label="Reading settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />
+            <IconButton icon={fav ? 'star' : 'star-outline'} label={fav ? 'Remove from favorites' : 'Add to favorites'} color={colors.gold} onPress={() => d.toggleFavoriteSurah(n)} />
+          </Row>
+        } />
       <Card variant="gold" style={{ alignItems: 'center', gap: 6 }}>
         <T v="arabic" style={{ fontSize: 34, lineHeight: 52 }} color={colors.goldBright}>سورة {s.ar}</T>
         <T v="headlineMd">{s.name}</T>
@@ -183,7 +232,7 @@ export default function SurahReader() {
       </Card>
 
       {n !== 1 && n !== 9 ? (
-        <T v="quran" color={colors.gold} style={{ textAlign: 'center', fontSize: 26, lineHeight: 52 }}>{BISMILLAH}</T>
+        <T v="quran" color={colors.gold} style={{ textAlign: 'center', fontSize: Math.max(24, rs.arabicSize - 2), lineHeight: Math.max(24, rs.arabicSize - 2) * 2 }}>{BISMILLAH}</T>
       ) : null}
     </View>
   );
@@ -200,26 +249,79 @@ export default function SurahReader() {
 
   return (
     <Screen scroll={false}>
+      <ReaderSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <FlatList
+        key={rs.mode} // layouts have different rows
         ref={list}
-        data={ayahs}
-        keyExtractor={(a) => String(a.n)}
+        data={items}
+        keyExtractor={(it) => it.key}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         initialScrollIndex={initialIndex > 0 ? initialIndex : undefined}
         onScrollToIndexFailed={({ index }) => setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.3, animated: false }), 300)}
-        contentContainerStyle={{ paddingBottom: (playing != null ? 110 : 40) + (khatam ? 90 : 0) + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: (playing != null ? 110 : 40) + (khatam ? 90 : 0) + (selected != null ? 70 : 0) + insets.bottom }}
         onScroll={khatam ? measureVisible : undefined}
         scrollEventThrottle={100}
         onContentSizeChange={khatam ? measureVisible : undefined}
         showsVerticalScrollIndicator={false}
-        initialNumToRender={20}
+        initialNumToRender={mushaf ? 4 : 20}
         windowSize={11}
-        renderItem={({ item: a, index }) => {
+        renderItem={({ item, index }) => {
+          const first = item.ayahs[0];
+          const prev = items[index - 1];
+          const newPage = !prev || prev.page !== item.page;
+          const atAyah = khatam && khatam.at.surah === n ? item.ayahs.find((x) => x.n === khatam.at.ayah) : undefined;
+          const youAreHere = !!atAyah && (mushaf || atAyah === first);
+          const todayEnds = khatam && newPage && khatam.st.leftToday > 0 && item.page === khatam.endPage + 1;
+          const lastAyah = item.ayahs[item.ayahs.length - 1];
+          const divider =
+            newPage || youAreHere ? (
+              <Row gap={8} style={{ paddingTop: index === 0 ? 0 : space.md, paddingBottom: 6 }}>
+                <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
+                {todayEnds ? <Pill label="Today’s portion ends here" tone="gold" icon="flag-checkered" /> : null}
+                {youAreHere ? <Pill label={mushaf ? `Khatam: continue at ${n}:${atAyah!.n}` : 'Khatam: continue here'} tone="emerald" icon="bookmark-check" /> : null}
+                {newPage ? <T v="labelXs" color={colors.textFaint}>Page {item.page}{!prev || prev.ayahs[0].juz !== first.juz ? ` · Juz ${first.juz}` : ''}</T> : null}
+                <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
+              </Row>
+            ) : null;
+          const rowRef = (r: ComponentRef<typeof View> | null) => {
+            if (r) rows.current.set(lastAyah.n, r);
+            else rows.current.delete(lastAyah.n);
+          };
+
+          if (mushaf) {
+            // The page's ayat flow together; tap one to select it.
+            return (
+              <View>
+                {divider}
+                <View ref={rowRef} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
+                  <T v="quran" style={{ ...arStyle, textAlign: 'justify', writingDirection: 'rtl' }}>
+                    {item.ayahs.map((a) => {
+                      const on = selected === a.n || playing === a.n;
+                      const marked = d.isBookmarked(n, a.n);
+                      return (
+                        <Text
+                          key={a.n}
+                          onPress={() => {
+                            setSelected(selected === a.n ? null : a.n);
+                            setLastVisible(a.n);
+                            d.setLastRead(n, a.n);
+                          }}
+                          onLongPress={() => d.toggleBookmark(n, a.n)}
+                          style={{ ...arStyle, fontFamily: fonts.quran, backgroundColor: on ? colors.goldSoft : 'transparent' }}
+                        >
+                          {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>{a.sajda ? ' ۩' : ''}{' '}
+                        </Text>
+                      );
+                    })}
+                  </T>
+                </View>
+              </View>
+            );
+          }
+
+          const a = first;
           const marked = d.isBookmarked(n, a.n);
-          const newPage = index === 0 || ayahs[index - 1].page !== a.page;
-          const youAreHere = khatam && khatam.at.surah === n && khatam.at.ayah === a.n;
-          const todayEnds = khatam && newPage && khatam.st.leftToday > 0 && a.page === khatam.endPage + 1;
           const current = playing === a.n;
           const highlight = current || (params.ayah && Number(params.ayah) === a.n && playing == null);
           return (
@@ -227,34 +329,29 @@ export default function SurahReader() {
               d.setLastRead(n, a.n);
               setLastVisible(a.n); // tap an ayah to choose where "Read to" marks
             }}>
-              {newPage || youAreHere ? (
-                <Row gap={8} style={{ paddingTop: index === 0 ? 0 : space.md, paddingBottom: 6 }}>
-                  <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
-                  {todayEnds ? <Pill label="Today’s portion ends here" tone="gold" icon="flag-checkered" /> : null}
-                  {youAreHere ? <Pill label="Khatam: continue here" tone="emerald" icon="bookmark-check" /> : null}
-                  {newPage ? <T v="labelXs" color={colors.textFaint}>Page {a.page}{index === 0 || ayahs[index - 1].juz !== a.juz ? ` · Juz ${a.juz}` : ''}</T> : null}
-                  <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
-                </Row>
-              ) : null}
-              <View ref={(r) => { if (r) rows.current.set(a.n, r); else rows.current.delete(a.n); }} style={{ gap: 10, paddingVertical: space.md, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: highlight ? colors.goldSoft : 'transparent', borderRadius: highlight ? radius.md : 0 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <Row gap={6}>
-                    <Pill label={`${n}:${a.n}`} tone={current ? 'gold' : 'neutral'} />
-                    {a.sajda ? <Pill label="Sajdah" tone="emerald" icon="arrow-down-bold-circle-outline" /> : null}
+              {divider}
+              <View ref={rowRef} style={{ gap: 10, paddingVertical: space.md, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: highlight ? colors.goldSoft : 'transparent', borderRadius: highlight ? radius.md : 0 }}>
+                {rs.tools ? (
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Row gap={6}>
+                      <Pill label={`${n}:${a.n}`} tone={current ? 'gold' : 'neutral'} />
+                      {a.sajda ? <Pill label="Sajdah" tone="emerald" icon="arrow-down-bold-circle-outline" /> : null}
+                    </Row>
+                    <Row gap={16}>
+                      <Pressable hitSlop={8} onPress={() => d.toggleBookmark(n, a.n)}>
+                        <Icon name={marked ? 'bookmark' : 'bookmark-outline'} size={20} color={marked ? colors.emeraldBright : colors.textMuted} />
+                      </Pressable>
+                      <Pressable hitSlop={8} onPress={() => (current && status.playing ? player.pause() : playAyah(a.n))}>
+                        <Icon name={current && status.playing ? 'pause-circle' : 'play-circle-outline'} size={22} color={current ? colors.gold : colors.textMuted} />
+                      </Pressable>
+                    </Row>
                   </Row>
-                  <Row gap={16}>
-                    <Pressable hitSlop={8} onPress={() => d.toggleBookmark(n, a.n)}>
-                      <Icon name={marked ? 'bookmark' : 'bookmark-outline'} size={20} color={marked ? colors.emeraldBright : colors.textMuted} />
-                    </Pressable>
-                    <Pressable hitSlop={8} onPress={() => (current && status.playing ? player.pause() : playAyah(a.n))}>
-                      <Icon name={current && status.playing ? 'pause-circle' : 'play-circle-outline'} size={22} color={current ? colors.gold : colors.textMuted} />
-                    </Pressable>
-                  </Row>
-                </Row>
-                <T v="quran" style={{ textAlign: 'right', writingDirection: 'rtl' }}>
-                  {a.ar} <T v="quran" color={colors.gold} style={{ fontSize: 22 }}>﴿{toArabicDigits(a.n)}﴾</T>
+                ) : null}
+                <T v="quran" style={{ ...arStyle, textAlign: 'right', writingDirection: 'rtl' }}>
+                  {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>
+                  {!rs.tools && a.sajda ? ' ۩' : ''}
                 </T>
-                <T v="bodyMd" color={colors.textMuted}>{a.en}</T>
+                {rs.translation ? <T v="bodyMd" color={colors.textMuted} style={{ fontSize: rs.translationSize, lineHeight: Math.round(rs.translationSize * 1.45) }}>{a.en}</T> : null}
               </View>
             </Pressable>
           );
@@ -263,6 +360,15 @@ export default function SurahReader() {
 
       {/* Khatam bar + mini player / play button */}
       <View style={{ position: 'absolute', left: space.margin, right: space.margin, bottom: insets.bottom + 12, gap: 8 }}>
+        {mushaf && selected != null ? (
+          <Card variant="raised" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: 'rgba(16,27,49,0.97)' }}>
+            <Pill label={`${n}:${selected}`} tone="gold" />
+            <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }} numberOfLines={2}>{ayahs[selected - 1]?.en}</T>
+            <IconButton icon={d.isBookmarked(n, selected) ? 'bookmark' : 'bookmark-outline'} label="Bookmark" color={colors.emeraldBright} onPress={() => d.toggleBookmark(n, selected)} />
+            <IconButton icon="play-circle-outline" label="Play from here" color={colors.gold} onPress={() => playAyah(selected)} />
+            <IconButton icon="close" label="Close" onPress={() => setSelected(null)} />
+          </Card>
+        ) : null}
         {khatam ? (
           <View ref={bar}>
           <Card variant="emerald" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: 'rgba(10,24,30,0.97)' }}>
