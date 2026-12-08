@@ -9,7 +9,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { IconName } from '@/components/ui';
 import type { TimePreset } from '@/components/SettingsParts';
-import { cancelReminder, canScheduleReminders, scheduleDaily } from '@/lib/dailyReminder';
+import * as Notifications from 'expo-notifications';
+import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
+import { planGateReminders, type DeedLog } from './gateSchedule';
 import { gateById } from './gates';
 import { PRAYERS } from './mock';
 import { minutesToTime, timeToMinutes } from './tahajjud';
@@ -50,6 +52,10 @@ export type GateReminder = { enabled: boolean; time: string; touched: boolean; n
 
 type State = {
   gateId: string | null;
+  /** Shift the Hijri date by a day to match local moon sighting (-1, 0 or +1). */
+  hijriOffset: number;
+  /** One-off reminders planned for the coming days (see gateSchedule.ts). */
+  plannedIds: string[];
   reminders: Partial<Record<GateReminderId, GateReminder>>;
   autoReminders: boolean;
   reminderSound: boolean;
@@ -64,7 +70,9 @@ type Actions = {
   onTargetChanged: (gateId: string | null) => Promise<void>;
   /** Makes sure reminders name the gate that is targeted now (e.g. one chosen before settings existed). */
   syncGate: (gateId: string | null) => void;
-  setPref: <K extends 'autoReminders' | 'reminderSound' | 'dailyOnly' | 'haptics'>(key: K, value: State[K]) => void;
+  setPref: <K extends 'autoReminders' | 'reminderSound' | 'dailyOnly' | 'haptics' | 'hijriOffset'>(key: K, value: State[K]) => void;
+  /** Re-plan the next 14 days of reminders from what is due and already done. */
+  replan: (gateId: string | null, log: DeedLog) => Promise<void>;
 };
 
 /** The words a gate reminder uses, and where tapping it goes: straight to today's deeds. */
@@ -81,25 +89,24 @@ const off = (id: GateReminderId): GateReminder => ({ enabled: false, time: kind(
 export const useJannahSettings = create<State & Actions>()(
   persist(
     (set, get) => {
-      // Schedule one reminder for the current target. With no target, nothing is scheduled.
+      // Saves a reminder's settings. The notifications themselves are planned day by day in
+      // replan(), which JannahProvider calls when the log, target or settings change.
       const apply = async (id: GateReminderId, next: GateReminder) => {
-        await cancelReminder(get().reminders[id]?.notificationId);
+        await cancelReminder(get().reminders[id]?.notificationId); // from the older daily-repeat version
         next.notificationId = undefined;
-        const gate = get().gateId ? gateById(get().gateId!) : undefined;
-        if (next.enabled && gate) {
-          const daily = gate.deeds.filter((d) => d.frequency === 'daily').length || gate.deeds.length;
-          const t = kind(id).text(gate.name, daily);
-          next.notificationId = await scheduleDaily(next.time, { ...t, sound: get().reminderSound, route: `/jannah?today=${id}` });
-          // On the phone, if permission was refused, don't show the reminder as on.
-          if (canScheduleReminders && !next.notificationId) next.enabled = false;
+        if (next.enabled && canScheduleReminders) {
+          const perm = await Notifications.requestPermissionsAsync().catch(() => null);
+          if (!perm?.granted) next.enabled = false; // permission refused: don't show it as on
         }
         set((s) => ({ reminders: { ...s.reminders, [id]: next } }));
         return next;
       };
-      const rescheduleAll = () => GATE_REMINDERS.forEach((k) => get().reminders[k.id]?.enabled && apply(k.id, { ...get().reminder(k.id) }));
+      let planning = Promise.resolve();
 
       return {
         gateId: null,
+        hijriOffset: 0,
+        plannedIds: [],
         reminders: {},
         autoReminders: true,
         reminderSound: true,
@@ -115,23 +122,43 @@ export const useJannahSettings = create<State & Actions>()(
           if (gateId && get().autoReminders && !checkin.touched && !checkin.enabled) {
             await apply('checkin', { ...checkin, enabled: true, touched: true });
           }
-          rescheduleAll();
         },
         syncGate: (gateId) => {
-          if (get().gateId === gateId) return;
-          set({ gateId });
-          rescheduleAll();
+          if (get().gateId !== gateId) set({ gateId });
         },
-        setPref: (key, value) => {
-          set({ [key]: value } as Partial<State>);
-          if (key === 'reminderSound') rescheduleAll();
+        setPref: (key, value) => set({ [key]: value } as Partial<State>),
+        replan: (gateId, log) => {
+          // One plan at a time, so two quick ticks don't leave duplicate notifications.
+          planning = planning.then(async () => {
+            if (!canScheduleReminders) return;
+            // Wait for saved settings, so the old plan is known and cancelled.
+            if (!useJannahSettings.persist.hasHydrated()) await new Promise<void>((ok) => { const off = useJannahSettings.persist.onFinishHydration(() => { off(); ok(); }); });
+            await Promise.all(get().plannedIds.map((id) => cancelReminder(id)));
+            set({ plannedIds: [] });
+            const gate = gateId ? gateById(gateId) : undefined;
+            if (!gate) return;
+            const perm = await Notifications.getPermissionsAsync().catch(() => null);
+            if (!perm?.granted) return;
+            const r = (id: GateReminderId) => (get().reminder(id).enabled ? get().reminder(id).time : undefined);
+            const plan = planGateReminders(gate, { log, offset: get().hijriOffset }, { intention: r('intention'), checkin: r('checkin') });
+            const ids: string[] = [];
+            for (const p of plan) {
+              const id = await Notifications.scheduleNotificationAsync({
+                content: { title: p.title, body: p.body, sound: get().reminderSound, data: { route: p.route } },
+                trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
+              }).catch(() => undefined);
+              if (id) ids.push(id);
+            }
+            set({ plannedIds: ids });
+          });
+          return planning;
         },
       };
     },
     {
       name: 'tariq.jannahSettings.v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics }) => ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics }),
+      partialize: ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, hijriOffset, plannedIds }) => ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, hijriOffset, plannedIds }),
     },
   ),
 );

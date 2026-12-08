@@ -7,7 +7,7 @@ import { FEATURES, TRIAL_DAYS, type FeatureId } from '@/premium/features';
 import { colors, space } from '@/theme/tokens';
 
 const PERKS: { icon: Parameters<typeof Icon>[0]['name']; title: string; body: string }[] = [
-  { icon: 'book-open-page-variant', title: 'Khatam reading plans', body: 'Finish the Quran in 30, 60 or 90 days with daily targets.' },
+  { icon: 'book-open-page-variant', title: 'Khatam reading plans', body: 'Finish the Quran in 7 to 90 days, or your own number, with daily targets and reminders.' },
   { icon: 'account-heart', title: 'Unlimited buddy streaks', body: 'Keep daily streaks with as many companions as you like (3 free).' },
   { icon: 'moon-waning-crescent', title: 'Tahajjud Station', body: 'Multiple night alarms with Quran wake-up ayat, streaks and the Ummah awake with you.' },
   { icon: 'timeline-text-outline', title: 'The full Journey of the Soul', body: 'The Standing, the Shade, the Scales, the Bridge, and daily provisions for that Day.' },

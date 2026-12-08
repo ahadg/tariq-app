@@ -1,9 +1,11 @@
 // Quran index: Surah / Juz / Favorites tabs, reading plan and bookmarks (free;
 // the Khatam reading plan is Tariq+).
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { AppHeader, Card, GoldButton, Icon, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { AppHeader, Card, GoldButton, Icon, type IconName, Pill, Ring, Row, Screen, T } from '@/components/ui';
+import { khatamStatus } from '@/data/khatam';
 import { ReciterFab } from '@/components/ReciterPicker';
 import { useDevotion } from '@/data/DevotionContext';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
@@ -12,7 +14,6 @@ import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 type Tab = 'surah' | 'juz' | 'favorites';
-const PLANS = [30, 60, 90];
 const SHELF_W = 160; // every card in the horizontal row is the same size
 const SHELF_H = 148;
 
@@ -98,56 +99,44 @@ export default function QuranIndex() {
 
       {/* Reading plan + continue reading + bookmarks, all the same size */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-        {d.plan ? (
-          <ShelfCard
-            icon="flag-checkered"
-            tint={colors.emeraldBright}
-            variant="emerald"
-            title="Khatam Quran"
-            detail={`Day ${d.planDay} of ${d.plan.days} · ${d.pagesPerDay} p/day`}
-            footer={
-              <View style={{ gap: 8 }}>
-                <ProgressBar value={d.plan.pagesRead / TOTAL_PAGES} tone="emerald" />
-                <Row gap={6}>
-                  <Pressable accessibilityRole="button" onPress={() => d.logPages(d.pagesPerDay)} style={{ flex: 1, paddingVertical: 5, borderRadius: radius.full, alignItems: 'center', backgroundColor: colors.emeraldSoft, borderWidth: 1, borderColor: colors.emeraldStroke }}>
-                    <T v="labelMd" color={colors.emeraldBright}>+{d.pagesPerDay} pages</T>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Reset plan" onPress={d.cancelPlan} style={{ padding: 5, borderRadius: radius.full, borderWidth: 1, borderColor: colors.glassStrokeStrong }}>
-                    <Icon name="restart" size={16} color={colors.textMuted} />
-                  </Pressable>
+        {(() => {
+          const st = d.plan && planUnlocked ? khatamStatus(d.plan) : null;
+          const pct = d.plan ? d.plan.pagesRead / TOTAL_PAGES : 0;
+          return (
+            <Pressable accessibilityRole="button" accessibilityLabel="Khatam Quran" onPress={() => router.push('/quran/khatam')} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+              <LinearGradient
+                colors={st ? ['rgba(16,185,129,0.35)', 'rgba(17,26,46,0.95)'] : ['rgba(212,160,23,0.35)', 'rgba(17,26,46,0.95)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{ width: SHELF_W + 40, height: SHELF_H, borderRadius: radius.lg, borderWidth: 1, borderColor: st ? colors.emeraldStroke : colors.goldStroke, padding: 14, justifyContent: 'space-between' }}
+              >
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <T v="labelXs" color={st ? colors.emeraldBright : colors.gold}>Khatam Quran</T>
+                  <Icon name={planUnlocked ? 'chevron-right' : 'lock-outline'} size={16} color={st ? colors.emeraldBright : colors.gold} />
                 </Row>
-              </View>
-            }
-          />
-        ) : planUnlocked ? (
-          <ShelfCard
-            icon="flag-checkered"
-            tint={colors.gold}
-            variant="gold"
-            title="Khatam Quran"
-            detail="Pick a reading plan"
-            footer={
-              <Row gap={6}>
-                {PLANS.map((p) => (
-                  <Pressable key={p} accessibilityRole="button" accessibilityLabel={`${p} day plan`} onPress={() => d.startPlan(p)} style={{ flex: 1, paddingVertical: 6, borderRadius: radius.full, alignItems: 'center', borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft }}>
-                    <T v="labelMd" color={colors.gold}>{p}d</T>
-                  </Pressable>
-                ))}
-              </Row>
-            }
-          />
-        ) : (
-          <ShelfCard
-            icon="flag-checkered"
-            tint={colors.gold}
-            variant="gold"
-            title="Khatam Quran"
-            detail="30–90 day plans"
-            badge={<Icon name="lock-outline" size={16} color={colors.gold} />}
-            footer={<ShelfFooter label="Unlock Tariq+" icon="star-four-points" color={colors.gold} />}
-            onPress={() => openPaywall('khatamPlan')}
-          />
-        )}
+                {st ? (
+                  <Row gap={10}>
+                    <Ring value={pct} size={58} stroke={5}>
+                      <T v="labelMd">{Math.floor(pct * 100)}%</T>
+                    </Ring>
+                    <View style={{ flex: 1 }}>
+                      <T v="headlineSm" numberOfLines={1}>{st.done ? 'Complete' : `Juz ${st.juz}`}</T>
+                      <T v="bodySm" color={colors.textMuted} numberOfLines={2}>
+                        {st.done ? 'Alhamdulillah' : st.leftToday ? `${st.leftToday} pages today` : st.isRestDay ? 'Rest day' : 'Today done ✓'}
+                      </T>
+                    </View>
+                  </Row>
+                ) : (
+                  <View>
+                    <T v="headlineSm">Finish the Quran</T>
+                    <T v="bodySm" color={colors.textMuted} numberOfLines={2}>{planUnlocked ? 'Pick 7–90 days or your own' : 'Daily plans · Tariq+'}</T>
+                  </View>
+                )}
+                <T v="labelMd" color={st ? colors.emeraldBright : colors.gold}>{st ? `Day ${st.day} of ${d.plan!.days}` : planUnlocked ? 'Start a plan' : 'See plans'}</T>
+              </LinearGradient>
+            </Pressable>
+          );
+        })()}
         {last && d.lastRead ? (
           <ShelfCard
             icon="book-open-page-variant"

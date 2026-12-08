@@ -4,7 +4,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DarajatView } from '@/components/Darajat';
 import { GateArch } from '@/components/GateArch';
@@ -12,32 +12,37 @@ import { JannahSettingsSheet } from '@/components/JannahSettings';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
-import { GATE_REMINDERS, gateReminderContent, useJannahSettings, type GateReminderId } from '@/data/jannahSettings';
+import { GATE_REMINDERS, useJannahSettings, type GateReminderId } from '@/data/jannahSettings';
 import { ReminderTestCard } from '@/components/ReminderTestCard';
-import { Sheet } from '@/components/Sheet';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
-const FREQ_LABEL: Record<GateDeed['frequency'], string> = { daily: 'Daily', weekly: 'Weekly', occasional: 'When it comes' };
+import { addDays, canTick, dayKey, deedRule, dueDeeds, eveningReminder, isFast, morningReminder, nextDue, nextHijriDay, scheduleLabel } from '@/data/gateSchedule';
+import type { TestReminder } from '@/components/ReminderTestCard';
 
 function DeedRow({ gate, deed, locked }: { gate: JannahGate; deed: GateDeed; locked: boolean }) {
   const j = useJannah();
   const done = j.isDone(gate.id, deed.id);
   const pop = useRef(new Animated.Value(1)).current;
+  const now = new Date();
+  const tickable = canTick(gate, deed, now, j.sched);
+  const label = scheduleLabel(gate, deed, now, j.sched);
 
   const press = () => {
     if (locked) return openPaywall('jannah');
+    if (!tickable) return; // a fast that isn't due today
     j.toggleDeed(gate.id, deed.id);
     pop.setValue(0.6);
     Animated.spring(pop, { toValue: 1, friction: 3, tension: 120, useNativeDriver: true }).start();
   };
 
   return (
-    <Pressable onPress={press}>
+    <Pressable onPress={press} accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !tickable }}>
       <View
         style={{
+          opacity: tickable ? 1 : 0.6,
           flexDirection: 'row',
           gap: 12,
           padding: 14,
@@ -65,8 +70,8 @@ function DeedRow({ gate, deed, locked }: { gate: JannahGate; deed: GateDeed; loc
         <View style={{ flex: 1, gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="bodyMd" style={{ fontFamily: fonts.semibold, flex: 1 }}>{deed.title}</T>
-            <T v="labelXs" color={colors.textFaint}>{FREQ_LABEL[deed.frequency]}</T>
           </Row>
+          <T v="labelXs" color={tickable && !label.includes('done this') ? gate.color : colors.textFaint}>{label}</T>
           <T v="bodySm" color={colors.textMuted}>{deed.detail}</T>
           <T v="labelMd" color={gate.color}>{deed.source}</T>
         </View>
@@ -154,36 +159,91 @@ function GateDetail({ gate, locked, onOpenSettings }: { gate: JannahGate; locked
   );
 }
 
-/**
- * Opened from a gate reminder: today's deeds for the target gate, ready to tick,
- * so nobody has to scroll down the gate page to find them.
- */
-function TodaySheet({ visible, kind, gate, locked, onClose }: { visible: boolean; kind: GateReminderId; gate: JannahGate; locked: boolean; onClose: () => void }) {
+/** Opened from a gate reminder: a small pop-up with today's deeds to tick, then close. */
+function TodayPopup({ visible, kind, gate, locked, onClose }: { visible: boolean; kind: GateReminderId; gate: JannahGate; locked: boolean; onClose: () => void }) {
   const j = useJannah();
-  const settings = useJannahSettings();
-  const deeds = settings.dailyOnly ? gate.deeds.filter((d) => d.frequency === 'daily') : gate.deeds;
+  // Only what is due today: a White Days fast shows on 13–15, not every day.
+  const now = new Date();
+  const deeds = dueDeeds(gate, now, j.sched);
   const done = deeds.filter((d) => j.isDone(gate.id, d.id)).length;
   const all = deeds.length > 0 && done === deeds.length;
-  const morning = kind === 'intention';
+  const upcoming = deeds.length
+    ? undefined
+    : gate.deeds
+        .map((d) => ({ d, at: nextDue(gate, d, addDays(now, 1), j.sched) }))
+        .filter((x) => x.at)
+        .sort((a, b) => a.at!.getTime() - b.at!.getTime())[0];
   return (
-    <Sheet visible={visible} onClose={onClose} icon={morning ? 'white-balance-sunny' : 'weather-night'} eyebrow={morning ? 'Morning intention' : 'Evening check-in'} title={gate.name}>
-      {morning ? (
-        <Quote text="Actions are only by intentions, and everyone gets what they intended." source="Bukhari 1, Muslim 1907" />
-      ) : null}
-      <Row gap={12} style={{ paddingVertical: 4 }}>
-        <Ring value={deeds.length ? done / deeds.length : 0} size={56} stroke={6}>
-          <T v="labelMd">{done}/{deeds.length}</T>
-        </Ring>
-        <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }}>
-          {all ? 'Every deed done today. Alhamdulillah.' : morning ? 'Today’s deeds for this gate. Tap one when you’ve done it.' : 'Tick what you did today to keep your streak.'}
-        </T>
-      </Row>
-      {deeds.map((d) => (
-        <DeedRow key={d.id} gate={gate} deed={d} locked={locked} />
-      ))}
-      <GoldButton label={all ? 'Done' : 'Close'} icon={all ? 'check' : undefined} onPress={onClose} style={{ marginTop: 6 }} />
-    </Sheet>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Pressable accessibilityLabel="Close" onPress={onClose} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,6,12,0.7)' }} />
+        <View style={{ width: '100%', maxWidth: 380, borderRadius: radius.xl, borderWidth: 1, borderColor: `${gate.color}66`, backgroundColor: '#101A2E', padding: 16, gap: 8 }}>
+          <Row gap={10}>
+            <Ring value={deeds.length ? done / deeds.length : 0} size={44} stroke={4}>
+              <T v="labelXs">{done}/{deeds.length}</T>
+            </Ring>
+            <View style={{ flex: 1 }}>
+              <T v="labelXs" color={gate.color}>{kind === 'intention' ? 'Morning intention' : 'Evening check-in'} · {gate.name}</T>
+              <T v="bodySm" color={colors.textMuted}>{!deeds.length ? 'Nothing due today.' : all ? 'All done today. Alhamdulillah.' : kind === 'intention' ? 'Today’s deeds. Tick each one when it’s done.' : 'Tick what you did today.'}</T>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glassStroke }}>
+              <Icon name="close" size={18} color={colors.text} />
+            </Pressable>
+          </Row>
+          {deeds.map((d) => {
+            const on = j.isDone(gate.id, d.id);
+            return (
+              <Pressable
+                key={d.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                onPress={() => (locked ? openPaywall('jannah') : j.toggleDeed(gate.id, d.id))}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.md, backgroundColor: on ? `${gate.color}22` : 'rgba(13,21,39,0.6)', opacity: pressed ? 0.7 : 1 })}
+              >
+                <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? gate.color : colors.glassStrokeStrong, backgroundColor: on ? gate.color : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {on ? <Icon name="check" size={15} color={colors.onGold} /> : null}
+                </View>
+                <T v="bodyMd" style={{ flex: 1, textDecorationLine: on ? 'line-through' : 'none' }} color={on ? colors.textMuted : colors.text} numberOfLines={1}>{d.title}</T>
+                {deedRule(gate.id, d).kind !== 'daily' ? <T v="labelXs" color={gate.color}>{isFast(deedRule(gate.id, d)) ? 'Fast' : 'This week'}</T> : null}
+              </Pressable>
+            );
+          })}
+          {upcoming ? (
+            <T v="bodySm" color={colors.textMuted} style={{ paddingHorizontal: 4 }}>
+              Next: {upcoming.d.title}, {upcoming.at!.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}.
+            </T>
+          ) : null}
+          <GoldButton label={all ? 'Done' : 'Close'} icon={all ? 'check' : undefined} onPress={onClose} style={{ marginTop: 4 }} />
+        </View>
+      </View>
+    </Modal>
   );
+}
+
+/** Dev test buttons: today's real reminders, plus what the fasting gate sends on its special days. */
+function testReminders(gate: JannahGate, c: { log: Record<string, string[]>; offset: number }): TestReminder[] {
+  const now = new Date();
+  const out: TestReminder[] = [];
+  const add = (label: string, icon: TestReminder['icon'], r: { title: string; body: string; route: string } | null) =>
+    out.push(r ? { label, icon, title: r.title, body: r.body, route: r.route } : { label: `${label} (none due)`, icon, title: `${gate.name}`, body: 'Nothing due, so no reminder would be sent.', route: '/jannah' });
+  add('Morning today', 'white-balance-sunny', morningReminder(gate, now, c));
+  add('Evening today', 'weather-night', eveningReminder(gate, now, c));
+  const rayyan = gateById('rayyan');
+  if (rayyan) {
+    const eveOf = (d?: Date) => (d ? eveningReminder(rayyan, addDays(d, -1), c) : null);
+    const nextDow = (dow: number) => Array.from({ length: 8 }, (_, i) => addDays(now, i + 1)).find((d) => d.getDay() === dow);
+    add('Eve of Monday fast', 'calendar-week', eveOf(nextDow(1)));
+    add('Thursday, Monday fasted', 'calendar-check', (() => {
+      const mon = nextDow(1)!;
+      const log = { ...c.log, [dayKey(mon)]: ['rayyan:mon-thu'] };
+      return eveningReminder(rayyan, addDays(mon, 2), { ...c, log }) ?? { title: 'No Thursday fast reminder', body: 'Monday was fasted, so Thursday is skipped this week.', route: '/jannah' };
+    })());
+    add('Eve of White Days', 'moon-full', eveOf(nextHijriDay((h) => h.day === 13 && h.month !== 9 && h.month !== 12, now, c.offset)));
+    add('Eve of Arafah', 'image-filter-hdr', eveOf(nextHijriDay((h) => h.month === 12 && h.day === 9, now, c.offset)));
+    add('Eve of a Shawwal fast', 'star-crescent', eveOf(nextHijriDay((h) => h.month === 10 && h.day === 2, now, c.offset)));
+  }
+  out.push({ label: 'Ask for Al-Firdaus', icon: 'hands-pray', title: 'Ask Allah for Al-Firdaus 🤲', body: '“When you ask Allah, ask Him for Al-Firdaus.” (Bukhari 2790)', route: '/jannah' });
+  return out;
 }
 
 export default function JannahScreen() {
@@ -213,16 +273,8 @@ export default function JannahScreen() {
       <Screen>
         <AppHeader back subtitle="Gates of Jannah" right={locked ? <Pill label="Tariq+" tone="gold" icon="lock" /> : <IconButton icon="cog-outline" label="Gates of Jannah settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
         <JannahSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        <TodaySheet visible={!!today} kind={today ?? 'checkin'} gate={target ?? gate} locked={locked} onClose={() => setToday(null)} />
-        <ReminderTestCard
-          reminders={[
-            ...(['intention', 'checkin'] as const).flatMap((id) => {
-              const c = gateReminderContent(id, (target ?? gate).id);
-              return c ? [{ label: id === 'intention' ? 'Morning intention' : 'Evening check-in', icon: id === 'intention' ? ('white-balance-sunny' as const) : ('weather-night' as const), ...c }] : [];
-            }),
-            { label: 'Ask for Al-Firdaus', icon: 'hands-pray', title: 'Ask Allah for Al-Firdaus 🤲', body: '“When you ask Allah, ask Him for Al-Firdaus.” (Bukhari 2790)', route: '/jannah' },
-          ]}
-        />
+        <TodayPopup visible={!!today} kind={today ?? 'checkin'} gate={target ?? gate} locked={locked} onClose={() => setToday(null)} />
+        <ReminderTestCard reminders={testReminders(target ?? gate, j.sched)} />
 
         {/* Gates | Levels */}
         <Row style={{ backgroundColor: colors.glass1, borderRadius: radius.full, padding: 4, borderWidth: 1, borderColor: colors.glassStroke }}>

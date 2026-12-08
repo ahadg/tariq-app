@@ -2,6 +2,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import { dueDeeds } from './gateSchedule';
 import { GATES_OF_JANNAH, gateById } from './gates';
 import { useJannahSettings } from './jannahSettings';
 
@@ -33,6 +35,8 @@ export type GateStats = { todayDone: number; todayTotal: number; daysActive: num
 
 type Value = {
   targetGate: string | null;
+  /** Deed log plus the Hijri adjustment, for the schedule helpers in gateSchedule.ts. */
+  sched: { log: Record<string, string[]>; offset: number };
   setTargetGate: (id: string | null) => void;
   isDone: (gateId: string, deedId: string) => boolean;
   toggleDeed: (gateId: string, deedId: string) => void;
@@ -43,12 +47,29 @@ const Ctx = createContext<Value | null>(null);
 
 export function JannahProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Stored>(seed);
+  const [loaded, setLoaded] = useState(false);
+  const [wakes, setWakes] = useState(0);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => raw && setS(JSON.parse(raw)))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+    // Re-plan when the app comes back, so a new day (or one missed) gets fresh reminders.
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setWakes((n) => n + 1));
+    return () => sub.remove();
   }, []);
+
+  // Reminders follow what is due and already done: re-plan when either changes.
+  const rem = useJannahSettings((x) => x.reminders);
+  const sound = useJannahSettings((x) => x.reminderSound);
+  const offset = useJannahSettings((x) => x.hijriOffset);
+  const remKey = JSON.stringify(Object.entries(rem).map(([k, v]) => [k, v.enabled, v.time]));
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => useJannahSettings.getState().replan(s.targetGate, s.log), 800);
+    return () => clearTimeout(t);
+  }, [loaded, s, remKey, sound, offset, wakes]);
 
   const save = (next: Stored) => {
     setS(next);
@@ -60,9 +81,8 @@ export function JannahProvider({ children }: { children: ReactNode }) {
     const todays = s.log[today] ?? [];
     const stats = (gateId: string): GateStats => {
       const gate = gateById(gateId);
-      // Today's ring tracks the daily deeds; gates without daily deeds (e.g. fasting) track all of them.
-      const dailyOnly = gate?.deeds.filter((d) => d.frequency === 'daily') ?? [];
-      const daily = dailyOnly.length ? dailyOnly : gate?.deeds ?? [];
+      // Today's ring tracks only what is due today (e.g. a fast on its day, not every day).
+      const daily = gate ? dueDeeds(gate, new Date(), { log: s.log, offset }) : [];
       const prefix = `${gateId}:`;
       const days = Object.keys(s.log).filter((k) => s.log[k].some((x) => x.startsWith(prefix)));
       let streak = 0;
@@ -82,6 +102,7 @@ export function JannahProvider({ children }: { children: ReactNode }) {
     };
     return {
       targetGate: s.targetGate,
+      sched: { log: s.log, offset },
       setTargetGate: (id) => {
         buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
         save({ ...s, targetGate: id });
@@ -96,7 +117,7 @@ export function JannahProvider({ children }: { children: ReactNode }) {
       },
       stats,
     };
-  }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, offset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

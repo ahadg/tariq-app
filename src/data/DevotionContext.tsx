@@ -6,9 +6,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AZKAR } from './azkar';
 import { DEFAULT_RECITER } from '@/config';
 import { TOTAL_PAGES } from './quran';
+import { dayKey, type KhatamPlan, useKhatamSettings } from './khatam';
+import { AppState } from 'react-native';
 
 type Bookmark = { surah: number; ayah: number; at: number };
-type Plan = { days: number; startedAt: number; pagesRead: number };
+type Plan = KhatamPlan;
 
 type Stored = {
   lastRead: Bookmark | null;
@@ -49,8 +51,13 @@ type Value = Stored & {
   toggleBookmark: (surah: number, ayah: number) => void;
   isBookmarked: (surah: number, ayah: number) => boolean;
   toggleFavoriteSurah: (surah: number) => void;
-  startPlan: (days: number) => void;
+  startPlan: (days: number, restDays?: number[]) => void;
+  /** Add (or with a negative number, take back) pages read today. */
   logPages: (pages: number) => void;
+  /** Correct where you are: total pages read so far. */
+  setPagesRead: (pages: number) => void;
+  /** Change the plan's length or rest days; progress is kept. */
+  editPlan: (patch: Partial<Pick<Plan, 'days' | 'restDays'>>) => void;
   cancelPlan: () => void;
   planDay: number;
   pagesPerDay: number;
@@ -67,6 +74,8 @@ const Ctx = createContext<Value | null>(null);
 
 export function DevotionProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Stored>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
+  const [wakes, setWakes] = useState(0);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -79,8 +88,20 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
         }
         setS(saved);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setWakes((n) => n + 1));
+    return () => sub.remove();
   }, []);
+
+  // Khatam reminders follow the plan and what was read: re-plan when either changes.
+  const k = useKhatamSettings();
+  const kKey = `${k.daily.enabled}${k.daily.time}${k.catchUp.enabled}${k.catchUp.time}${k.sound}`;
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => useKhatamSettings.getState().replan(s.plan), 800);
+    return () => clearTimeout(t);
+  }, [loaded, s.plan, kKey, wakes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (fn: (prev: Stored) => Stored) =>
     setS((prev) => {
@@ -91,7 +112,7 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
     });
 
   const value = useMemo<Value>(() => {
-    const planDay = s.plan ? Math.floor((Date.now() - s.plan.startedAt) / 86400000) + 1 : 0;
+    const planDay = s.plan ? Math.min(s.plan.days, Math.floor((Date.now() - s.plan.startedAt) / 86400000) + 1) : 0;
     const pagesPerDay = s.plan ? Math.ceil(TOTAL_PAGES / s.plan.days) : 0;
     const dhikrCount = (c: string, d: string) => s.azkarCounts[`${c}:${d}`] ?? 0;
     return {
@@ -112,8 +133,25 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
         }),
       isBookmarked: (surah, ayah) => s.bookmarks.some((b) => b.surah === surah && b.ayah === ayah),
       toggleFavoriteSurah: (n) => update((p) => ({ ...p, favoriteSurahs: p.favoriteSurahs.includes(n) ? p.favoriteSurahs.filter((x) => x !== n) : [...p.favoriteSurahs, n] })),
-      startPlan: (days) => update((p) => ({ ...p, plan: { days, startedAt: Date.now(), pagesRead: 0 } })),
-      logPages: (pages) => update((p) => (p.plan ? { ...p, plan: { ...p.plan, pagesRead: Math.min(TOTAL_PAGES, p.plan.pagesRead + pages) } } : p)),
+      startPlan: (days, restDays = []) => update((p) => ({ ...p, plan: { days, startedAt: Date.now(), pagesRead: 0, log: {}, restDays } })),
+      logPages: (pages) =>
+        update((p) => {
+          if (!p.plan) return p;
+          const k = dayKey(new Date());
+          const log = p.plan.log ?? {};
+          const today = log[k] ?? 0;
+          // Never below 0 for today, never past the last page.
+          const add = Math.max(-today, Math.min(pages, TOTAL_PAGES - p.plan.pagesRead));
+          if (!add) return p;
+          const pagesRead = p.plan.pagesRead + add;
+          if (pagesRead >= TOTAL_PAGES && p.plan.pagesRead < TOTAL_PAGES) {
+            useKhatamSettings.getState().addCompleted();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          }
+          return { ...p, plan: { ...p.plan, pagesRead, log: { ...log, [k]: today + add } } };
+        }),
+      setPagesRead: (pages) => update((p) => (p.plan ? { ...p, plan: { ...p.plan, pagesRead: Math.max(0, Math.min(TOTAL_PAGES, Math.round(pages))) } } : p)),
+      editPlan: (patch) => update((p) => (p.plan ? { ...p, plan: { ...p.plan, ...patch } } : p)),
       cancelPlan: () => update((p) => ({ ...p, plan: null })),
       dhikrCount,
       countDhikr: (c, d, max) => {
