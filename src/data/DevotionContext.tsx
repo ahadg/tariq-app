@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AZKAR } from './azkar';
 import { DEFAULT_RECITER } from '@/config';
 import { TOTAL_PAGES } from './quran';
+import { nextAyah, pageOf } from '@/lib/quranText';
 import { dayKey, type KhatamPlan, useKhatamSettings } from './khatam';
 import { AppState } from 'react-native';
 
@@ -54,6 +55,8 @@ type Value = Stored & {
   startPlan: (days: number, restDays?: number[]) => void;
   /** Add (or with a negative number, take back) pages read today. */
   logPages: (pages: number) => void;
+  /** Mark the Quran read up to and including this ayah (from the reader). */
+  markKhatamTo: (surah: number, ayah: number) => void;
   /** Correct where you are: total pages read so far. */
   setPagesRead: (pages: number) => void;
   /** Change the plan's length or rest days; progress is kept. */
@@ -149,6 +152,22 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           }
           return { ...p, plan: { ...p.plan, pagesRead, log: { ...log, [k]: today + add } } };
+        }),
+      markKhatamTo: (surah, ayah) =>
+        update((p) => {
+          if (!p.plan) return p;
+          const next = nextAyah(surah, ayah);
+          // Whole pages done: everything before the page the next ayah is on.
+          const pagesRead = next ? pageOf(next.surah, next.ayah) - 1 : TOTAL_PAGES;
+          const k = dayKey(new Date());
+          const log = p.plan.log ?? {};
+          const today = log[k] ?? 0;
+          const delta = pagesRead - p.plan.pagesRead;
+          if (pagesRead >= TOTAL_PAGES && p.plan.pagesRead < TOTAL_PAGES) {
+            useKhatamSettings.getState().addCompleted();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          } else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+          return { ...p, plan: { ...p.plan, pagesRead, at: next, log: { ...log, [k]: Math.max(0, today + delta) } } };
         }),
       setPagesRead: (pages) => update((p) => (p.plan ? { ...p, plan: { ...p.plan, pagesRead: Math.max(0, Math.min(TOTAL_PAGES, Math.round(pages))) } } : p)),
       editPlan: (patch) => update((p) => (p.plan ? { ...p, plan: { ...p.plan, ...patch } } : p)),

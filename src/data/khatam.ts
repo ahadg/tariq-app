@@ -11,6 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
+import { pageOf, pageStart } from '@/lib/quranText';
 import { JUZ, TOTAL_PAGES } from './quran';
 
 export type KhatamPlan = {
@@ -21,6 +22,8 @@ export type KhatamPlan = {
   log?: Record<string, number>;
   /** weekdays with no reading (0 = Sunday) */
   restDays?: number[];
+  /** Exact place to continue from, set when marking "read to here" in the reader. */
+  at?: { surah: number; ayah: number };
 };
 
 export const PLAN_PRESETS = [7, 15, 30, 60, 90];
@@ -112,6 +115,13 @@ export const juzOfPage = (page: number) => [...JUZ].reverse().find((j) => j.page
 
 /** Where to open the reader for a page: the start of its juz (the reader works by surah and ayah). */
 export const juzStart = (page: number) => JUZ[juzOfPage(page) - 1];
+
+/** Where to continue: the exact ayah saved in the reader, or the start of the next page. */
+export function resumeAt(p: KhatamPlan) {
+  const next = Math.min(TOTAL_PAGES, p.pagesRead + 1);
+  if (p.at && pageOf(p.at.surah, p.at.ayah) === next) return p.at;
+  return pageStart(next);
+}
 
 export const formatDate = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 

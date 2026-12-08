@@ -3,14 +3,16 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Card, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { ReciterRow } from '@/components/ReciterRow';
 import { reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { SURAHS, surahByNumber } from '@/data/quran';
-import { QURAN_TEXT_CREDIT, getAyahs, type Ayah } from '@/lib/quranText';
+import { QURAN_TEXT_CREDIT, getAyahs, nextAyah, pageOf, type Ayah } from '@/lib/quranText';
+import { khatamStatus, resumeAt } from '@/data/khatam';
+import { useEntitlement } from '@/premium/entitlement';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -26,6 +28,54 @@ export default function SurahReader() {
   const ayahs = useMemo(() => getAyahs(n), [n]);
   const fav = d.favoriteSurahs.includes(n);
   const list = useRef<ComponentRef<typeof FlatList<Ayah>>>(null);
+
+  // ---- khatam ----
+  const { hasAccess } = useEntitlement();
+  const plan = hasAccess('khatamPlan') ? d.plan : null;
+  const kst = plan ? khatamStatus(plan) : null;
+  const khatam = plan && kst && !kst.done ? { st: kst, at: resumeAt(plan), endPage: plan.pagesRead + kst.leftToday } : null;
+  // The last ayah on screen: "Read to here" marks up to it.
+  const [lastVisible, setLastVisible] = useState(params.ayah ? Number(params.ayah) : 1);
+  // The last ayah that ends on screen above the khatam bar. Measured on screen after scrolling,
+  // which is more reliable than FlatList's viewability (wrong on web for long Arabic rows).
+  const rows = useRef(new Map<number, ComponentRef<typeof View>>());
+  const bar = useRef<ComponentRef<typeof View>>(null);
+  const measureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const measureVisible = () => {
+    if (measureTimer.current) clearTimeout(measureTimer.current);
+    measureTimer.current = setTimeout(() => {
+      if (!bar.current) return;
+      bar.current.measureInWindow((_bx, barTop) => {
+        const found: number[] = [];
+        let pending = rows.current.size;
+        if (!pending) return;
+        rows.current.forEach((r, an) =>
+          r.measureInWindow((_x, y, _w, h) => {
+            if (h > 0 && y + h > 0 && y + h <= barTop) found.push(an); // ends on screen, above the bar
+            if (--pending === 0 && found.length) setLastVisible(Math.max(...found));
+          }),
+        );
+      });
+    }, 180);
+  };
+  const markRead = () => {
+    if (!plan) return;
+    const next = nextAyah(n, lastVisible);
+    const pages = next ? pageOf(next.surah, next.ayah) - 1 : 604;
+    const doMark = () => d.markKhatamTo(n, lastVisible);
+    if (pages < plan.pagesRead)
+      Alert.alert('Move your khatam back?', `You are already past page ${plan.pagesRead}. Mark only up to ${n}:${lastVisible} (page ${pages + 1})?`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Move back', onPress: doMark },
+      ]);
+    else if (pages - plan.pagesRead > 40)
+      // Probably reading something else (e.g. Al-Kahf on Friday), not the khatam portion.
+      Alert.alert('Move your khatam ahead?', `This marks ${pages - plan.pagesRead} pages as read, up to page ${pages}.`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Mark as read', onPress: doMark },
+      ]);
+    else doMark();
+  };
 
   // ---- audio ----
   const player = useAudioPlayer(null);
@@ -158,17 +208,35 @@ export default function SurahReader() {
         ListFooterComponent={footer}
         initialScrollIndex={initialIndex > 0 ? initialIndex : undefined}
         onScrollToIndexFailed={({ index }) => setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.3, animated: false }), 300)}
-        contentContainerStyle={{ paddingBottom: (playing != null ? 110 : 40) + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: (playing != null ? 110 : 40) + (khatam ? 90 : 0) + insets.bottom }}
+        onScroll={khatam ? measureVisible : undefined}
+        scrollEventThrottle={100}
+        onContentSizeChange={khatam ? measureVisible : undefined}
         showsVerticalScrollIndicator={false}
         initialNumToRender={20}
         windowSize={11}
-        renderItem={({ item: a }) => {
+        renderItem={({ item: a, index }) => {
           const marked = d.isBookmarked(n, a.n);
+          const newPage = index === 0 || ayahs[index - 1].page !== a.page;
+          const youAreHere = khatam && khatam.at.surah === n && khatam.at.ayah === a.n;
+          const todayEnds = khatam && newPage && khatam.st.leftToday > 0 && a.page === khatam.endPage + 1;
           const current = playing === a.n;
           const highlight = current || (params.ayah && Number(params.ayah) === a.n && playing == null);
           return (
-            <Pressable onLongPress={() => d.toggleBookmark(n, a.n)} onPress={() => d.setLastRead(n, a.n)}>
-              <View style={{ gap: 10, paddingVertical: space.md, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: highlight ? colors.goldSoft : 'transparent', borderRadius: highlight ? radius.md : 0 }}>
+            <Pressable onLongPress={() => d.toggleBookmark(n, a.n)} onPress={() => {
+              d.setLastRead(n, a.n);
+              setLastVisible(a.n); // tap an ayah to choose where "Read to" marks
+            }}>
+              {newPage || youAreHere ? (
+                <Row gap={8} style={{ paddingTop: index === 0 ? 0 : space.md, paddingBottom: 6 }}>
+                  <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
+                  {todayEnds ? <Pill label="Today’s portion ends here" tone="gold" icon="flag-checkered" /> : null}
+                  {youAreHere ? <Pill label="Khatam: continue here" tone="emerald" icon="bookmark-check" /> : null}
+                  {newPage ? <T v="labelXs" color={colors.textFaint}>Page {a.page}{index === 0 || ayahs[index - 1].juz !== a.juz ? ` · Juz ${a.juz}` : ''}</T> : null}
+                  <View style={{ flex: 1, height: 1, backgroundColor: todayEnds ? colors.goldStroke : colors.glassStrokeStrong }} />
+                </Row>
+              ) : null}
+              <View ref={(r) => { if (r) rows.current.set(a.n, r); else rows.current.delete(a.n); }} style={{ gap: 10, paddingVertical: space.md, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: highlight ? colors.goldSoft : 'transparent', borderRadius: highlight ? radius.md : 0 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={6}>
                     <Pill label={`${n}:${a.n}`} tone={current ? 'gold' : 'neutral'} />
@@ -193,8 +261,24 @@ export default function SurahReader() {
         }}
       />
 
-      {/* Mini player / play button */}
-      <View style={{ position: 'absolute', left: space.margin, right: space.margin, bottom: insets.bottom + 12 }}>
+      {/* Khatam bar + mini player / play button */}
+      <View style={{ position: 'absolute', left: space.margin, right: space.margin, bottom: insets.bottom + 12, gap: 8 }}>
+        {khatam ? (
+          <View ref={bar}>
+          <Card variant="emerald" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: 'rgba(10,24,30,0.97)' }}>
+            <Icon name="flag-checkered" size={20} color={colors.emeraldBright} />
+            <View style={{ flex: 1 }}>
+              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>Page {ayahs[lastVisible - 1]?.page ?? ayahs[0].page} of 604</T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>
+                {khatam.st.leftToday ? `${khatam.st.leftToday} left today · to p. ${khatam.endPage}` : 'Today’s portion done ✓'}
+              </T>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Mark read up to ayah ${n}:${lastVisible}`} onPress={markRead} style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, backgroundColor: colors.emeraldSoft, borderWidth: 1, borderColor: colors.emeraldStroke, opacity: pressed ? 0.7 : 1 })}>
+              <T v="labelMd" color={colors.emeraldBright}>Read to {n}:{lastVisible} ✓</T>
+            </Pressable>
+          </Card>
+          </View>
+        ) : null}
         {playing != null ? (
           <Card variant="gold" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
             <Pressable onPress={toggle} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}>

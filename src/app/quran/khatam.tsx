@@ -8,7 +8,7 @@ import { DaysPicker, KhatamSettingsSheet, RestDays, Step } from '@/components/Kh
 import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Pill, ProgressBar, Ring, Row, Screen, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
-import { basePerDay, dayKey, formatDate, endDate, juzStart, khatamStatus, MINUTES_PER_PAGE, askReminderPermission, planKhatamReminders, useKhatamSettings, WEEKDAYS } from '@/data/khatam';
+import { basePerDay, dayKey, formatDate, endDate, khatamStatus, resumeAt, MINUTES_PER_PAGE, askReminderPermission, planKhatamReminders, useKhatamSettings, WEEKDAYS } from '@/data/khatam';
 import { surahByNumber, TOTAL_PAGES } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -66,7 +66,7 @@ function Active() {
   const st = khatamStatus(plan);
   const completed = useKhatamSettings((x) => x.completed);
   const pct = plan.pagesRead / TOTAL_PAGES;
-  const start = juzStart(st.page);
+  const start = resumeAt(plan);
   const surah = surahByNumber(start.surah);
   const statusPill = st.done
     ? null
@@ -116,7 +116,7 @@ function Active() {
               {statusPill ? <Pill label={statusPill.label} tone={statusPill.tone} /> : null}
             </View>
           </Row>
-          <GoldButton label={`Read from ${surah.name} ${start.surah}:${start.ayah}`} icon="book-open-variant" onPress={() => router.push({ pathname: '/quran/[surah]', params: { surah: String(start.surah), ayah: String(start.ayah) } })} />
+          <GoldButton label={`Continue: ${surah.name} ${start.surah}:${start.ayah}`} icon="book-open-variant" onPress={() => router.push({ pathname: '/quran/[surah]', params: { surah: String(start.surah), ayah: String(start.ayah) } })} />
         </LinearGradient>
       </View>
 

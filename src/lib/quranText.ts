@@ -39,3 +39,25 @@ export const globalAyahNumber = (surah: number, ayah: number) => OFFSETS[surah -
 
 export const QURAN_TEXT_CREDIT =
   'Arabic text: Tanzil Project (tanzil.net), Uthmani script, unmodified. English: M. Pickthall (1930), public domain.';
+
+let pageStarts: { surah: number; ayah: number }[] | null = null;
+/** First ayah on each mushaf page (index = page − 1). */
+const starts = () => {
+  if (!pageStarts) {
+    pageStarts = [];
+    data().forEach((rows, s) => rows.forEach((r, a) => {
+      if (!pageStarts![r[2] - 1]) pageStarts![r[2] - 1] = { surah: s + 1, ayah: a + 1 };
+    }));
+  }
+  return pageStarts;
+};
+
+/** Mushaf page (1–604) of an ayah. */
+export const pageOf = (surah: number, ayah: number) => data()[surah - 1]?.[ayah - 1]?.[2] ?? 1;
+
+/** Where a mushaf page begins. */
+export const pageStart = (page: number) => starts()[Math.max(1, Math.min(604, page)) - 1];
+
+/** The ayah after this one, across surahs; undefined after An-Nas. */
+export const nextAyah = (surah: number, ayah: number) =>
+  ayah < SURAHS[surah - 1].ayahs ? { surah, ayah: ayah + 1 } : surah < 114 ? { surah: surah + 1, ayah: 1 } : undefined;
