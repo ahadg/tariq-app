@@ -52,16 +52,18 @@ export function Row({ children, gap = space.sm, style }: { children: ReactNode; 
 type HeaderProps = {
   subtitle: string;
   back?: boolean;
+  /** custom back action (default: go back, or home) */
+  onBack?: () => void;
   left?: ReactNode;
   right?: ReactNode;
 };
 
-export function AppHeader({ subtitle, back, left, right }: HeaderProps) {
+export function AppHeader({ subtitle, back, onBack, left, right }: HeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.headerSide}>
         {back ? (
-          <IconButton icon="chevron-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <IconButton icon="chevron-left" label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
         ) : (
           left ?? null
         )}

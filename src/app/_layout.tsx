@@ -21,6 +21,7 @@ import { DevotionProvider } from '@/data/DevotionContext';
 import { JannahProvider } from '@/data/JannahContext';
 import { TahajjudProvider } from '@/data/TahajjudContext';
 import { colors } from '@/theme/tokens';
+import { GoalReminderPlanner } from '@/components/GoalSettings';
 
 // Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
 function useNotificationRoutes(ready: boolean) {
@@ -59,17 +60,18 @@ export default function RootLayout() {
        <JannahProvider>
        <TahajjudProvider>
         <AlarmLaunch />
+        <GoalReminderPlanner />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
           {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
           <Stack.Screen name="jannah" />
           <Stack.Screen name="tahajjud" />
-          <Stack.Screen name="deeds" />
           <Stack.Screen name="garden" />
           <Stack.Screen name="goals/index" />
           <Stack.Screen name="goals/[id]" />
           <Stack.Screen name="learn" />
+          <Stack.Screen name="levels" />
           <Stack.Screen name="suhbah" />
           <Stack.Screen name="companion/[id]" />
           {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}

@@ -1,5 +1,5 @@
 // Learn (free): one place for the reading-only parts of Tariq. Journey of the
-// Soul, Dunya & Akhirah, the Gates and Levels of Jannah, and the teachings on
+// Soul, Dunya & Akhirah, the Levels of Jannah, and the teachings on
 // tawbah and istighfar that used to sit in the Garden of Istighfar.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
@@ -11,7 +11,7 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 const TOPICS: { title: string; sub: string; icon: IconName; colors: [string, string]; href: Href; tag?: string }[] = [
   { title: 'Journey of the Soul', sub: 'Death, the grave, Barzakh and the Day of Resurrection, stage by stage', icon: 'timeline-text-outline', colors: ['#5EEAD4', '#0F766E'], href: '/journey' },
   { title: 'Dunya & Akhirah', sub: 'How short this life is, and what lasts', icon: 'timer-sand', colors: ['#FDE68A', '#B45309'], href: '/akhirah' },
-  { title: 'Gates & Levels of Jannah', sub: 'The eight gates, the hundred levels, and the deeds tied to them', icon: 'gate', colors: ['#FDE68A', '#A78BFA'], href: '/jannah', tag: 'Tariq+' },
+  { title: 'Levels of Jannah', sub: 'The hundred levels, Al-Firdaus, and what raises your rank', icon: 'stairs-up', colors: ['#FDE68A', '#A78BFA'], href: '/levels' },
 ];
 
 const SAYYID = {

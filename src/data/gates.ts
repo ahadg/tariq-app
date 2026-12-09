@@ -184,6 +184,7 @@ export const GATES_OF_JANNAH: JannahGate[] = [
 export const gateById = (id: string) => GATES_OF_JANNAH.find((g) => g.id === id);
 
 export const ALL_GATES_KEY = {
+  ar: 'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ',
   text: 'Whoever performs wudu well, then says: “Ash-hadu an la ilaha illallahu wahdahu la sharika lah, wa ash-hadu anna Muhammadan ‘abduhu wa rasuluh”, the eight gates of Paradise are opened for him, and he may enter through whichever he wishes.',
   source: 'Muslim 234',
 };

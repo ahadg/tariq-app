@@ -46,9 +46,10 @@ const ACTIONS: Action[] = [
   { icon: 'compass-outline', label: 'Qibla', href: '/qibla', color: '#60A5FA' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
-  { icon: 'key-variant', label: 'Deeds', href: '/deeds', color: '#F5C869', feature: 'deeds' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
 ];
+
+const TAIL = (ACTIONS.length - 2) % 4;
 
 function ActionTile({ a, locked }: { a: Action; locked?: boolean }) {
   return (
@@ -325,8 +326,9 @@ export default function Home() {
         <View style={{ width: '50%', padding: 4 }}>
           <GoalsTile />
         </View>
-        {ACTIONS.map((a) => (
-          <View key={a.label} style={{ width: '25%', padding: 4 }}>
+        {ACTIONS.map((a, i) => (
+          // Two tiles sit beside Goals, then rows of four; a short last row stretches to fill.
+          <View key={a.label} style={{ width: TAIL && i >= ACTIONS.length - TAIL ? `${100 / TAIL}%` : '25%', padding: 4 }}>
             <ActionTile a={a} locked={a.feature ? !hasAccess(a.feature) : false} />
           </View>
         ))}

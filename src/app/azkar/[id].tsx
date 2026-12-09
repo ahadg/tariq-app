@@ -1,5 +1,6 @@
 // One azkar category: tap each card to count its repetitions (free).
 import * as Haptics from 'expo-haptics';
+import * as Speech from 'expo-speech';
 import { useLocalSearchParams } from 'expo-router';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useState } from 'react';
@@ -33,7 +34,30 @@ export default function AzkarCategoryScreen() {
     player.replace({ uri: ayahSource(q.queue[i].voice, q.queue[i].surah, q.queue[i].ayah) });
     player.play();
   };
+  // Hadith azkar have no recording, so the phone's own voice reads the English
+  // meaning. Only the meaning: a synthetic voice is never used for the Arabic.
+  // Hearing the meaning does not count the dhikr.
+  const [speaking, setSpeaking] = useState<string | null>(null);
+  const speak = (itemId: string, text: string) => {
+    Speech.stop();
+    if (speaking === itemId) {
+      setSpeaking(null);
+      return;
+    }
+    if (playing) {
+      player.pause();
+      setPlaying(null);
+    }
+    setSpeaking(itemId);
+    const done = () => setSpeaking((cur) => (cur === itemId ? null : cur));
+    Speech.speak(text.replace(/\s*\.\.\.$/, '.'), { language: 'en-US', rate: 0.92, onDone: done, onStopped: done, onError: done });
+  };
+  useEffect(() => () => void Speech.stop(), []);
   const toggle = (itemId: string, ref: { surah: number; from: number; to: number }) => {
+    if (speaking) {
+      Speech.stop();
+      setSpeaking(null);
+    }
     if (playing?.id === itemId) {
       player.pause();
       setPlaying(null);
@@ -126,7 +150,12 @@ export default function AzkarCategoryScreen() {
                     <T v="labelMd" color={colors.gold}>{label}</T>
                   </Pressable>
                 );
-              })() : null}
+              })() : (
+                <Pressable accessibilityRole="button" accessibilityLabel={speaking === item.id ? 'Stop' : 'Hear its meaning'} hitSlop={6} onPress={() => speak(item.id, item.en)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.full, borderWidth: 1, borderColor: speaking === item.id ? colors.gold : colors.glassStrokeStrong, backgroundColor: speaking === item.id ? colors.goldSoft : 'transparent', opacity: pressed ? 0.7 : 1 })}>
+                  <Icon name={speaking === item.id ? 'stop-circle-outline' : 'account-voice'} size={18} color={speaking === item.id ? colors.gold : colors.textMuted} />
+                  <T v="labelMd" color={speaking === item.id ? colors.gold : colors.textMuted}>{speaking === item.id ? 'Reading the meaning…' : 'Hear its meaning'}</T>
+                </Pressable>
+              )}
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="labelMd" color={colors.textMuted}>{done ? 'Completed' : item.quran ? 'Tap card or listen to count' : 'Tap card to count'}</T>
                 <View style={{ minWidth: 72, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, backgroundColor: done ? colors.emerald : colors.goldSoft, alignItems: 'center' }}>

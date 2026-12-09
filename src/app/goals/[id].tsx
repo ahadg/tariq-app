@@ -2,11 +2,12 @@
 // counter that used to live in the Garden of Istighfar.
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { DayDots, GoalIcon, useGoalAuto } from '@/components/GoalBits';
-import { AppHeader, Card, GhostButton, GoldButton, Icon, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { GoalSettingsSheet } from '@/components/GoalSettings';
+import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ISTIGHFAR, dayKey, deedDone, goalProgress, templateById, useGoals, type Goal, type GoalDeed } from '@/data/goals';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -23,14 +24,15 @@ function Counter({ goal, deed }: { goal: Goal; deed: GoalDeed }) {
     Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }).start();
   };
   const done = n >= target;
+  const words = deed.zikr ?? ISTIGHFAR;
   return (
     <Card variant="raised" style={{ alignItems: 'center', gap: space.sm }}>
       <T v="labelXs" color={colors.gold}>{deed.title}</T>
-      <T v="arabic" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 24, lineHeight: 46, paddingTop: 6 }}>{ISTIGHFAR.ar}</T>
-      <T v="bodySm" color={colors.gold} style={{ fontFamily: fonts.semibold }}>{ISTIGHFAR.latin}</T>
-      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>{ISTIGHFAR.en}</T>
+      <T v="arabic" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 24, lineHeight: 46, paddingTop: 6 }}>{words.ar}</T>
+      <T v="bodySm" color={colors.gold} style={{ fontFamily: fonts.semibold, textAlign: 'center' }}>{words.latin}</T>
+      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>{words.en}</T>
       <Animated.View style={{ transform: [{ scale: pop }] }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Count istighfar, ${n} of ${target}`} onPress={tap} style={{ width: 150, height: 150, borderRadius: 75, overflow: 'hidden' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Count ${words.latin}, ${n} of ${target}`} onPress={tap} style={{ width: 150, height: 150, borderRadius: 75, overflow: 'hidden' }}>
           <LinearGradient colors={done ? [colors.emeraldBright, colors.emerald] : goal.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <T v="displayHero" color={colors.onGold} style={{ fontSize: 44, lineHeight: 52 }}>{n}</T>
             <T v="labelMd" color={colors.onGold}>{done ? 'Done today ✓' : `of ${target} · tap`}</T>
@@ -68,11 +70,21 @@ export default function GoalScreen() {
   const { goals, toggle, remove, start } = useGoals();
   const auto = useGoalAuto();
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Back always lands on My goals: pop to it if we came from there, otherwise
+  // (opened from Home or a reminder) show it in place of this screen.
+  const navigation = useNavigation();
+  const goBack = () => {
+    const st = navigation.getState();
+    const prev = st ? st.routes[st.index - 1] : undefined;
+    if (prev?.name === 'goals/index') router.back();
+    else router.replace('/goals');
+  };
   const goal = goals.find((g) => g.id === id);
   if (!goal) {
     return (
       <Screen>
-        <AppHeader back subtitle="Goal" right={<View />} />
+        <AppHeader back onBack={goBack} subtitle="Goal" right={<View />} />
         <T v="bodyMd" color={colors.textMuted}>This goal has ended.</T>
         <GoldButton label="See my goals" onPress={() => router.replace('/goals')} />
       </Screen>
@@ -81,12 +93,13 @@ export default function GoalScreen() {
   const p = goalProgress(goal, auto);
   const today = dayKey();
   const template = templateById(goal.templateId);
-  const counted = goal.deeds.find((d) => d.target);
+  const counted = goal.deeds.filter((d) => d.target);
   const doneToday = goal.deeds.filter((d) => deedDone(goal, d, today, auto)).length;
 
   return (
     <Screen>
-      <AppHeader back subtitle={goal.title} right={<View />} />
+      <AppHeader back onBack={goBack} subtitle={goal.title} right={<IconButton icon="bell-cog-outline" label="Goal reminders" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
+      <GoalSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: `${goal.colors[1]}77` }}>
         <LinearGradient colors={[`${goal.colors[0]}33`, '#111A2E', colors.void]} style={{ padding: space.lg, gap: space.md }}>
@@ -126,7 +139,7 @@ export default function GoalScreen() {
 
       {template ? <Quote text={template.why.text} source={template.why.source} /> : null}
 
-      {counted && !p.finished ? <Counter goal={goal} deed={counted} /> : null}
+      {!p.finished ? counted.map((d) => <Counter key={d.id} goal={goal} deed={d} />) : null}
 
       <SectionHeader title="Today" subtitle="A day counts when every deed is done" />
       <View style={{ gap: 8 }}>

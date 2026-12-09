@@ -24,6 +24,8 @@ export type GoalDeed = {
   target?: number;
   /** Ticked automatically from data the app already has. */
   auto?: 'prayers5' | 'quranRead';
+  /** The words a counted deed is said with (default: istighfar). */
+  zikr?: { ar: string; latin: string; en: string };
 };
 
 export type GoalTemplate = {
@@ -91,6 +93,34 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
     deeds: [
       { id: 'read', title: 'Read some Quran', detail: 'Ticked when you read in Tariq.', source: 'Abu Dawud 1464', auto: 'quranRead' },
       { id: 'reflect', title: 'Reflected on one ayah', detail: '“A blessed Book… that they may reflect upon its verses.”', source: 'Quran 38:29' },
+    ],
+  },
+  {
+    id: 'dhikr',
+    title: 'Light on the tongue',
+    tagline: 'Daily dhikr, heavy on the Scale',
+    icon: 'star-four-points-outline',
+    colors: ['#A7F3D0', '#2DD4BF'],
+    why: { text: 'O you who believe, remember Allah with much remembrance, and glorify Him morning and evening.', source: 'Quran 33:41–42' },
+    deeds: [
+      { id: 'subhan', title: 'SubhanAllahi wa bihamdihi 100 times', detail: 'Whoever says it a hundred times in a day, his sins are wiped away even if they are like the foam of the sea.', source: 'Bukhari 6405', target: 100, zikr: { ar: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', latin: 'SubhanAllahi wa bihamdihi', en: 'Glory be to Allah and praise be to Him.' } },
+      { id: 'tahlil', title: 'La ilaha illallah… 100 times', detail: 'Like freeing ten slaves; a hundred good deeds written, a hundred sins wiped away, and protection from Shaytan until evening.', source: 'Bukhari 3293', target: 100, zikr: { ar: 'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ', latin: 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamd, wa huwa ‘ala kulli shay’in qadir', en: 'None has the right to be worshipped but Allah alone, without partner. His is the dominion and His the praise, and He has power over all things.' } },
+      { id: 'heavy', title: 'SubhanAllahi wa bihamdihi, SubhanAllahil ‘Azim', detail: 'Two words light on the tongue, heavy on the Scale, beloved to the Most Merciful.', source: 'Bukhari 6682' },
+      { id: 'salawat', title: 'Salawat on the Prophet ﷺ', detail: 'Whoever sends blessings on me once, Allah sends blessings on him ten times.', source: 'Muslim 408' },
+    ],
+  },
+  {
+    id: 'kindness',
+    title: 'Small kindnesses',
+    tagline: 'Everyday sadaqah anyone can give',
+    icon: 'hand-heart-outline',
+    colors: ['#FBCFE8', '#F472B6'],
+    why: { text: 'Every good deed is charity.', source: 'Bukhari 6021' },
+    deeds: [
+      { id: 'duha', title: 'Prayed Duha', detail: 'Each morning every joint of yours owes a charity… two rak’ahs of Duha suffice for it all.', source: 'Muslim 720' },
+      { id: 'smile', title: 'Smiled at someone', detail: 'Your smile in the face of your brother is charity. Removing a stone, thorn or bone from the road is charity too.', source: 'Tirmidhi 1956' },
+      { id: 'anger', title: 'Held back my anger', detail: 'Whoever restrains anger when able to act on it, Allah will call him before all creation on the Day of Resurrection.', source: 'Abu Dawud 4777' },
+      { id: 'secret', title: 'Gave something in secret', detail: 'Among the seven in Allah’s shade: one who gives charity so secretly his left hand does not know what his right gave. Even a little counts.', source: 'Bukhari 1423' },
     ],
   },
   {

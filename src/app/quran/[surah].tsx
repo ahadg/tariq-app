@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Dimensions, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppHeader, Card, GhostButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
+import { AppHeader, Card, GhostButton, Icon, IconButton, type IconName, Pill, Row, Screen, T } from '@/components/ui';
 import { ReciterRow } from '@/components/ReciterRow';
 import { reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
@@ -15,6 +15,8 @@ import { QURAN_TEXT_CREDIT, getAyahs, nextAyah, pageOf, type Ayah } from '@/lib/
 import { khatamStatus, resumeAt } from '@/data/khatam';
 import { useEntitlement } from '@/premium/entitlement';
 import { ReaderSettingsSheet } from '@/components/ReaderSettings';
+import { HifzSheet, type HifzRange } from '@/components/HifzSheet';
+import { useHifz } from '@/data/hifz';
 import { arabicStyle, useReaderSettings } from '@/data/readerSettings';
 import { sakinahVoices } from '@/data/sakinahSettings';
 import { langById, surahTranslation, useTranslationLang } from '@/lib/translations';
@@ -154,8 +156,31 @@ export default function SurahReader() {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
   const [playing, setPlaying] = useState<number | null>(null); // ayah number in the current queue
+  // Hifz: repeat each ayah of a range, with a pause to recite it back.
+  // rep and round count from 0. It plays the Arabic only.
+  const [hifz, setHifz] = useState<(HifzRange & { rep: number; round: number }) | null>(null);
+  const [hifzOpen, setHifzOpen] = useState(false);
+  const [reciting, setReciting] = useState(false); // in the pause after an ayah
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hifzVoice = sakinahVoices({ mode: 'arabic', reciter: null, speaker: rs.speaker }, d.reciter)[0];
+  const hidden = (a: number) => !!hifz && rs.hifz.hide && a >= hifz.from && a <= hifz.to && !revealed.has(a);
+  const hz = useHifz();
+  const learned = hz.memorised[n] ?? [];
+  const finishHifz = (r: HifzRange) => {
+    hz.markRevised(n);
+    const missing = [];
+    for (let a = r.from; a <= r.to; a++) if (!learned.includes(a)) missing.push(a);
+    if (!missing.length) return;
+    const label = r.from === r.to ? `ayah ${r.from}` : `ayat ${r.from}–${r.to}`;
+    Alert.alert('MashaAllah, session done', `Have you memorised ${label}?`, [
+      { text: 'Not yet', style: 'cancel' },
+      { text: 'Mark memorised', onPress: () => hz.markRange(n, r.from, r.to) },
+    ]);
+  };
+  const reveal = (a: number) => setRevealed((x) => new Set(x).add(a));
   // Voices per ayah: the reciter, the spoken meaning, or both one after the other.
-  const voices = rs.listen === 'arabic' ? [d.reciter] : sakinahVoices({ mode: rs.listen, reciter: null, speaker: rs.speaker }, d.reciter);
+  const voices = hifz ? [hifzVoice] : rs.listen === 'arabic' ? [d.reciter] : sakinahVoices({ mode: rs.listen, reciter: null, speaker: rs.speaker }, d.reciter);
   const [voiceStep, setVoiceStep] = useState(0);
   const [continuous, setContinuous] = useState(true);
   const [dl, setDl] = useState<{ done: number; total: number } | null>(null);
@@ -167,8 +192,9 @@ export default function SurahReader() {
   useEffect(() => setDownloaded(voices.every((v) => isSurahDownloaded(v, n))), [voices.join(), n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const playAyah = useCallback(
-    (a: number, step = 0) => {
-      player.replace({ uri: ayahSource(voices[step] ?? voices[0], n, a) });
+    (a: number, step = 0, voice?: string) => {
+      setReciting(false);
+      player.replace({ uri: ayahSource(voice ?? voices[step] ?? voices[0], n, a) });
       player.play();
       setPlaying(a);
       setVoiceStep(step);
@@ -183,14 +209,56 @@ export default function SurahReader() {
   // Auto-advance to the next ayah when one finishes.
   useEffect(() => {
     if (!status.didJustFinish || playing == null) return;
+    if (hifz) {
+      const { each, rounds, pause } = rs.hifz;
+      const next =
+        hifz.rep + 1 < each ? { ...hifz, rep: hifz.rep + 1 }
+        : playing < hifz.to ? { ...hifz, rep: 0 }
+        : !rounds || hifz.round + 1 < rounds ? { ...hifz, rep: 0, round: hifz.round + 1 }
+        : null;
+      if (!next) {
+        stop();
+        return finishHifz(hifz);
+      }
+      const ayah = next.rep > 0 ? playing : playing < hifz.to && next.round === hifz.round ? playing + 1 : hifz.from;
+      const go = () => {
+        setHifz(next);
+        playAyah(ayah);
+      };
+      if (pause) {
+        setReciting(true);
+        pauseTimer.current = setTimeout(go, pause * 1000);
+      } else go();
+      return;
+    }
     if (voiceStep + 1 < voices.length) playAyah(playing, voiceStep + 1); // e.g. the Urdu meaning after the Arabic
     else if (continuous && playing < s.ayahs) playAyah(playing + 1);
     else setPlaying(null);
   }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stop = () => {
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
     player.pause();
     setPlaying(null);
+    setHifz(null);
+    setReciting(false);
+  };
+  const startHifz = (r: HifzRange) => {
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
+    setHifzOpen(false);
+    setRevealed(new Set());
+    setHifz({ ...r, rep: 0, round: 0 });
+    playAyah(r.from, 0, hifzVoice);
+  };
+  const skipNext = () => {
+    if (playing == null) return;
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
+    if (hifz) {
+      if (playing < hifz.to) {
+        setHifz({ ...hifz, rep: 0 });
+        playAyah(playing + 1);
+      } else stop();
+    } else if (playing < s.ayahs) playAyah(playing + 1);
   };
   const toggle = () => {
     if (playing == null) return playAyah(params.ayah ? Number(params.ayah) : 1);
@@ -199,7 +267,10 @@ export default function SurahReader() {
   };
 
   // Stop audio when leaving / switching surah.
-  useEffect(() => () => player.pause(), [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    player.pause();
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
+  }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const download = async () => {
     setDl({ done: 0, total: s.ayahs });
@@ -247,30 +318,28 @@ export default function SurahReader() {
           <Pill label={s.type} tone={s.type === 'Meccan' ? 'gold' : 'emerald'} />
           <Pill label={`${s.ayahs} ayahs`} tone="neutral" />
           <Pill label={`Juz ${s.juz} · p. ${ayahs[0].page}`} tone="neutral" />
+          {learned.length ? <Pill label={learned.length === s.ayahs ? 'Memorised' : `Hifz ${learned.length}/${s.ayahs}`} tone="emerald" icon="check-decagram" /> : null}
         </Row>
       </Card>
 
-      {/* Recitation controls */}
-      <Card variant="raised" style={{ gap: 10 }}>
-        <ReciterRow onOpen={stop} />
-        <Row gap={8}>
-          <GhostButton label={continuous ? 'Continuous' : 'One ayah'} icon={continuous ? 'repeat' : 'repeat-once'} onPress={() => setContinuous((c) => !c)} />
-          {offlineSupported ? (
-            dl ? (
-              <Row gap={6} style={{ flex: 1, justifyContent: 'center' }}>
-                <ActivityIndicator color={colors.gold} size="small" />
-                <T v="labelMd" color={colors.gold}>Downloading {dl.done}/{dl.total}</T>
-              </Row>
-            ) : downloaded ? (
-              <GhostButton label="Saved offline" icon="check-circle" tone="emerald" onPress={removeDownload} style={{ flex: 1 }} />
-            ) : (
-              <GhostButton label="Download surah" icon="download" tone="gold" onPress={download} style={{ flex: 1 }} />
-            )
+      {/* Recitation controls: one slim row */}
+      <Row gap={6}>
+        <ReciterRow compact onOpen={stop} />
+        <Chip icon={continuous ? 'repeat' : 'repeat-once'} label={continuous ? 'Continuous play' : 'Play one ayah'} on={!continuous} onPress={() => setContinuous((c) => !c)} />
+        {offlineSupported ? (
+          dl ? (
+            <View style={{ height: 38, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.full, borderWidth: 1, borderColor: colors.goldStroke }}>
+              <ActivityIndicator color={colors.gold} size="small" />
+              <T v="labelXs" color={colors.gold}>{Math.round((dl.done / Math.max(1, dl.total)) * 100)}%</T>
+            </View>
+          ) : downloaded ? (
+            <Chip icon="check-circle" label="Saved offline. Tap to remove" on tone="emerald" onPress={removeDownload} />
           ) : (
-            <T v="bodySm" color={colors.textFaint} style={{ flex: 1 }}>Offline download works in the mobile app</T>
-          )}
-        </Row>
-      </Card>
+            <Chip icon="download" label="Download surah" onPress={download} />
+          )
+        ) : null}
+        <Chip icon="brain" label={hifz ? `Hifz: ayat ${hifz.from}–${hifz.to}` : 'Hifz mode'} text="Hifz" on={!!hifz} onPress={() => setHifzOpen(true)} />
+      </Row>
 
       {n !== 1 && n !== 9 ? (
         <T v="quran" color={colors.gold} style={{ textAlign: 'center', fontSize: Math.max(24, rs.arabicSize - 2), lineHeight: Math.max(24, rs.arabicSize - 2) * 2 }}>{BISMILLAH}</T>
@@ -291,6 +360,7 @@ export default function SurahReader() {
   return (
     <Screen scroll={false}>
       <ReaderSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <HifzSheet visible={hifzOpen} onClose={() => setHifzOpen(false)} surah={n} surahName={s.name} total={s.ayahs} start={hifz?.from ?? lastVisible} onStart={startHifz} />
       <FlatList
         key={rs.mode} // layouts have different rows
         ref={list}
@@ -348,12 +418,13 @@ export default function SurahReader() {
                         <Text
                           key={a.n}
                           onPress={() => {
+                            if (hidden(a.n)) return reveal(a.n);
                             setSelected(selected === a.n ? null : a.n);
                             setLastVisible(a.n);
                             d.setLastRead(n, a.n);
                           }}
                           onLongPress={() => d.toggleBookmark(n, a.n)}
-                          style={{ ...arStyle, fontFamily: fonts.quran, backgroundColor: on ? colors.goldSoft : 'transparent' }}
+                          style={{ ...arStyle, fontFamily: fonts.quran, backgroundColor: hidden(a.n) ? colors.glass2 : on ? colors.goldSoft : 'transparent', color: hidden(a.n) ? 'transparent' : undefined }}
                         >
                           {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>{a.sajda ? ' ۩' : ''}{' '}
                         </Text>
@@ -383,6 +454,9 @@ export default function SurahReader() {
                       {a.sajda ? <Pill label="Sajdah" tone="emerald" icon="arrow-down-bold-circle-outline" /> : null}
                     </Row>
                     <Row gap={16}>
+                      <Pressable hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: learned.includes(a.n) }} accessibilityLabel={`Ayah ${a.n} memorised`} onPress={() => hz.toggle(n, a.n)}>
+                        <Icon name={learned.includes(a.n) ? 'check-decagram' : 'check-decagram-outline'} size={20} color={learned.includes(a.n) ? colors.emeraldBright : colors.textMuted} />
+                      </Pressable>
                       <Pressable hitSlop={8} onPress={() => d.toggleBookmark(n, a.n)}>
                         <Icon name={marked ? 'bookmark' : 'bookmark-outline'} size={20} color={marked ? colors.emeraldBright : colors.textMuted} />
                       </Pressable>
@@ -392,10 +466,17 @@ export default function SurahReader() {
                     </Row>
                   </Row>
                 ) : null}
+                {hidden(a.n) ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Show ayah ${a.n}`} onPress={() => reveal(a.n)} style={{ alignItems: 'center', gap: 4, paddingVertical: 18, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.glassStrokeStrong, backgroundColor: colors.glass1 }}>
+                    <Icon name="eye-off-outline" size={20} color={colors.textMuted} />
+                    <T v="bodySm" color={colors.textMuted}>Recite ayah {a.n} from memory, then tap to check</T>
+                  </Pressable>
+                ) : (
                 <T v="quran" style={{ ...arStyle, textAlign: 'right', writingDirection: 'rtl' }}>
                   {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>
                   {!rs.tools && a.sajda ? ' ۩' : ''}
                 </T>
+                )}
                 {rs.translation ? (
                   translationOf(a) ? (
                     <T v="bodyMd" color={colors.textMuted} style={transStyle}>{translationOf(a)}</T>
@@ -455,11 +536,11 @@ export default function SurahReader() {
               {status.isBuffering && !status.playing ? <ActivityIndicator color={colors.onGold} /> : <Icon name={status.playing ? 'pause' : 'play'} size={24} color={colors.onGold} />}
             </Pressable>
             <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{s.name} · Ayah {playing}</T>
-              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{voices.length > 1 ? `Now: ${reciterLabel(reciterById(voices[voiceStep] ?? voices[0]))} · then ${voiceStep === 0 ? 'meaning' : 'next ayah'}` : reciter}{downloaded ? ' · offline' : ''}</T>
+              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{hifz ? 'Hifz · ' : `${s.name} · `}Ayah {playing}{hifz ? ` · ${hifz.rep + 1} of ${rs.hifz.each}` : ''}</T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{hifz ? (reciting ? 'Your turn: recite it back…' : `Ayat ${hifz.from}–${hifz.to} · round ${hifz.round + 1}${rs.hifz.rounds ? ` of ${rs.hifz.rounds}` : ''}`) : voices.length > 1 ? `Now: ${reciterLabel(reciterById(voices[voiceStep] ?? voices[0]))} · then ${voiceStep === 0 ? 'meaning' : 'next ayah'}` : reciter}{downloaded ? ' · offline' : ''}</T>
             </View>
-            <IconButton icon="skip-next" onPress={() => playing < s.ayahs && playAyah(playing + 1)} />
-            <IconButton icon="stop" onPress={stop} />
+            <IconButton icon="skip-next" label="Next ayah" onPress={skipNext} />
+            <IconButton icon="stop" label="Stop" onPress={stop} />
           </Card>
         ) : (
           <Pressable onPress={toggle} style={{ alignSelf: 'flex-end' }}>
@@ -479,3 +560,13 @@ export default function SurahReader() {
   );
 }
 
+/** A small round toolbar button; `text` shows a word next to the icon. */
+function Chip({ icon, label, text, on, tone = 'gold', onPress }: { icon: IconName; label: string; text?: string; on?: boolean; tone?: 'gold' | 'emerald'; onPress: () => void }) {
+  const c = tone === 'emerald' ? colors.emeraldBright : colors.gold;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={({ pressed }) => ({ height: 38, minWidth: 38, paddingHorizontal: text ? 12 : 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.full, borderWidth: 1, borderColor: on ? c : colors.glassStrokeStrong, backgroundColor: on ? (tone === 'emerald' ? colors.emeraldSoft : colors.goldSoft) : colors.glass1, opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={18} color={on ? c : colors.textMuted} />
+      {text ? <T v="labelMd" color={on ? c : colors.text}>{text}</T> : null}
+    </Pressable>
+  );
+}

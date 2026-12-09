@@ -9,6 +9,7 @@ import { khatamStatus } from '@/data/khatam';
 import { ReciterFab } from '@/components/ReciterPicker';
 import { ReaderSettingsSheet } from '@/components/ReaderSettings';
 import { useDevotion } from '@/data/DevotionContext';
+import { useHifz } from '@/data/hifz';
 import { JUZ, SURAHS, TOTAL_PAGES, surahByNumber, type Surah } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -60,12 +61,16 @@ function ShelfFooter({ label, icon, color }: { label: string; icon: IconName; co
 }
 
 function SurahRow({ s }: { s: Surah }) {
+  const learned = useHifz((h) => h.memorised[s.n]?.length ?? 0);
   return (
     <Pressable onPress={() => openSurah(s.n)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, opacity: pressed ? 0.6 : 1, borderBottomWidth: 1, borderBottomColor: colors.glassStroke })}>
       <NumberBadge n={s.n} />
       <View style={{ flex: 1 }}>
         <T v="bodyLg" style={{ fontFamily: fonts.semibold }}>{s.name}</T>
-        <T v="bodySm" color={colors.textMuted}>{s.type} · {s.ayahs} ayahs · Juz {s.juz}</T>
+        <T v="bodySm" color={colors.textMuted}>
+          {s.type} · {s.ayahs} ayahs · Juz {s.juz}
+          {learned ? <T v="bodySm" color={colors.emeraldBright}>{learned === s.ayahs ? ' · Memorised ✓' : ` · Hifz ${learned}/${s.ayahs}`}</T> : null}
+        </T>
       </View>
       <T v="arabic" style={{ fontSize: 22, lineHeight: 32 }} color={colors.gold}>{s.ar}</T>
     </Pressable>

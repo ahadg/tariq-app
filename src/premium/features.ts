@@ -23,7 +23,6 @@ export const FEATURES = {
 
   // Paid (Tariq+) features
   jannah: { tier: 'premium', title: 'Gates of Jannah' },
-  deeds: { tier: 'premium', title: 'Deeds of Light' },
   tasbihBeads: { tier: 'premium', title: 'All tasbih bead styles' },
   goalsUnlimited: { tier: 'premium', title: 'More than one goal at a time' },
   suhbah: { tier: 'premium', title: 'Suhbah companions' },

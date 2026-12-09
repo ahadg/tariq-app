@@ -38,7 +38,13 @@ type State = {
   listen: 'arabic' | 'translation' | 'both';
   /** Spoken translation voice (a RECITERS id with translation: true). */
   speaker: string;
+  /** Hifz (memorising) preferences. rounds 0 = keep repeating until stopped. */
+  hifz: HifzPrefs;
 };
+export type HifzPrefs = { each: number; rounds: number; pause: number; hide: boolean };
+export const HIFZ_EACH = [1, 3, 5, 10];
+export const HIFZ_ROUNDS = [1, 3, 5, 0];
+export const HIFZ_PAUSE = [0, 2, 5, 10];
 type Actions = { set: (patch: Partial<State>) => void; reset: () => void };
 
 const DEFAULTS: State = {
@@ -53,6 +59,7 @@ const DEFAULTS: State = {
   keepAwake: true,
   listen: 'arabic',
   speaker: 'ur.khan',
+  hifz: { each: 3, rounds: 1, pause: 2, hide: false },
 };
 
 export const useReaderSettings = create<State & Actions>()(

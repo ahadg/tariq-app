@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { DayDots, GoalIcon, useGoalAuto } from '@/components/GoalBits';
 import { Sheet } from '@/components/Sheet';
-import { AppHeader, Card, GoldButton, Icon, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { GoalSettingsSheet } from '@/components/GoalSettings';
+import { askGoalReminderPermission, useGoalSettings } from '@/data/goalSettings';
+import { AppHeader, Card, GoldButton, Icon, IconButton, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { FREE_GOALS, GOAL_LENGTHS, GOAL_TEMPLATES, goalProgress, useGoals, type GoalTemplate } from '@/data/goals';
 import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -35,6 +37,8 @@ export default function GoalsScreen() {
   const [days, setDays] = useState(7);
   const [title, setTitle] = useState('');
   const [deeds, setDeeds] = useState(['', '', '']);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const reminders = useGoalSettings((x) => x.daily.enabled || x.nudge.enabled);
 
   const atLimit = !hasAccess('goalsUnlimited') && goals.length >= FREE_GOALS;
   const open = (t: GoalTemplate | 'custom') => {
@@ -48,6 +52,7 @@ export default function GoalsScreen() {
     if (!picked) return;
     const id = picked === 'custom' ? start({ title: title.trim() || 'My goal', deeds: deeds.map((d) => d.trim()).filter(Boolean) }, days) : start(picked, days);
     setPicked(null);
+    if (reminders) askGoalReminderPermission(); // reminders are on by default
     router.push({ pathname: '/goals/[id]', params: { id } });
   };
   const customReady = picked === 'custom' && title.trim() && deeds.some((d) => d.trim());
@@ -55,7 +60,8 @@ export default function GoalsScreen() {
 
   return (
     <Screen>
-      <AppHeader back subtitle="Goals" right={<View />} />
+      <AppHeader back subtitle="Goals" right={<IconButton icon="cog-outline" label="Goals settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
+      <GoalSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {goals.length ? (
         <>
