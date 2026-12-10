@@ -3,6 +3,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { dayKey, deedToday, liveDays, markDone, newDeedStreak, yesterdayKey, type DeedStreak, type StreakDeed } from './buddyStreaks';
+
+export { dayKey };
 
 const SOCIAL_KEY = 'tariq.social.v1';
 
@@ -52,36 +55,46 @@ export const INTERESTS = ['Fajr buddy', 'Tahajjud', 'Quran', 'Charity', 'Fasting
 
 export type Buddy = {
   personId: string;
-  days: number;
   startedAt: string;
-  /** dateKey of the last day you sent light */
-  mineLast: string | null;
-  /** dateKey of the last day they sent light (simulated until backend) */
-  theirsLast: string | null;
+  /** One streak per deed you keep together. */
+  deeds: Partial<Record<StreakDeed, DeedStreak>>;
 };
 
+// Milestones are badges only: no points (only Allah knows the reward).
 export const BUDDY_MILESTONES = [
-  { days: 3, title: 'Spark', icon: 'fire', color: '#FB923C', noor: 30 },
-  { days: 7, title: 'Week of light', icon: 'star-four-points', color: '#F5C869', noor: 70 },
-  { days: 14, title: 'Steadfast pair', icon: 'shield-star-outline', color: '#4EDEA3', noor: 150 },
-  { days: 30, title: 'Companions of the month', icon: 'moon-waning-crescent', color: '#818CF8', noor: 300 },
-  { days: 100, title: 'Brothers & sisters for Allah', icon: 'crown-outline', color: '#F472B6', noor: 1000 },
+  { days: 3, title: 'Spark', icon: 'fire', color: '#FB923C' },
+  { days: 7, title: 'Week of light', icon: 'star-four-points', color: '#F5C869' },
+  { days: 14, title: 'Steadfast pair', icon: 'shield-star-outline', color: '#4EDEA3' },
+  { days: 30, title: 'Companions of the month', icon: 'moon-waning-crescent', color: '#818CF8' },
+  { days: 100, title: 'Brothers & sisters for Allah', icon: 'crown-outline', color: '#F472B6' },
 ] as const;
 
 export const nextMilestone = (days: number) => BUDDY_MILESTONES.find((m) => m.days > days);
 export const earnedMilestones = (days: number) => BUDDY_MILESTONES.filter((m) => m.days <= days);
 
-export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const yesterdayKey = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return dayKey(d);
-};
+/** The shared deeds of a buddy, with today's state. */
+export function buddyDeeds(b: Buddy) {
+  return (Object.entries(b.deeds) as [StreakDeed, DeedStreak][]).map(([deed, st]) => ({ deed, st, days: liveDays(st), ...deedToday(st) }));
+}
+/** For small pills: the longest live flame, and whether one of yours is still undone today. */
+export function buddySummary(b: Buddy) {
+  const ds = buddyDeeds(b);
+  return { days: ds.reduce((m, d) => Math.max(m, d.days), 0), warn: ds.some((d) => !d.mine), allMine: ds.length > 0 && ds.every((d) => d.mine) };
+}
 
+const st = (days: number, lastBoth: string | null, mineLast: string | null, theirsLast: string | null): DeedStreak => ({ days, lastBoth, mineLast, theirsLast });
+// SAMPLE friends' side until the backend exists.
 const INITIAL_BUDDIES: Buddy[] = [
-  { personId: 'zayd', days: 6, startedAt: '2026-11-26', mineLast: yesterdayKey(), theirsLast: dayKey() },
-  { personId: 'maryam', days: 29, startedAt: '2026-11-03', mineLast: yesterdayKey(), theirsLast: yesterdayKey() },
+  { personId: 'zayd', startedAt: '2026-11-26', deeds: { prayer: st(6, yesterdayKey(), yesterdayKey(), dayKey()), tasbih: st(3, yesterdayKey(), yesterdayKey(), null) } },
+  { personId: 'maryam', startedAt: '2026-11-03', deeds: { quran: st(29, yesterdayKey(), yesterdayKey(), yesterdayKey()), prayer: st(12, yesterdayKey(), yesterdayKey(), dayKey()) } },
 ];
+
+/** Older saves had one generic "light" streak; it becomes the prayer streak. */
+type OldBuddy = { personId: string; startedAt: string; days?: number; mineLast?: string | null; theirsLast?: string | null; deeds?: Buddy['deeds'] };
+const migrate = (b: OldBuddy): Buddy =>
+  b.deeds
+    ? (b as Buddy)
+    : { personId: b.personId, startedAt: b.startedAt, deeds: { prayer: st(b.days ?? 0, b.mineLast && b.theirsLast ? (b.mineLast < b.theirsLast ? b.mineLast : b.theirsLast) : null, b.mineLast ?? null, b.theirsLast ?? null) } };
 
 export const MOSQUES = [
   { id: 'nur', name: 'Masjid An-Nur', distanceKm: 0.4, next: 'Asr Iqamah 15:55', attending: 14 },
@@ -130,8 +143,13 @@ type SocialValue = {
   buddies: Buddy[];
   myShares: Record<ShareKey, boolean>;
   setShare: (k: ShareKey, v: boolean) => void;
-  startBuddy: (personId: string) => void;
-  sendLight: (personId: string) => { milestone?: (typeof BUDDY_MILESTONES)[number] };
+  startBuddy: (personId: string, deeds: StreakDeed[]) => void;
+  setBuddyDeeds: (personId: string, deeds: StreakDeed[]) => void;
+  endBuddy: (personId: string) => void;
+  /** Your side did a deed today (called automatically). Returns milestones reached. */
+  markMine: (deed: StreakDeed) => { personId: string; deed: StreakDeed; milestone: (typeof BUDDY_MILESTONES)[number] }[];
+  /** A friend's side (SAMPLE until the backend sends it). */
+  markTheirs: (personId: string, deed: StreakDeed) => void;
   buddyFor: (personId: string) => Buddy | undefined;
   posts: Post[];
   threads: Thread[];
@@ -165,7 +183,7 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const saved = JSON.parse(raw);
-        if (saved.buddies) setBuddies(saved.buddies);
+        if (saved.buddies) setBuddies(saved.buddies.map(migrate));
         if (saved.myShares) setMyShares(saved.myShares);
       })
       .catch(() => {});
@@ -179,18 +197,29 @@ export function SocialProvider({ children }: { children: ReactNode }) {
       buddies,
       myShares,
       setShare: (k, v) => setMyShares((m) => ({ ...m, [k]: v })),
-      startBuddy: (personId) =>
-        setBuddies((bs) => (bs.some((b) => b.personId === personId) ? bs : [...bs, { personId, days: 0, startedAt: dayKey(), mineLast: null, theirsLast: dayKey() }])),
-      sendLight: (personId) => {
-        const b = buddies.find((x) => x.personId === personId);
-        if (!b || b.mineLast === dayKey()) return {};
-        // The streak grows on days you both send light. Missing a day resets it.
-        const continuing = b.mineLast === yesterdayKey() || b.days === 0;
-        const days = continuing ? b.days + 1 : 1;
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        setBuddies((bs) => bs.map((x) => (x.personId === personId ? { ...x, days, mineLast: dayKey() } : x)));
-        return { milestone: BUDDY_MILESTONES.find((m) => m.days === days) };
+      startBuddy: (personId, deeds) =>
+        setBuddies((bs) => (bs.some((b) => b.personId === personId) ? bs : [...bs, { personId, startedAt: dayKey(), deeds: Object.fromEntries(deeds.map((d) => [d, newDeedStreak()])) }])),
+      setBuddyDeeds: (personId, deeds) =>
+        setBuddies((bs) => bs.map((b) => (b.personId === personId ? { ...b, deeds: Object.fromEntries(deeds.map((d) => [d, b.deeds[d] ?? newDeedStreak()])) } : b))),
+      endBuddy: (personId) => setBuddies((bs) => bs.filter((b) => b.personId !== personId)),
+      markMine: (deed) => {
+        const reached: { personId: string; deed: StreakDeed; milestone: (typeof BUDDY_MILESTONES)[number] }[] = [];
+        const today = dayKey();
+        if (!buddies.some((b) => b.deeds[deed] && b.deeds[deed]!.mineLast !== today)) return reached;
+        const next = buddies.map((b) => {
+          const cur = b.deeds[deed];
+          if (!cur || cur.mineLast === today) return b;
+          const after = markDone(cur, 'mine');
+          const m = after.days !== cur.days ? BUDDY_MILESTONES.find((x) => x.days === after.days) : undefined;
+          if (m) reached.push({ personId: b.personId, deed, milestone: m });
+          return { ...b, deeds: { ...b.deeds, [deed]: after } };
+        });
+        setBuddies(next);
+        if (reached.length) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        return reached;
       },
+      markTheirs: (personId, deed) =>
+        setBuddies((bs) => bs.map((b) => (b.personId === personId && b.deeds[deed] ? { ...b, deeds: { ...b.deeds, [deed]: markDone(b.deeds[deed]!, 'theirs') } } : b))),
       buddyFor: (personId) => buddies.find((b) => b.personId === personId),
       posts,
       threads,

@@ -9,7 +9,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { PulseDot } from '@/components/LivePill';
 import { AppHeader, Icon, Row, Screen, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
-import { LIVE_IS_SAMPLE, LIVE_MOMENTS, liveActivities, type LiveActivity } from '@/data/live';
+import { LIVE_MOMENTS, liveActivities, type LiveActivity } from '@/data/live';
+import { useLiveCounts, type LiveSummary } from '@/server/live';
 import { usePrayers } from '@/data/PrayerContext';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -70,7 +71,7 @@ function YourStar({ lit }: { lit: boolean }) {
 }
 
 /** A moment from someone else: their light flares in the crescent as the text appears. */
-function Moments({ lights }: { lights: Light[] }) {
+function Moments({ lights, real }: { lights: Light[]; real: LiveSummary | null }) {
   const [i, setI] = useState(0);
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -79,7 +80,10 @@ function Moments({ lights }: { lights: Light[] }) {
     const t = setTimeout(() => setI((n) => n + 1), 4200);
     return () => clearTimeout(t);
   }, [i, v]);
-  const shown = LIVE_MOMENTS.filter((m) => lights.some((l) => l.activity === m.activity));
+  // Real moments when the server has some, else the sample ones.
+  const source = real?.moments.length ? real.moments : LIVE_MOMENTS;
+  const shown = source.filter((m) => lights.some((l) => l.activity === m.activity));
+  if (!shown.length) return null;
   const moment = shown[i % shown.length];
   const matching = lights.filter((l) => l.activity === moment.activity);
   const light = matching[(i * 7) % matching.length];
@@ -98,8 +102,9 @@ function Moments({ lights }: { lights: Light[] }) {
 export default function LiveScreen() {
   const { clock, fulfilled } = usePrayers();
   const { azkarCounts, tasbihDay } = useDevotion();
-  const key = `${clock.current?.id}-${clock.isNight}`;
-  const activities = useMemo(() => liveActivities(clock), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const real = useLiveCounts(); // polls every 2.5 min while this screen is open
+  const key = `${clock.current?.id}-${clock.isNight}-${real?.at}`;
+  const activities = useMemo(() => liveActivities(clock, real), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const lights = useMemo(() => crescent(activities.filter((a) => !a.later)), [activities]);
   const now = activities.filter((a) => !a.later).reduce((n, a) => n + a.count, 0);
   const lit = fulfilled > 0 || Object.values(azkarCounts).some((n) => n > 0) || tasbihDay === new Date().toDateString();
@@ -113,12 +118,12 @@ export default function LiveScreen() {
           <View style={{ width: SKY.w, height: SKY.h + 26 }}>
             {Array.from({ length: GROUPS }, (_, g) => <Twinkle key={g} lights={lights} group={g} />)}
             <YourStar lit={lit} />
-            <Moments lights={lights} />
+            <Moments lights={lights} real={real} />
           </View>
           <Row gap={10}>
             <PulseDot color="#EF4444" />
             <T v="headlineLg">{now.toLocaleString()}</T>
-            <T v="bodyMd" color={colors.textMuted}>worshipping now{LIVE_IS_SAMPLE ? ' (sample)' : ''}</T>
+            <T v="bodyMd" color={colors.textMuted}>worshipping now{real ? '' : ' (sample)'}</T>
           </Row>
           <T v="bodyMd" color={lit ? colors.goldBright : colors.text} style={{ fontFamily: fonts.semibold, textAlign: 'center' }}>
             {lit ? 'Your star is shining with them today' : 'Join in below to light your star'}

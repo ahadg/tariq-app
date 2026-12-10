@@ -4,7 +4,7 @@
 import type { IconName } from '@/components/ui';
 import { useDevotion } from './DevotionContext';
 import { usePrayers } from './PrayerContext';
-import { useSocial } from './social';
+import { buddySummary, useSocial } from './social';
 import { useTahajjud } from './TahajjudContext';
 
 export type MyStreak = { id: string; label: string; days: number; icon: IconName; color: string; doneToday: boolean };
@@ -27,6 +27,6 @@ export function useMyStreaks() {
     { id: 'quran', label: 'Quran', days: BASE.quran + (quranToday ? 1 : 0), icon: 'book-open-page-variant', color: '#60A5FA', doneToday: quranToday },
     { id: 'azkar', label: 'Azkar', days: BASE.azkar + (azkarToday ? 1 : 0), icon: 'hands-pray', color: '#F472B6', doneToday: azkarToday },
   ];
-  const best = buddies.reduce((m, b) => Math.max(m, b.days), 0);
+  const best = buddies.reduce((m, b) => Math.max(m, buddySummary(b).days), 0);
   return { streaks, bestBuddy: best, total: streaks.reduce((a, s) => a + s.days, 0) };
 }

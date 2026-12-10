@@ -3,8 +3,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AdhanWhenOpen } from '@/components/AdhanWhenOpen';
+import { detectPlace } from '@/lib/locate';
 import { prayerClock, type PrayerClock } from '@/lib/prayerClock';
 import { PRAYERS, type Prayer, type PrayerState } from './mock';
+import { applyTimes, usePrayerSettings } from './prayerSettings';
 
 type PrayerId = Prayer['id'];
 
@@ -26,6 +29,32 @@ const Ctx = createContext<PrayerValue | null>(null);
 export function PrayerProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   const [log, setLog] = useState<Record<string, PrayerId[]>>({});
+  const { place, method, asr, highLat, offsets } = usePrayerSettings();
+  const today = now.toDateString();
+
+  // Today's real times go into PRAYERS before anything reads them.
+  const timesKey = useMemo(() => {
+    applyTimes(new Date(), { place, method, asr, highLat, offsets });
+    return `${today}|${place?.lat},${place?.lng}|${method}|${asr}|${highLat}|${JSON.stringify(offsets)}`;
+  }, [today, place, method, asr, highLat, offsets]);
+
+  // First launch: find the place (and with it the regional method). Then plan
+  // the prayer alerts again on each new day.
+  useEffect(() => {
+    const go = () => {
+      const s = usePrayerSettings.getState();
+      if (!s.place) detectPlace().then((p) => s.setPlace(p)).catch(() => {});
+      else if (s.place.source === 'gps') {
+        // Travelling: follow the phone once a day, without asking again.
+        const was = s.place;
+        detectPlace(false)
+          .then((p) => (p.source === 'gps' && Math.hypot(p.lat - was.lat, p.lng - was.lng) > 0.1 ? s.setPlace(p) : s.replan()))
+          .catch(() => s.replan());
+      } else s.replan();
+    };
+    if (usePrayerSettings.persist.hasHydrated()) go();
+    else return usePrayerSettings.persist.onFinishHydration(go);
+  }, [today]);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -64,9 +93,14 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
       },
       unmarkPrayed: (id) => save(done.filter((x) => x !== id)),
     };
-  }, [now, log]);
+  }, [now, log, timesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <AdhanWhenOpen />
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function usePrayers() {

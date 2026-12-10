@@ -11,6 +11,7 @@ import { SoulJourney } from '@/components/SoulJourney';
 import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, Inset, Pill, ProgressBar, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
 import { usePrayers } from '@/data/PrayerContext';
+import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
 import { MOSQUES, useSocial } from '@/data/social';
 import { AZKAR } from '@/data/azkar';
 import { useDevotion } from '@/data/DevotionContext';
@@ -210,6 +211,7 @@ function nextPrayer(now: Date) {
 export default function Home() {
   const now = useNow();
   const { states, fulfilled, active, markPrayed } = usePrayers();
+  const place = currentPlace(usePrayerSettings());
   const { hasAccess } = useEntitlement();
   const { people, posts, threads } = useSocial();
   const [mood, setMood] = useState<(typeof MOODS)[number]>('Neutral');
@@ -269,10 +271,13 @@ export default function Home() {
             <View style={{ flex: 1 }}>
               <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{greeting}, <T v="bodySm" style={{ fontFamily: fonts.semibold }}>{USER.name}</T></T>
               <T v="labelMd" color={colors.gold} numberOfLines={1}>
-                {hijri.day} {HIJRI_MONTHS[hijri.month - 1].en} {hijri.year} · {now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · {USER.city.split(',')[0]}
+                {hijri.day} {HIJRI_MONTHS[hijri.month - 1].en} {hijri.year} · {now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · {place.name}
               </T>
             </View>
-            <Pill label={`${USER.noorToday}`} tone="gold" icon="star-four-points" />
+            <Pressable accessibilityRole="button" accessibilityLabel="Prayer times and Adhan settings" hitSlop={8} onPress={() => router.push('/prayer-settings')}
+              style={({ pressed }) => ({ width: 32, height: 32, marginLeft: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: pressed ? colors.goldSoft : 'rgba(255,255,255,0.04)' })}>
+              <Icon name="bullhorn-outline" size={16} color={colors.gold} />
+            </Pressable>
           </Row>
 
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>

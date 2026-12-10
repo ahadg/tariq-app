@@ -1,6 +1,7 @@
-// Where "now" sits in the prayer day. Times come from the (mock) PRAYERS list,
-// so everything here follows automatically once real prayer times are plugged in.
-import { PRAYERS, SUNRISE, type Prayer } from '@/data/mock';
+// Where "now" sits in the prayer day. Times come from PRAYERS, which
+// data/prayerSettings.ts fills with today's calculated times.
+import { PRAYERS, type Prayer } from '@/data/mock';
+import { sunriseTime } from '@/data/prayerSettings';
 
 const toMin = (t: string) => {
   const [h, m] = t.split(':').map(Number);
@@ -33,7 +34,7 @@ export function prayerClock(now: Date): PrayerClock {
 
   let i = 0;
   while (i < starts.length - 1 && t >= starts[i + 1]) i++;
-  const end = i === 0 ? toMin(SUNRISE) : (starts[i + 1] ?? nextFajr);
+  const end = i === 0 ? toMin(sunriseTime()) : (starts[i + 1] ?? nextFajr);
 
   return {
     dayKey: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,

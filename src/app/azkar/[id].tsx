@@ -14,8 +14,10 @@ import { useReaderSettings } from '@/data/readerSettings';
 import { sakinahVoices, SPEAKERS } from '@/data/sakinahSettings';
 import { ayahSource } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { usePresence } from '@/server/live';
 
 export default function AzkarCategoryScreen() {
+  usePresence('azkar'); // counts you in the live numbers while this screen is open
   const { id } = useLocalSearchParams<{ id: string }>();
   const cat = azkarCategory(id);
   const d = useDevotion();

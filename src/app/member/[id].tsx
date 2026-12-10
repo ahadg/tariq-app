@@ -6,9 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
-import { BuddyStreakPill, Flame, MilestoneCelebration } from '@/components/Streaks';
-import { AppHeader, Card, GhostButton, GoldButton, Icon, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { BUDDY_MILESTONES, dayKey, earnedMilestones, nextMilestone, useSocial, type Person, type ShareKey } from '@/data/social';
+import { BuddyStreakPill, Flame } from '@/components/Streaks';
+import { BuddySettingsSheet } from '@/components/BuddyStreaks';
+import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { BUDDY_MILESTONES, buddyDeeds, buddySummary, earnedMilestones, nextMilestone, useSocial, type Person, type ShareKey } from '@/data/social';
+import { STREAK_DEEDS, dayKey, deedInfo, useBuddySettings, type StreakDeed } from '@/data/buddyStreaks';
+import { useTestMode } from '@/data/testMode';
 import { useMyStreaks } from '@/data/useMyStreaks';
 import { useEntitlement } from '@/premium/entitlement';
 import { FREE_BUDDIES } from '@/premium/features';
@@ -55,7 +58,11 @@ export default function MemberProfile() {
   const social = useSocial();
   const mine = useMyStreaks();
   const { hasAccess } = useEntitlement();
-  const [celebrate, setCelebrate] = useState<(typeof BUDDY_MILESTONES)[number] | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [pick, setPick] = useState<StreakDeed[]>(['prayer', 'quran']);
+  const bs = useBuddySettings();
+  const testMode = useTestMode((x) => x.on);
 
   const isMe = id === 'me';
   const me: Person = {
@@ -85,16 +92,28 @@ export default function MemberProfile() {
   const tiles = tilesFor(p).filter((t) => p.shares[t.key]);
   const hidden = tilesFor(p).length - tiles.length;
   const buddy = isMe ? undefined : social.buddyFor(p.id);
-  const sentToday = buddy?.mineLast === dayKey();
-  const next = buddy ? nextMilestone(buddy.days) : BUDDY_MILESTONES[0];
-  const badges = buddy ? earnedMilestones(buddy.days) : [];
+  const sum = buddy ? buddySummary(buddy) : null;
+  const deeds = buddy ? buddyDeeds(buddy) : [];
+  const next = sum ? nextMilestone(sum.days) : BUDDY_MILESTONES[0];
+  const badges = sum ? earnedMilestones(sum.days) : [];
+  const first = p.name.split(' ')[0];
+  const togglePick = (d: StreakDeed) => setPick((x) => (x.includes(d) ? (x.length > 1 ? x.filter((y) => y !== d) : x) : [...x, d]));
   const canAddBuddy = hasAccess('buddyUnlimited') || social.buddies.length < FREE_BUDDIES;
 
-  const start = () => (canAddBuddy ? social.startBuddy(p.id) : openPaywall('buddyUnlimited'));
-  const send = () => {
-    const r = social.sendLight(p.id);
-    if (r.milestone) setCelebrate(r.milestone);
-  };
+  const start = () => (canAddBuddy ? social.startBuddy(p.id, pick) : openPaywall('buddyUnlimited'));
+  const picker = (
+    <Row gap={6} style={{ flexWrap: 'wrap' }}>
+      {STREAK_DEEDS.map((d) => {
+        const on = pick.includes(d.id);
+        return (
+          <Pressable key={d.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => togglePick(d.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1, borderColor: on ? d.color : colors.glassStrokeStrong, backgroundColor: on ? `${d.color}22` : 'transparent' }}>
+            <Icon name={on ? 'check' : d.icon} size={15} color={on ? d.color : colors.textMuted} />
+            <T v="labelMd" color={on ? d.color : colors.textMuted}>{d.label}</T>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
 
   return (
     <Screen>
@@ -120,49 +139,79 @@ export default function MemberProfile() {
         </LinearGradient>
       </View>
 
-      {/* Buddy streak */}
+      {/* Streaks together: one flame per shared deed */}
       {!isMe ? (
         <Card variant={buddy ? 'gold' : 'raised'} style={{ gap: 10 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={8}>
               <Icon name="account-heart" size={20} color="#F472B6" />
-              <T v="headlineSm">Buddy streak</T>
+              <T v="headlineSm">Streaks together</T>
             </Row>
-            {buddy ? <BuddyStreakPill days={buddy.days} warn={!sentToday} /> : null}
+            <Row gap={6}>
+              {sum ? <BuddyStreakPill days={sum.days} warn={sum.warn} /> : null}
+              <IconButton icon="bell-cog-outline" label="Streak reminders" color={colors.gold} onPress={() => setSettingsOpen(true)} />
+            </Row>
           </Row>
-          {buddy ? (
+          {buddy && !editing ? (
             <>
-              <T v="bodySm" color={colors.textMuted}>
-                Send light every day: a prayer, a page of Quran or 33 tasbih done, then tap below. Miss a day and the flame goes out.
-              </T>
-              {next ? (
+              <T v="bodySm" color={colors.textMuted}>Each deed counts by itself when you both do it today. {first} only sees done or not done.</T>
+              {deeds.map((d) => {
+                const info = deedInfo(d.deed);
+                const status = d.both ? 'Both done today ✓' : d.theirs ? `${first} did it · your turn` : d.mine ? `You did it · waiting for ${first}` : 'Neither yet today';
+                const askShare = d.deed === 'prayer' && !d.mine && bs.shareMode === 'ask' && bs.prayerAskedOn === dayKey() && bs.prayerSharedOn !== dayKey();
+                return (
+                  <View key={d.deed} style={{ gap: 6, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: d.both ? `${info.color}88` : colors.glassStroke, backgroundColor: d.both ? `${info.color}14` : colors.glass1 }}>
+                    <Row gap={10}>
+                      <Icon name={info.icon} size={20} color={info.color} />
+                      <View style={{ flex: 1 }}>
+                        <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{info.label}</T>
+                        <T v="bodySm" color={d.both ? colors.emeraldBright : d.atRisk && !d.mine ? colors.ember : colors.textMuted}>{status}</T>
+                      </View>
+                      <Row gap={3}>
+                        <Flame size={18} active={d.days > 0} />
+                        <T v="headlineSm">{d.days}</T>
+                      </Row>
+                    </Row>
+                    {askShare ? <GhostButton label={`Tell ${first} you prayed all five`} icon="send" tone="gold" onPress={() => bs.set({ prayerSharedOn: dayKey() })} /> : null}
+                    {testMode && !d.theirs ? <GhostButton label={`Test: ${first} ${info.did}`} icon="flask-outline" onPress={() => social.markTheirs(p.id, d.deed)} /> : null}
+                  </View>
+                );
+              })}
+              {next && sum ? (
                 <View style={{ gap: 4 }}>
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <T v="labelMd" color={colors.textMuted}>Next: {next.title}</T>
-                    <T v="labelMd" color={next.color}>{buddy.days}/{next.days} days · +{next.noor} Noor</T>
+                    <T v="labelMd" color={colors.textMuted}>Next badge: {next.title}</T>
+                    <T v="labelMd" color={next.color}>{sum.days}/{next.days} days</T>
                   </Row>
-                  <ProgressBar value={buddy.days / next.days} tone="mixed" />
+                  <ProgressBar value={sum.days / next.days} tone="mixed" />
                 </View>
               ) : null}
               {badges.length ? (
                 <Row gap={8} style={{ flexWrap: 'wrap' }}>
-                  {badges.map((b) => (
-                    <Pill key={b.days} label={`${b.title} · ${b.days}d`} tone="gold" icon={b.icon} />
+                  {badges.map((m) => (
+                    <Pill key={m.days} label={`${m.title} · ${m.days}d`} tone="gold" icon={m.icon} />
                   ))}
                 </Row>
               ) : null}
-              <GoldButton label={sentToday ? 'Light sent today · see you tomorrow' : `Send today’s light to ${p.name.split(' ')[0]}`} icon={sentToday ? 'check-decagram' : 'fire'} onPress={send} />
+              <GhostButton label="Change shared deeds" icon="pencil-outline" onPress={() => { setPick(deeds.map((d) => d.deed)); setEditing(true); }} />
+            </>
+          ) : buddy ? (
+            <>
+              <T v="bodySm" color={colors.textMuted}>Which deeds do you keep together? Removing one ends its streak.</T>
+              {picker}
+              <GoldButton label="Save" icon="check" onPress={() => { social.setBuddyDeeds(p.id, pick); setEditing(false); }} />
+              <GhostButton label={`End streaks with ${first}`} icon="close" tone="ember" onPress={() => { social.endBuddy(p.id); setEditing(false); }} />
             </>
           ) : (
             <>
-              <T v="bodySm" color={colors.textMuted}>
-                Keep each other going: both check in daily to grow a shared flame. Hit 3, 7, 14, 30 and 100 days for badges and Noor.
-              </T>
-              <GoldButton label={canAddBuddy ? `Start a streak with ${p.name.split(' ')[0]}` : 'Unlock more buddy streaks'} icon={canAddBuddy ? 'fire' : 'lock'} onPress={start} />
+              <T v="bodySm" color={colors.textMuted}>Pick the deeds you’ll keep together. Each gets its own flame that grows on days you both do it, and you’ll get a nudge when {first} has done theirs.</T>
+              {picker}
+              <GoldButton label={canAddBuddy ? `Start streaks with ${first}` : 'Unlock more buddy streaks'} icon={canAddBuddy ? 'fire' : 'lock'} onPress={start} />
             </>
           )}
         </Card>
       ) : null}
+      <BuddySettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Shared stats */}
       <Row style={{ justifyContent: 'space-between' }}>
@@ -192,7 +241,6 @@ export default function MemberProfile() {
 
       <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>Shared to inspire, not to compare. Deeds are for Allah alone.</T>
 
-      <MilestoneCelebration milestone={celebrate} name={p.name.split(' ')[0]} onClose={() => setCelebrate(null)} />
     </Screen>
   );
 }

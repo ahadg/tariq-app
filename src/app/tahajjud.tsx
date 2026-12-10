@@ -20,7 +20,7 @@ import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, WAKE_MEANING, WAKE_VOICES, WAKE_VOICE_CLIPS, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
-import { ISHA_TIME, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
+import { ishaTime, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
@@ -215,7 +215,7 @@ function NightCard({ locked, wake }: { locked: boolean; wake: boolean }) {
           : `Tap Start when you stand to pray, and tap after each pair of rak’ahs. Finish within ${SESSION_EXPIRES_MIN} minutes of your last tap and the night counts.`}
       </T>
       <GoldButton
-        label={open ? 'Start Tahajjud' : `Opens after Isha (${ISHA_TIME})`}
+        label={open ? 'Start Tahajjud' : `Opens after Isha (${ishaTime()})`}
         icon="hands-pray"
         disabled={!open}
         onPress={() => guard(t.startSession)}

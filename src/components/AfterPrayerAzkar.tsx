@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { azkarCategory } from '@/data/azkar';
 import { AZKAR_NOW } from '@/data/live';
+import { useLive } from '@/server/live';
 import { useDevotion } from '@/data/DevotionContext';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { Icon, type IconName, Row, T } from './ui';
@@ -25,6 +26,7 @@ function Stat({ icon, value, label, color }: { icon: IconName; value: string; la
 }
 
 export function AfterPrayerAzkar() {
+  const live = useLive((s) => s.data); // last polled counts, if the server answered
   const { dhikrCount, countDhikr, categoryProgress } = useDevotion();
   const { done, total } = categoryProgress(CATEGORY.id);
   const next = CATEGORY.items.find((i) => dhikrCount(CATEGORY.id, i.id) < i.repeat);
@@ -74,7 +76,7 @@ export function AfterPrayerAzkar() {
       <Row gap={8}>
         <Stat icon="check-circle" value={`${done}`} label="Done" color={colors.emeraldBright} />
         <Stat icon="timer-sand" value={`${total - done}`} label="Left" color={colors.goldBright} />
-        <Stat icon="account-group" value={AZKAR_NOW.toLocaleString()} label="People (sample)" color="#93C5FD" />
+        <Stat icon="account-group" value={(live ? live.counts.azkar : AZKAR_NOW).toLocaleString()} label={live ? "Reciting now" : "People (sample)"} color="#93C5FD" />
       </Row>
     </LinearGradient>
   );

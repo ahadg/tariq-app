@@ -2,7 +2,10 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/tokens';
-import { dayKey, useSocial } from '@/data/social';
+import { buddySummary, useSocial } from '@/data/social';
+import { useAccount } from '@/server/account';
+import { useServerBuddies } from '@/server/buddies';
+import { useChat } from '@/server/chat';
 import { Avatar } from './Avatar';
 import { BuddyStreakPill, Flame } from './Streaks';
 import { Card, GhostButton, Icon, Inset, Row, SectionHeader, T } from './ui';
@@ -10,6 +13,9 @@ import { Card, GhostButton, Icon, Inset, Row, SectionHeader, T } from './ui';
 /** Snap-style row of buddy streaks at the top of Messages. */
 function BuddyStrip() {
   const { buddies, person } = useSocial();
+  // Signed in, the strip shows real friends from the server instead of the sample.
+  const live = !!useAccount((a) => a.userId);
+  const server = useServerBuddies((x) => x.buddies);
   return (
     <View style={{ gap: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -17,24 +23,41 @@ function BuddyStrip() {
           <Flame size={18} />
           <T v="headlineSm">Buddy streaks</T>
         </Row>
-        <T v="labelMd" color={colors.textMuted}>Send light daily</T>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/buddies')}>
+          <T v="labelMd" color={colors.gold}>{live ? 'Manage' : 'Sign in for real friends'}</T>
+        </Pressable>
       </Row>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
-        {buddies.map((b) => {
+        {live
+          ? server.map((b) => {
+              const days = Math.max(0, ...b.deeds.map((d) => d.current));
+              const warn = days > 0 && b.deeds.some((d) => d.current > 0 && !d.meToday);
+              return (
+                <Pressable key={b.id} onPress={() => router.push('/buddies')} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+                  <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: warn ? colors.ember : '#FB923C', borderStyle: warn ? 'dashed' : 'solid' }}>
+                    <Avatar name={b.friend.name} size={54} ring={colors.gold} />
+                  </View>
+                  <BuddyStreakPill days={days} warn={warn} />
+                  <T v="labelMd" numberOfLines={1}>{b.friend.name.split(' ')[0]}</T>
+                </Pressable>
+              );
+            })
+          : buddies.map((b) => {
           const p = person(b.personId);
           if (!p) return null;
-          const sent = b.mineLast === dayKey();
+          const sum = buddySummary(b);
+          const sent = !sum.warn;
           return (
             <Pressable key={b.personId} onPress={() => router.push({ pathname: '/member/[id]', params: { id: p.id } })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
               <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: sent ? '#FB923C' : colors.ember, borderStyle: sent ? 'solid' : 'dashed' }}>
                 <Avatar name={p.name} size={54} ring={colors.gold} />
               </View>
-              <BuddyStreakPill days={b.days} warn={!sent} />
+              <BuddyStreakPill days={sum.days} warn={!sent} />
               <T v="labelMd" numberOfLines={1}>{p.name.split(' ')[0]}</T>
             </Pressable>
           );
         })}
-        <Pressable onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+        <Pressable onPress={() => (live ? router.push('/buddies') : router.navigate({ pathname: '/ummah', params: { section: 'nearby' } }))} style={{ alignItems: 'center', gap: 4, width: 70 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.goldStroke, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="plus" size={24} color={colors.gold} />
           </View>
@@ -46,8 +69,69 @@ function BuddyStrip() {
   );
 }
 
+const timeLabel = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : d.toLocaleDateString([], { weekday: 'short' });
+};
+
+/** Signed in: real chats from the server, plus friends you haven't messaged yet. */
+function LiveChats() {
+  const { chats, error } = useChat();
+  const friends = useServerBuddies((x) => x.buddies);
+  const without = friends.filter((b) => !chats.some((c) => c.friend.id === b.friend.id && c.lastMessage));
+  const open = (id: string) => router.push({ pathname: '/chat/[id]', params: { id } });
+  return (
+    <>
+      {error ? <T v="bodySm" color={colors.ember}>{error}</T> : null}
+      {chats
+        .filter((c) => c.lastMessage)
+        .map((c) => (
+          <Card key={c.friend.id} onPress={() => open(c.friend.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar name={c.friend.name} size={48} ring={c.friend.online ? colors.emeraldBright : colors.gold} />
+            <View style={{ flex: 1 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <T v="bodyMd" style={{ fontFamily: fonts.semibold, flex: 1 }} numberOfLines={1}>{c.friend.name}</T>
+                <T v="bodySm" color={colors.textFaint}>{c.lastMessage ? timeLabel(c.lastMessage.createdAt) : ''}</T>
+              </Row>
+              <T v="bodySm" color={c.unread ? colors.text : colors.textMuted} numberOfLines={1}>
+                {c.lastMessage?.from === 'me' ? 'You: ' : ''}{c.lastMessage?.text}
+              </T>
+            </View>
+            {c.unread ? (
+              <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                <T v="labelMd" color={colors.onGold}>{c.unread}</T>
+              </View>
+            ) : null}
+          </Card>
+        ))}
+      {without.length ? (
+        <>
+          <SectionHeader title="Start a conversation" />
+          <Inset style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {without.map((b) => (
+              <GhostButton key={b.id} label={b.friend.name.split(' ')[0]} icon="message-outline" onPress={() => open(b.friend.id)} />
+            ))}
+          </Inset>
+        </>
+      ) : null}
+      {!chats.length && !friends.length && !error ? (
+        <T v="bodySm" color={colors.textMuted}>No chats yet. Add a friend with an invite code in Friend streaks, then say salam.</T>
+      ) : null}
+    </>
+  );
+}
+
 export function MessagesList() {
   const { threads, person, people, buddyFor } = useSocial();
+  const live = !!useAccount((a) => a.userId); // signed in: sample buddy pills are hidden
+  if (live)
+    return (
+      <>
+        <BuddyStrip />
+        <LiveChats />
+      </>
+    );
   const friendsWithoutThread = people.filter((p) => p.isFriend && !threads.some((t) => t.personId === p.id));
 
   return (
@@ -64,7 +148,7 @@ export function MessagesList() {
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={6} style={{ flex: 1 }}>
                   <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{p.name}</T>
-                  {buddyFor(p.id) ? <BuddyStreakPill days={buddyFor(p.id)!.days} warn={buddyFor(p.id)!.mineLast !== dayKey()} /> : null}
+                  {!live && buddyFor(p.id) ? <BuddyStreakPill days={buddySummary(buddyFor(p.id)!).days} warn={buddySummary(buddyFor(p.id)!).warn} /> : null}
                 </Row>
                 <T v="bodySm" color={colors.textFaint}>{last?.time}</T>
               </Row>

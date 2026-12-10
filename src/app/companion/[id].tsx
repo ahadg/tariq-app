@@ -38,8 +38,7 @@ export default function CompanionProfile() {
               </Row>
               <T v="bodySm" color={colors.textMuted}>{c.station} · Age {c.age}</T>
               <Row gap={6}>
-                <Pill label={`${c.noor} Noor`} tone="gold" />
-                <Pill label="Circle rank #3" tone="emerald" />
+                <Pill label="Companion" tone="emerald" icon="account-heart" />
               </Row>
             </View>
           </Row>

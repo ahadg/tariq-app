@@ -5,13 +5,24 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Chip, Icon, IconButton, Row, T } from '@/components/ui';
+import { LiveChat } from '@/components/LiveChat';
 import { useSocial } from '@/data/social';
+import { useAccount } from '@/server/account';
 import { PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const QUICK = ['As-salamu alaykum 🤍', 'JazakAllahu khayran', 'I’ll make du’a for you 🤲', 'See you at the masjid'];
 
-export default function Chat() {
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { person } = useSocial();
+  const signedIn = !!useAccount((a) => a.userId);
+  // Real friends (server ids) chat through the server; the sample people stay local.
+  if (signedIn && !person(id)) return <LiveChat friendId={id} />;
+  return <SampleChat />;
+}
+
+function SampleChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { person, threads, sendMessage, markRead } = useSocial();
   const insets = useSafeAreaInsets();

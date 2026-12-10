@@ -3,7 +3,8 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
-import { LIVE_LABEL, liveActivities } from '@/data/live';
+import { liveActivities, liveLabel } from '@/data/live';
+import { useLiveCounts } from '@/server/live';
 import { usePrayers } from '@/data/PrayerContext';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { T } from './ui';
@@ -24,7 +25,9 @@ export function PulseDot({ color, size = 8 }: { color: string; size?: number }) 
 }
 
 export function LivePill() {
-  const activities = liveActivities(usePrayers().clock);
+  const real = useLiveCounts(); // polls every 2.5 min while Home is in front
+  const LIVE_LABEL = liveLabel(real);
+  const activities = liveActivities(usePrayers().clock, real);
   const [i, setI] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {

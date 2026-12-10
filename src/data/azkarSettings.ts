@@ -11,13 +11,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { PRAYERS } from './mock';
+import { sunriseTime } from './prayerSettings';
 import { canScheduleReminders, cancelReminder, scheduleDaily } from '@/lib/dailyReminder';
 import { minutesToTime, timeToMinutes } from './tahajjud';
 
 export { canScheduleReminders };
 
 const prayer = (id: string) => timeToMinutes(PRAYERS.find((p) => p.id === id)!.time);
-const SUNRISE = timeToMinutes('06:18'); // sample Cairo times, like the rest of the app
+const SUNRISE = timeToMinutes(sunriseTime());
 
 export type ReminderPreset = { label: string; time: string };
 export type ReminderSet = { id: string; title: string; body: string; defaultTime: string; presets: ReminderPreset[] };

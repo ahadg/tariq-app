@@ -10,7 +10,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.tariq.app",
       "infoPlist": {
-        "NSAlarmKitUsageDescription": "Tariq uses alarms to wake you gently for Tahajjud at the time you choose."
+        "NSAlarmKitUsageDescription": "Tariq uses alarms to wake you gently for Tahajjud at the time you choose.",
+        "NSLocationWhenInUseUsageDescription": "Tariq uses your location to calculate prayer times and the Qibla direction for where you are."
       }
     },
     "android": {
@@ -21,7 +22,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tariq.app"
+      "package": "com.tariq.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -31,7 +38,21 @@
       "expo-status-bar",
       "expo-font",
       "expo-audio",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/adhan/adhan_madinah.caf",
+            "./assets/adhan/adhan_classic.caf",
+            "./assets/adhan/adhan_short.caf",
+            "./assets/adhan/adhan_shia.caf",
+            "./assets/adhan/adhan_madinah.m4a",
+            "./assets/adhan/adhan_classic.m4a",
+            "./assets/adhan/adhan_short.m4a",
+            "./assets/adhan/adhan_shia.m4a"
+          ]
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -41,9 +62,31 @@
           "backgroundColor": "#070B16"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tariq uses your location to calculate prayer times and the Qibla direction for where you are.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ],
     "scheme": "tariq",
-    "backgroundColor": "#070B16"
+    "backgroundColor": "#070B16",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "34aad898-9695-4757-b6ff-489d9488d5f9"
+      }
+    },
+    "owner": "ahadgg"
   }
 }

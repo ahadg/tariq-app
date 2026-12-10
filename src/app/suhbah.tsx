@@ -8,7 +8,7 @@ import { COMPANIONS } from '@/data/mock';
 import { PremiumGate } from '@/premium/PremiumGate';
 import { colors, space } from '@/theme/tokens';
 
-const SORTS = ['Top in Noor Today', 'Constant in Tahajjud', 'Fajr Streak'];
+const SORTS = ['Active today', 'Constant in Tahajjud', 'Fajr Streak'];
 
 export default function Suhbah() {
   const [sort, setSort] = useState(SORTS[0]);
@@ -17,7 +17,6 @@ export default function Suhbah() {
     <PremiumGate feature="suhbah" subtitle="Suhbah">
       <Screen>
         <AppHeader back subtitle="Suhbah" right={<IconButton icon="magnify" />} />
-        <Pill label="My Noor station · +840 Noor" tone="gold" icon="circle-medium" />
 
         <Card variant="raised">
           <Quote text="A person is on the religion of his companion, so let one of you look at whom he befriends." source="Sunan Abi Dawud & At-Tirmidhi · Sahih" />
@@ -41,7 +40,6 @@ export default function Suhbah() {
             </Row>
             <Row style={{ justifyContent: 'space-between' }}>
               <Pill label={c.badge} tone="gold" icon="star-four-points" />
-              <T v="labelMd" color={colors.gold}>+{c.noor.toLocaleString()} Noor</T>
             </Row>
             <Row gap={8}>
               {[

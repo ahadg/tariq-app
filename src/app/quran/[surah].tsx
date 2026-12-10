@@ -22,6 +22,7 @@ import { sakinahVoices } from '@/data/sakinahSettings';
 import { langById, surahTranslation, useTranslationLang } from '@/lib/translations';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { usePresence } from '@/server/live';
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 /** A list row: one ayah (ayah layout) or a whole mushaf page (mushaf layout). */
@@ -29,6 +30,7 @@ type Item = { key: string; page: number; ayahs: Ayah[] };
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 export default function SurahReader() {
+  usePresence('quran'); // counts you in the live numbers while this screen is open
   const params = useLocalSearchParams<{ surah: string; ayah?: string }>();
   const n = Math.min(114, Math.max(1, Number(params.surah) || 1));
   const s = surahByNumber(n);

@@ -4,8 +4,10 @@ import { Pressable } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { MessagesList } from '@/components/MessagesList';
 import { AppHeader, IconButton, Screen } from '@/components/ui';
+import { useChatSocket } from '@/server/chatSocket';
 
 export default function MessagesTab() {
+  useChatSocket(); // open only while Messages is on screen
   return (
     <Screen>
       <AppHeader

@@ -4,6 +4,7 @@
 // Community stats are placeholders until there is a backend. Hadith references
 // were compiled from well-known collections and should be reviewed by a scholar.
 import type { IconName } from '@/components/ui';
+import { PRAYERS } from './mock';
 
 export type AlarmSound = {
   id: string;
@@ -93,8 +94,11 @@ export const COMMUNITY_SAMPLE = {
   ],
 };
 
-/** Mock prayer times used to compute the night (Maghrib → Fajr). */
-export const NIGHT = { maghrib: '18:24', fajr: '04:48' };
+/** Today's Maghrib and Fajr, for the night (Maghrib → Fajr). PRAYERS holds the calculated times. */
+export const NIGHT = {
+  get maghrib() { return PRAYERS.find((p) => p.id === 'maghrib')!.time; },
+  get fajr() { return PRAYERS.find((p) => p.id === 'fajr')!.time; },
+};
 
 const toMin = (t: string) => {
   const [h, m] = t.split(':').map(Number);

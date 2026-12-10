@@ -7,7 +7,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { BuddyStreakPill, Flame } from '@/components/Streaks';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { INTERESTS, MOSQUES, useSocial, type PostKind } from '@/data/social';
+import { INTERESTS, MOSQUES, buddySummary, useSocial, type PostKind } from '@/data/social';
 import { useEntitlement } from '@/premium/entitlement';
 import { LockedSection, PremiumBadge } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -248,7 +248,7 @@ function Nearby() {
               <View style={{ flex: 1 }}>
                 <Row gap={6}>
                   <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{p.name}</T>
-                  {buddy ? <BuddyStreakPill days={buddy.days} /> : null}
+                  {buddy ? <BuddyStreakPill days={buddySummary(buddy).days} /> : null}
                 </Row>
                 <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{p.station} · {p.mutual} mutual</T>
                 <Row gap={10}>

@@ -1,11 +1,13 @@
 // Prayer (free). Follows the clock: by day the five prayers lead and the Tahajjud
 // banner comes last; from Isha to Fajr it comes first. Azkar fills the rest.
+import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { AfterPrayerAzkar } from '@/components/AfterPrayerAzkar';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { TahajjudBanner } from '@/components/TahajjudBanner';
-import { AppHeader, Card, GoldButton, Icon, ProgressBar, Row, Screen, T } from '@/components/ui';
-import { PRAYERS, USER } from '@/data/mock';
+import { AppHeader, Card, GoldButton, Icon, IconButton, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { PRAYERS } from '@/data/mock';
+import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
 import { usePrayers } from '@/data/PrayerContext';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { formatMinutes } from '@/lib/prayerClock';
@@ -79,12 +81,13 @@ function FivePrayers() {
 
 export default function PrayerScreen() {
   const { clock } = usePrayers();
+  const place = currentPlace(usePrayerSettings());
 
   return (
     <Screen fill>
-      <AppHeader subtitle="Prayer" right={<View />} />
+      <AppHeader subtitle="Prayer" right={<IconButton icon="cog-outline" label="Prayer and Adhan settings" onPress={() => router.push('/prayer-settings')} />} />
       <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center', marginTop: -space.md }}>
-        {formatHijri(toHijri(new Date()))} · {USER.city.split(',')[0]}
+        {formatHijri(toHijri(new Date()))} · {place.name}
       </T>
 
       {clock.isNight ? <TahajjudBanner /> : null}

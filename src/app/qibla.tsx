@@ -1,12 +1,11 @@
-// Qibla direction (free), opened from Home. The bearing is calculated for a sample
-// location. TODO: use expo-location for the real position and phone heading.
+// Qibla direction (free), opened from Home. The bearing is calculated for the
+// place set in Prayer settings. TODO: phone heading, so the arrow turns with it.
 import { View } from 'react-native';
 import { AppHeader, Card, Icon, Screen, T } from '@/components/ui';
-import { USER } from '@/data/mock';
+import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
 import { colors, space } from '@/theme/tokens';
 
 const KAABA = { lat: 21.4225, lon: 39.8262 };
-const CAIRO = { lat: 30.0444, lon: 31.2357 };
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** Great-circle bearing to the Kaaba, in degrees clockwise from true north. */
@@ -18,7 +17,8 @@ function qiblaBearing({ lat, lon }: { lat: number; lon: number }) {
 }
 
 export default function QiblaScreen() {
-  const bearing = Math.round(qiblaBearing(CAIRO));
+  const place = currentPlace(usePrayerSettings());
+  const bearing = Math.round(qiblaBearing({ lat: place.lat, lon: place.lng }));
   return (
     <Screen>
       <AppHeader back subtitle="Qibla" right={<View />} />
@@ -31,7 +31,7 @@ export default function QiblaScreen() {
         </View>
         <T v="headlineLg">{bearing}° from north</T>
         <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>
-          For {USER.city.split(',')[0]}. Point the N at true north, then face the arrow. It doesn’t turn with your phone yet.
+          For {place.name}. Point the N at true north, then face the arrow. It doesn’t turn with your phone yet.
         </T>
       </Card>
     </Screen>

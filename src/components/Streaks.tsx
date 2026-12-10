@@ -117,7 +117,7 @@ export function MilestoneCelebration({ milestone, name, onClose }: { milestone: 
         </View>
         <T v="headlineLg" style={{ textAlign: 'center' }}>{milestone.title}!</T>
         <T v="bodyMd" color={colors.textMuted} style={{ textAlign: 'center' }}>
-          You and {name} kept your light going for {milestone.days} days. +{milestone.noor} Noor for both of you.
+          You and {name} kept it up together for {milestone.days} days. May Allah accept it from you both.
         </T>
         <T v="quote" color={colors.gold} style={{ textAlign: 'center' }}>
           “Two who love each other for Allah’s sake” are among the seven shaded on the Day. (Bukhari 660)

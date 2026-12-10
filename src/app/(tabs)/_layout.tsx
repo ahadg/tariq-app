@@ -4,6 +4,8 @@ import { BAR_HEIGHT, FloatingTabBar, barBottom, type TabIcon } from '@/component
 import { TabBarInset } from '@/components/tabBarInset';
 import { useSocial } from '@/data/social';
 import { colors } from '@/theme/tokens';
+import { useAccount } from '@/server/account';
+import { useChat } from '@/server/chat';
 
 const TABS: { name: string; title: string; icon: TabIcon }[] = [
   { name: 'index', title: 'Home', icon: { outline: 'home-variant-outline', filled: 'home-variant' } },
@@ -16,7 +18,10 @@ const ICONS = Object.fromEntries(TABS.map((t) => [t.name, t.icon]));
 
 export default function TabsLayout() {
   const { threads } = useSocial();
-  const unread = threads.reduce((a, t) => a + t.unread, 0);
+  const signedIn = !!useAccount((a) => a.userId);
+  const liveChats = useChat((c) => c.chats);
+  // Signed in: unread counts come from the server (loaded on launch, on return to the app and with each message push).
+  const unread = signedIn ? liveChats.reduce((a, c) => a + c.unread, 0) : threads.reduce((a, t) => a + t.unread, 0);
   const insets = useSafeAreaInsets();
   // Tab screens pad their content so nothing hides under the floating bar.
   const inset = BAR_HEIGHT + barBottom(insets.bottom) + 8;

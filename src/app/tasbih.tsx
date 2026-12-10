@@ -13,6 +13,7 @@ import { useEntitlement } from '@/premium/entitlement';
 import { FREE_BEADS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { usePresence } from '@/server/live';
 
 // Each dhikr and its promise come from the Quran or sahih hadith (source shown).
 // Please have a qualified scholar review before release.
@@ -199,6 +200,7 @@ function Beads({ t, dhikr, onNext }: { t: TasbihState; dhikr: Dhikr | null; onNe
 }
 
 export default function Tasbih() {
+  usePresence('tasbih'); // counts you in the live numbers while this screen is open
   const t = useTasbih();
   const { markTasbih } = useDevotion();
   const [today, setToday] = useState(340);

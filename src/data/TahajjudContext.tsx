@@ -116,7 +116,8 @@ const canSchedule = Platform.OS !== 'web';
 
 if (canSchedule) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    // With Tariq open, a prayer alert's Adhan plays in full in the app (AdhanWhenOpen), not as the short notification sound.
+    handleNotification: async (n) => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: !n.request.content.data?.adhan, shouldSetBadge: false }),
   });
 }
 
@@ -186,7 +187,8 @@ export function inNightWindow(d = new Date()) {
   const fajr = timeToMinutes(NIGHT.fajr);
   return m >= isha || m < fajr;
 }
-export const ISHA_TIME = PRAYERS.find((p) => p.id === 'isha')!.time;
+/** Today's Isha time (PRAYERS follows the calculated times). */
+export const ishaTime = () => PRAYERS.find((p) => p.id === 'isha')!.time;
 
 async function scheduleAt(date: Date, title: string, body: string, route: string) {
   return Notifications.scheduleNotificationAsync({

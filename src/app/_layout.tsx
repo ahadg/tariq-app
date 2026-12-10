@@ -22,13 +22,22 @@ import { JannahProvider } from '@/data/JannahContext';
 import { TahajjudProvider } from '@/data/TahajjudContext';
 import { colors } from '@/theme/tokens';
 import { GoalReminderPlanner } from '@/components/GoalSettings';
+import { BuddyStreakEngine } from '@/components/BuddyStreaks';
 
 // Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
 function useNotificationRoutes(ready: boolean) {
   useEffect(() => {
     if (Platform.OS === 'web' || !ready) return;
     const go = (r?: Notifications.NotificationResponse | null) => {
-      const route = r?.notification.request.content.data?.route;
+      const data = r?.notification.request.content.data;
+      // Friend streak pushes from the server carry a type instead of a route.
+      const route =
+        data?.route ??
+        (data?.type === 'message' && typeof data.friendId === 'string'
+          ? `/chat/${data.friendId}` // a chat message from a friend
+          : ['friendDone', 'atRisk', 'morning'].includes(String(data?.type))
+            ? '/buddies'
+            : undefined);
       if (typeof route === 'string') router.push(route as never);
     };
     Notifications.getLastNotificationResponseAsync().then(go).catch(() => {});
@@ -61,11 +70,13 @@ export default function RootLayout() {
        <TahajjudProvider>
         <AlarmLaunch />
         <GoalReminderPlanner />
+        <BuddyStreakEngine />
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
           <Stack.Screen name="(tabs)" />
           {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
           <Stack.Screen name="jannah" />
+          <Stack.Screen name="buddies" />
           <Stack.Screen name="tahajjud" />
           <Stack.Screen name="garden" />
           <Stack.Screen name="goals/index" />
