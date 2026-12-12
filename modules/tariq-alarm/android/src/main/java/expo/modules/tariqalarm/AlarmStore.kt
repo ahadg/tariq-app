@@ -15,11 +15,18 @@ data class AlarmSpec(
   val fadeSeconds: Int,
   val snoozeMinutes: Int,
   val vibrate: Boolean,
+  /** "tahajjud" or "fajr" */
+  val kind: String = "tahajjud",
+  /** True when the alarm only stops after a wake-up task in the app. */
+  val task: Boolean = false,
 ) {
+  val isFajr get() = kind == "fajr"
+
   fun toJson(): JSONObject = JSONObject()
     .put("id", id).put("hour", hour).put("minute", minute)
     .put("title", title).put("body", body).put("sound", sound)
     .put("fadeSeconds", fadeSeconds).put("snoozeMinutes", snoozeMinutes).put("vibrate", vibrate)
+    .put("kind", kind).put("task", task)
 
   companion object {
     fun fromJson(j: JSONObject) = AlarmSpec(
@@ -32,6 +39,8 @@ data class AlarmSpec(
       fadeSeconds = j.optInt("fadeSeconds", 30),
       snoozeMinutes = j.optInt("snoozeMinutes", 5),
       vibrate = j.optBoolean("vibrate", true),
+      kind = j.optString("kind", "tahajjud"),
+      task = j.optBoolean("task", false),
     )
   }
 }

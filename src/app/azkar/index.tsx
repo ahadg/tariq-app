@@ -10,6 +10,7 @@ import { AZKAR } from '@/data/azkar';
 import { useAzkarSettings } from '@/data/azkarSettings';
 import { useDevotion } from '@/data/DevotionContext';
 import { colors, fonts, radius } from '@/theme/tokens';
+import { fmtTime } from '@/lib/timeFormat';
 
 export default function AzkarIndex() {
   const d = useDevotion();
@@ -81,7 +82,7 @@ export default function AzkarIndex() {
               {settings.reminder(c.id).enabled ? (
                 <Row gap={4}>
                   <Icon name="bell-ring-outline" size={12} color={colors.gold} />
-                  <T v="labelMd" color={colors.gold}>Daily at {settings.reminder(c.id).time}</T>
+                  <T v="labelMd" color={colors.gold}>Daily at {fmtTime(settings.reminder(c.id).time)}</T>
                 </Row>
               ) : null}
             </View>

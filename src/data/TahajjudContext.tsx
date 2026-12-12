@@ -27,7 +27,8 @@ import { Platform } from 'react-native';
 import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm';
 import { PRAYERS } from './mock';
 import { AYAH_TONE, ayahAlarmSound } from '@/lib/alarmSound';
-import { ALARM_SOUNDS, NIGHT, WAKE_MEANING, lastThird, timeToMinutes } from './tahajjud';
+import { ALARM_SOUNDS, NIGHT, WAKE_MEANING, lastThird, minutesToTime, timeToMinutes } from './tahajjud';
+import type { AlarmKind, WakeTaskChoice, WakeTaskFor, WakeTaskId, WakeTaskLevel } from './wakeTasks';
 
 /** Two rak'ahs take a few minutes; finishing is possible after this. */
 export const MIN_SESSION_MIN = 4;
@@ -50,6 +51,10 @@ export type TahajjudAlarm = {
   soundId: string;
   enabled: boolean;
   notificationId?: string;
+  /** A Tahajjud alarm (the default) or a Fajr alarm. */
+  kind?: AlarmKind;
+  /** Fajr alarms: minutes from Fajr (e.g. -10), so the alarm follows Fajr as it moves through the year. */
+  fajrOffset?: number;
 };
 
 /** How the alarm sounds. */
@@ -63,9 +68,23 @@ export type AlarmStyle = {
   vibrate: boolean;
   /** The language the wake-up ayah is heard in: 'ar' for the recitation, or a WAKE_VOICES id. */
   voice?: string;
+  /** The wake-up task that stops the alarm ('off' for none). */
+  task?: WakeTaskChoice;
+  /** The task chosen before it was switched off, so switching back on restores it. */
+  lastTask?: Exclude<WakeTaskChoice, 'off'>;
+  taskLevel?: WakeTaskLevel;
+  /** Which alarms ask for the task. */
+  taskFor?: WakeTaskFor;
 };
 export type MeaningLang = 'off' | 'en' | 'ur';
 export const DEFAULT_STYLE: AlarmStyle = { tone: 'tariq_gentle_chime', fadeSeconds: 30, snoozeMinutes: 5, vibrate: true, voice: 'ar' };
+
+/** True when this kind of alarm only stops after a wake-up task. */
+export const taskOn = (style: AlarmStyle | undefined, kind: AlarmKind = 'tahajjud') =>
+  !!style?.task && style.task !== 'off' && (style.taskFor ?? 'both') !== (kind === 'fajr' ? 'tahajjud' : 'fajr');
+
+/** What a Fajr alarm says under the title. */
+export const FAJR_BODY = 'الصَّلَاةُ خَيْرٌ مِنَ النَّوْمِ\nPrayer is better than sleep. Get up for Fajr.';
 
 /** The written meaning that matches the chosen language (Urdu or English); none for Arabic. */
 export const meaningFor = (voice?: string): MeaningLang => (voice === 'ur.khan' ? 'ur' : voice && voice !== 'ar' ? 'en' : 'off');
@@ -93,7 +112,10 @@ type Stored = {
   expiredNight?: string;
   /** Scheduled "Are you up?" nudges, so they can be re-planned. */
   nudgeIds?: string[];
+  /** Wake-ups from an alarm: day key -> when, and which task stopped the alarm. Fajr uses the day, Tahajjud the night. */
+  wakes?: Record<string, Partial<Record<AlarmKind, WakeRecord>>>;
 };
+export type WakeRecord = { at: number; task?: WakeTaskId; level?: WakeTaskLevel; seconds?: number };
 
 const KEY = 'tariq.tahajjud.v1';
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -124,12 +146,15 @@ if (canSchedule) {
 /** What a native alarm needs: time, words on the alarm screen, and how it sounds. */
 export function alarmSpec(alarm: TahajjudAlarm, style: AlarmStyle) {
   const mins = timeToMinutes(alarm.time);
+  const kind = alarm.kind ?? 'tahajjud';
   return {
     id: alarm.id,
     hour: Math.floor(mins / 60),
     minute: mins % 60,
-    title: 'Time for Tahajjud',
-    body: alarmBody(alarm.soundId, meaningFor(style.voice)),
+    title: kind === 'fajr' ? 'Time for Fajr' : 'Time for Tahajjud',
+    body: kind === 'fajr' ? FAJR_BODY : alarmBody(alarm.soundId, meaningFor(style.voice)),
+    kind,
+    task: taskOn(style, kind),
     sound: style.tone === 'custom' && style.custom ? style.custom.uri : style.tone === 'custom' || style.tone === AYAH_TONE ? DEFAULT_STYLE.tone : style.tone,
     fadeSeconds: style.fadeSeconds,
     snoozeMinutes: style.snoozeMinutes,
@@ -162,12 +187,18 @@ async function schedule(alarm: TahajjudAlarm, style: AlarmStyle = DEFAULT_STYLE)
   }
   const sound = ALARM_SOUNDS.find((s) => s.id === alarm.soundId);
   const mins = timeToMinutes(alarm.time);
+  const kind = alarm.kind ?? 'tahajjud';
+  const task = taskOn(style, kind);
   return Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Time for Tahajjud 🌙',
-      body: `${sound ? `“${sound.title}” · ${sound.note.split(' · ')[0]}. ` : ''}To keep your streak, tap here and press Start Tahajjud when you stand to pray.`,
+      title: kind === 'fajr' ? 'Time for Fajr ☀️' : 'Time for Tahajjud 🌙',
+      body: task
+        ? 'Tap here and finish your wake-up task to stop the alarm.'
+        : kind === 'fajr'
+          ? 'Prayer is better than sleep. Tap here to count your Fajr wake-up.'
+          : `${sound ? `“${sound.title}” · ${sound.note.split(' · ')[0]}. ` : ''}To keep your streak, tap here and press Start Tahajjud when you stand to pray.`,
       sound: true,
-      data: { route: '/tahajjud?wake=1', soundId: alarm.soundId },
+      data: { route: task ? `/wake-task?kind=${kind}` : kind === 'fajr' ? '/wake-task?kind=fajr&skip=1' : '/tahajjud?wake=1', soundId: alarm.soundId },
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(mins / 60), minute: mins % 60 },
   });
@@ -205,7 +236,7 @@ async function planNudges(s: Stored): Promise<string[]> {
   if (!perm.granted) return [];
   const now = Date.now();
   const ids: string[] = [];
-  for (const alarm of s.alarms.filter((a) => a.enabled)) {
+  for (const alarm of s.alarms.filter((a) => a.enabled && (a.kind ?? 'tahajjud') === 'tahajjud')) {
     const mins = timeToMinutes(alarm.time);
     for (let k = 0; k <= NUDGE_NIGHTS; k++) {
       for (const [i, after] of NUDGES_AFTER_MIN.entries()) {
@@ -249,6 +280,10 @@ type Value = Stored & {
   finishSession: () => void;
   cancelSession: () => void;
   expireSession: () => void;
+  /** Counts a wake-up from an alarm (after its task, if it has one). */
+  recordWake: (kind: AlarmKind, w?: Omit<WakeRecord, 'at'>) => void;
+  /** Days in a row you got up for your Fajr alarm. */
+  fajrWakeStreak: number;
   tonight: string;
   ready: boolean;
   prayedTonight: number;
@@ -310,6 +345,31 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Fajr moves a little every day: keep Fajr alarms at their place before (or after) Fajr.
+  useEffect(() => {
+    if (!ready) return;
+    const fajr = timeToMinutes(NIGHT.fajr);
+    const stale = s.alarms.filter((a) => a.kind === 'fajr' && a.fajrOffset != null && a.time !== minutesToTime(fajr + a.fajrOffset));
+    if (!stale.length) return;
+    (async () => {
+      const style = s.style ?? DEFAULT_STYLE;
+      const alarms = await Promise.all(
+        s.alarms.map(async (a) => {
+          if (!stale.includes(a)) return a;
+          const next = { ...a, time: minutesToTime(fajr + (a.fajrOffset ?? 0)) };
+          if (!a.enabled) return next;
+          await unschedule(a);
+          return { ...next, notificationId: await schedule(next, style) };
+        }),
+      );
+      setS((cur) => {
+        const merged = { ...cur, alarms: alarms.sort((x, y) => x.time.localeCompare(y.time)) };
+        AsyncStorage.setItem(KEY, JSON.stringify(merged)).catch(() => {});
+        return merged;
+      });
+    })().catch(() => {});
+  }, [ready, NIGHT.fajr]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const value = useMemo<Value>(() => {
     const now = new Date();
     const nightDate = new Date(now);
@@ -335,6 +395,13 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
       streak++;
       c.setDate(c.getDate() - 1);
     }
+    let fajrWakeStreak = 0;
+    const f = new Date(now);
+    if (!s.wakes?.[dayKey(f)]?.fajr) f.setDate(f.getDate() - 1);
+    while (s.wakes?.[dayKey(f)]?.fajr) {
+      fajrWakeStreak++;
+      f.setDate(f.getDate() - 1);
+    }
     const last7 = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(nightDate);
       d.setDate(d.getDate() - (6 - i));
@@ -349,6 +416,11 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
       tonight,
       prayedTonight: s.nights[tonight] ?? 0,
       streak,
+      fajrWakeStreak,
+      recordWake: (kind, w) => {
+        const key = kind === 'fajr' ? dayKey() : tonight;
+        save({ ...s, wakes: { ...s.wakes, [key]: { ...s.wakes?.[key], [kind]: { at: Date.now(), ...w } } } });
+      },
       last7,
       addAlarm: async (a) => {
         const alarm: TahajjudAlarm = { ...a, id: `a${Date.now()}`, enabled: true };

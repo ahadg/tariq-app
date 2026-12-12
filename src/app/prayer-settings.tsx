@@ -2,12 +2,13 @@
 // the prayer card on Home. Place, calculation method, Asr school, minute
 // corrections, the Adhan for each prayer, the Adhan style, and a test.
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { Sheet } from '@/components/Sheet';
 import { SheetLabel } from '@/components/SettingsParts';
-import { AppHeader, Card, GhostButton, GoldButton, Icon, type IconName, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, ClockTime, GhostButton, GoldButton, Icon, type IconName, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS } from '@/data/mock';
 import { PLACES, regionalDefaults } from '@/data/places';
 import {
@@ -16,8 +17,9 @@ import {
 } from '@/data/prayerSettings';
 import { canScheduleReminders } from '@/lib/dailyReminder';
 import { canUseGps, detectPlace } from '@/lib/locate';
-import { METHODS, methodById, minToHHMM, type HighLatRule } from '@/lib/prayerCalc';
+import { METHODS, methodById, type HighLatRule } from '@/lib/prayerCalc';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { useClockFormat } from '@/lib/timeFormat';
 
 const phoneTz = (() => {
   try {
@@ -28,7 +30,7 @@ const phoneTz = (() => {
 })();
 
 /** A row of equal options, one selected. */
-function Segmented<K extends string>({ options, value, onChange }: { options: { key: K; label: string; icon?: IconName }[]; value: K; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ options, value, onChange }: { options: { key: K; label: string; icon?: IconName }[]; value: K; onChange: (k: K) => void }) {
   return (
     <View style={{ flexDirection: 'row', padding: 3, gap: 3, borderRadius: radius.full, borderWidth: 1, borderColor: colors.glassStrokeStrong, backgroundColor: colors.recessed }}>
       {options.map((o) => {
@@ -44,7 +46,7 @@ function Segmented<K extends string>({ options, value, onChange }: { options: { 
   );
 }
 
-function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+export function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const btn = (icon: IconName, delta: number, a11y: string) => (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${a11y}`} hitSlop={6} onPress={() => onChange(value + delta)} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.goldSoft : colors.glassStroke })}>
       <Icon name={icon} size={14} color={colors.text} />
@@ -59,13 +61,13 @@ function Stepper({ value, onChange, label }: { value: number; onChange: (v: numb
   );
 }
 
-const ALERT_OPTIONS: { key: AlertKind; label: string; icon: IconName }[] = [
+export const ALERT_OPTIONS: { key: AlertKind; label: string; icon: IconName }[] = [
   { key: 'adhan', label: 'Adhan', icon: 'bullhorn-outline' },
   { key: 'notify', label: 'Alert', icon: 'bell-outline' },
   { key: 'off', label: 'Off', icon: 'bell-off-outline' },
 ];
 
-function PlaceSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function PlaceSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { setPlace } = usePrayerSettings();
   const [q, setQ] = useState('');
   const list = useMemo(() => {
@@ -98,7 +100,7 @@ function PlaceSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   );
 }
 
-function MethodSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function MethodSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const s = usePrayerSettings();
   return (
     <Sheet visible={visible} onClose={onClose} icon="calculator-variant-outline" eyebrow="Prayer times" title="Calculation method">
@@ -156,6 +158,7 @@ function WordsCard({ style, prayer }: { style: AdhanStyleId; prayer: PrayerId })
 
 export default function PrayerSettingsScreen() {
   const s = usePrayerSettings();
+  const clock = useClockFormat();
   const place = currentPlace(s);
   const today = useMemo(() => timesFor(new Date(), s), [s]);
   const method = methodById(s.method);
@@ -207,6 +210,10 @@ export default function PrayerSettingsScreen() {
   return (
     <Screen>
       <AppHeader back subtitle="Prayer settings" right={<View />} />
+      <Row gap={8}>
+        <GhostButton label="Run the setup again" icon="playlist-check" tone="gold" onPress={() => router.push('/prayer-setup' as never)} style={{ flex: 1 }} />
+        <GhostButton label="Fajr alarm & wake-up task" icon="alarm" onPress={() => router.push('/tahajjud?tab=alarms' as never)} style={{ flex: 1 }} />
+      </Row>
 
       {/* Place */}
       <Card variant="gold" style={{ gap: 10 }}>
@@ -243,7 +250,7 @@ export default function PrayerSettingsScreen() {
           <Row key={r.id} gap={10} style={{ paddingVertical: 6 }}>
             <Icon name={r.icon} size={18} color={r.id === 'sunrise' ? colors.textMuted : colors.gold} />
             <T v="bodyMd" color={r.id === 'sunrise' ? colors.textMuted : colors.text} style={{ flex: 1 }}>{r.name}</T>
-            <T v="headlineSm" style={{ fontSize: 16, fontVariant: ['tabular-nums'], minWidth: 52 }}>{minToHHMM(today[r.id])}</T>
+            <ClockTime minutes={today[r.id]} v="headlineSm" style={{ fontSize: 16, minWidth: 70, textAlign: 'right' }} />
             <Stepper label={r.name} value={s.offsets[r.id]} onChange={(v) => s.setOffset(r.id, v)} />
           </Row>
         ))}
@@ -252,6 +259,16 @@ export default function PrayerSettingsScreen() {
             <T v="labelMd" color={colors.gold}>Clear corrections</T>
           </Pressable>
         ) : null}
+      </Card>
+
+      {/* Clock */}
+      <Card style={{ gap: 8 }}>
+        <Row gap={10}>
+          <Icon name="clock-outline" size={20} color={colors.gold} />
+          <T v="bodyMd" style={{ flex: 1 }}>Time format</T>
+        </Row>
+        <Segmented options={[{ key: '12', label: '12-hour (5:12 AM)' }, { key: '24', label: '24-hour (05:12)' }]} value={clock.h12 ? '12' : '24'} onChange={(k) => clock.setH12(k === '12')} />
+        <T v="bodySm" color={colors.textFaint}>Used for every time in Tariq: prayers, alarms and reminders.</T>
       </Card>
 
       {/* Calculation */}
@@ -296,7 +313,7 @@ export default function PrayerSettingsScreen() {
             <Icon name={PRAYER_ICONS[p.id]} size={18} color={s.alerts[p.id] === 'off' ? colors.textFaint : colors.gold} />
             <View style={{ width: 70 }}>
               <T v="bodyMd">{p.name}</T>
-              <T v="bodySm" color={colors.textFaint} style={{ fontVariant: ['tabular-nums'] }}>{minToHHMM(today[p.id])}</T>
+              <ClockTime minutes={today[p.id]} v="bodySm" color={colors.textFaint} />
             </View>
             <View style={{ flex: 1 }}>
               <Segmented options={ALERT_OPTIONS} value={s.alerts[p.id]} onChange={(k) => { s.setAlert(p.id, k); if (k !== 'off') askPrayerAlertPermission(); }} />

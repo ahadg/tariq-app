@@ -33,6 +33,14 @@ class AlarmService : Service() {
     const val ACTION_START = "expo.modules.tariqalarm.START"
     const val ACTION_SNOOZE = "expo.modules.tariqalarm.SNOOZE"
     const val ACTION_STOP = "expo.modules.tariqalarm.STOP"
+    /** Opens the app for the wake-up task; the alarm keeps ringing, quietly. */
+    const val ACTION_TASK = "expo.modules.tariqalarm.TASK"
+    const val ACTION_QUIET = "expo.modules.tariqalarm.QUIET"
+    const val EXTRA_SECONDS = "seconds"
+    private const val QUIET_VOLUME = 0.12f
+    /** An unfinished wake-up task rings again this long after the alarm times out, at most MAX_TASK_REPEATS times. */
+    private const val TASK_REPEAT_MS = 60_000L
+    private const val MAX_TASK_REPEATS = 3
     private const val CHANNEL = "tariq_tahajjud_alarm"
     private const val NOTIFICATION_ID = 7301
     private const val FADE_FROM = 0.03f
@@ -40,6 +48,9 @@ class AlarmService : Service() {
 
     /** The alarm ringing right now, for the alarm screen. */
     @Volatile var ringingId: String? = null
+    /** The alarm whose wake-up task isn't done yet, and how often it has rung again. */
+    @Volatile var lastTaskId: String? = null
+    @Volatile var taskRepeats = 0
 
     fun ensureChannel(c: Context) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -78,9 +89,17 @@ class AlarmService : Service() {
         .setAutoCancel(false)
         .setContentIntent(screen)
         .setFullScreenIntent(screen, true)
-        .addAction(0, "Start Tahajjud", actionIntent(c, ACTION_START, spec.id, 2))
-        .addAction(0, "Snooze ${spec.snoozeMinutes} min", actionIntent(c, ACTION_SNOOZE, spec.id, 3))
-        .addAction(0, "Stop", actionIntent(c, ACTION_STOP, spec.id, 4))
+        .apply {
+          if (spec.task) {
+            // No plain Stop: the alarm ends when the wake-up task is done.
+            addAction(0, "Wake-up task", actionIntent(c, ACTION_TASK, spec.id, 5))
+            addAction(0, "Snooze ${spec.snoozeMinutes} min", actionIntent(c, ACTION_SNOOZE, spec.id, 3))
+          } else {
+            addAction(0, if (spec.isFajr) "I'm up" else "Start Tahajjud", actionIntent(c, ACTION_START, spec.id, 2))
+            addAction(0, "Snooze ${spec.snoozeMinutes} min", actionIntent(c, ACTION_SNOOZE, spec.id, 3))
+            addAction(0, "Stop", actionIntent(c, ACTION_STOP, spec.id, 4))
+          }
+        }
         .build()
     }
 
@@ -119,7 +138,21 @@ class AlarmService : Service() {
         if (spec == null) { stopSelf(); return START_NOT_STICKY }
         ring(spec)
       }
-      ACTION_START -> { finish(); openApp(this, "start") }
+      ACTION_START -> {
+        val spec = id?.let { AlarmStore.get(this, it) }
+        finish()
+        openApp(this, if (spec?.isFajr == true) "fajr" else "start")
+      }
+      ACTION_TASK -> {
+        val spec = id?.let { AlarmStore.get(this, it) }
+        if (ringingId != null) quiet(60) // keep ringing softly while the task is on screen
+        sendBroadcast(Intent(AlarmActivity.ACTION_CLOSE).setPackage(packageName))
+        openApp(this, "task:${spec?.kind ?: "tahajjud"}")
+        if (ringingId == null) stopSelf()
+      }
+      ACTION_QUIET -> {
+        if (ringingId != null) quiet(intent.getIntExtra(EXTRA_SECONDS, 45)) else stopSelf()
+      }
       ACTION_SNOOZE -> {
         val spec = id?.let { AlarmStore.get(this, it) }
         if (spec != null) AlarmScheduler.snooze(this, spec.id, spec.snoozeMinutes)
@@ -130,9 +163,18 @@ class AlarmService : Service() {
     return START_NOT_STICKY
   }
 
+  private var currentSpec: AlarmSpec? = null
+  private var fadeStep: Runnable? = null
+  private val riseAgain = Runnable { fadeFrom(QUIET_VOLUME, 6) }
+
   private fun ring(spec: AlarmSpec) {
     stopSound()
     ringingId = spec.id
+    currentSpec = spec
+    if (spec.task) {
+      if (lastTaskId != spec.id) taskRepeats = 0
+      lastTaskId = spec.id
+    }
     startedAt = System.currentTimeMillis()
     val notification = buildNotification(this, spec)
     ServiceCompat.startForeground(
@@ -150,7 +192,25 @@ class AlarmService : Service() {
     }
     playSound(spec)
     if (spec.vibrate) handler.postDelayed({ vibrate() }, spec.fadeSeconds * 500L)
-    handler.postDelayed({ finish() }, TIMEOUT_MS)
+    handler.postDelayed({ timedOut() }, TIMEOUT_MS)
+  }
+
+  /** Nobody answered. A wake-up task that isn't done rings again in a minute, a few times. */
+  private fun timedOut() {
+    val spec = currentSpec
+    if (spec != null && spec.task && lastTaskId == spec.id && taskRepeats < MAX_TASK_REPEATS) {
+      taskRepeats++
+      AlarmScheduler.fireIn(this, spec.id, TASK_REPEAT_MS)
+    }
+    finish()
+  }
+
+  /** Drops to a whisper for a while, then rises back to full if the task isn't done. */
+  private fun quiet(seconds: Int) {
+    fadeStep?.let { handler.removeCallbacks(it) }
+    handler.removeCallbacks(riseAgain)
+    try { player?.setVolume(QUIET_VOLUME, QUIET_VOLUME) } catch (_: Exception) {}
+    handler.postDelayed(riseAgain, seconds.coerceIn(5, 300) * 1000L)
   }
 
   private fun soundUri(spec: AlarmSpec): Uri {
@@ -171,24 +231,26 @@ class AlarmService : Service() {
     }
     mp.isLooping = true
     mp.setVolume(FADE_FROM, FADE_FROM)
-    mp.setOnPreparedListener { it.start(); fade(spec.fadeSeconds) }
+    mp.setOnPreparedListener { it.start(); fadeFrom(FADE_FROM, spec.fadeSeconds) }
     mp.prepareAsync()
     player = mp
   }
 
   /** Rises slowly at first, then faster, like a voice getting closer. */
-  private fun fade(seconds: Int) {
+  private fun fadeFrom(from: Float, seconds: Int) {
+    fadeStep?.let { handler.removeCallbacks(it) }
     val total = (seconds.coerceAtLeast(1)) * 1000L
     val begun = System.currentTimeMillis()
     val step = object : Runnable {
       override fun run() {
         val mp = player ?: return
         val k = ((System.currentTimeMillis() - begun).toFloat() / total).coerceIn(0f, 1f)
-        val v = FADE_FROM + (1f - FADE_FROM) * k * k
+        val v = from + (1f - from) * k * k
         try { mp.setVolume(v, v) } catch (_: Exception) { return }
         if (k < 1f) handler.postDelayed(this, 200)
       }
     }
+    fadeStep = step
     handler.post(step)
   }
 
@@ -215,6 +277,7 @@ class AlarmService : Service() {
   private fun finish() {
     stopSound()
     ringingId = null
+    currentSpec = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     sendBroadcast(Intent(AlarmActivity.ACTION_CLOSE).setPackage(packageName))

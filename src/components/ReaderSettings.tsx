@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { ReciterRow } from './ReciterRow';
 import { SPEAKERS } from '@/data/sakinahSettings';
 import { langById, TRANSLATION_LANGS, useTranslationLang } from '@/lib/translations';
-import { ARABIC_SIZES, arabicStyle, LINE_SPACING, TEXT_TONES, TRANSLATION_SIZES, useReaderSettings, type LineSpacing, type ReaderMode, type TextTone } from '@/data/readerSettings';
+import { ARABIC_SIZES, arabicStyle, displayModeOf, displayPatch, LINE_SPACING, RATES, TEXT_TONES, TRANSLATION_SIZES, useReaderSettings, type DisplayMode, type LineSpacing, type ReaderMode, type TextTone } from '@/data/readerSettings';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { SheetLabel, ToggleRow } from './SettingsParts';
 import { Sheet } from './Sheet';
@@ -72,8 +72,12 @@ export function ReaderSettingsSheet({ visible, onClose, scope = 'reader' }: { vi
         <T v="labelXs" color={colors.textFaint}>Preview · translation shown in {langById(lang).label}</T>
       </View>
 
+      <SheetLabel>Show</SheetLabel>
+      <Segments<DisplayMode> value={displayModeOf(r)} onChange={(m) => r.set(displayPatch(m))} options={[['arabic', 'Arabic'], ['meaning', 'With meaning'], ['words', 'Word by word']]} />
+      {r.wordByWord ? <T v="bodySm" color={colors.textFaint}>Each Arabic word with its meaning under it, then the full meaning of the ayah. Uses the Ayah by ayah layout.</T> : null}
+
       <SheetLabel>Layout</SheetLabel>
-      <Segments<ReaderMode> value={r.mode} onChange={(mode) => r.set({ mode })} options={[['ayah', 'Ayah by ayah', 'format-list-text'], ['mushaf', 'Mushaf page', 'book-open-page-variant']]} />
+      <Segments<ReaderMode> value={r.mode} onChange={(mode) => r.set(mode === 'mushaf' ? { mode, wordByWord: false } : { mode })} options={[['ayah', 'Ayah by ayah', 'format-list-text'], ['mushaf', 'Mushaf page', 'book-open-page-variant']]} />
       <T v="bodySm" color={colors.textFaint}>{r.mode === 'mushaf' ? 'Arabic flows page by page like a printed mushaf. Tap an ayah to bookmark, play or mark it.' : 'Each ayah on its own, with translation and buttons.'}</T>
 
       <SheetLabel>Arabic size</SheetLabel>
@@ -113,6 +117,8 @@ export function ReaderSettingsSheet({ visible, onClose, scope = 'reader' }: { vi
 
       <SheetLabel>Listening</SheetLabel>
       <ListenPicker reciter={home} />
+      <Segments<string> value={String(r.rate)} onChange={(v) => r.set({ rate: Number(v) })} options={RATES.map((x) => [String(x.rate), x.label])} />
+      <T v="bodySm" color={colors.textFaint}>Recitation speed · {RATES.find((x) => x.rate === r.rate)?.note ?? 'Custom'}</T>
       {home ? <ToggleRow icon="arrow-down-circle-outline" title="Follow the recitation" sub="Scroll to each ayah as it plays" value={r.follow} onChange={(follow) => r.set({ follow })} /> : null}
 
       <SheetLabel>While reading</SheetLabel>
@@ -137,6 +143,22 @@ export function ReaderSettingsSheet({ visible, onClose, scope = 'reader' }: { vi
               <T v="bodySm" color={colors.textMuted}>Daily portion, rest days, reading reminders</T>
             </View>
             <Icon name="chevron-right" size={18} color={colors.emeraldBright} />
+          </Pressable>
+          <SheetLabel>Daily habit</SheetLabel>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onClose();
+              router.push('/quran/setup');
+            }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft, opacity: pressed ? 0.75 : 1 })}
+          >
+            <Icon name="clock-star-four-points-outline" size={20} color={colors.gold} />
+            <View style={{ flex: 1 }}>
+              <T v="bodyMd">Daily goal, reading time and reminders</T>
+              <T v="bodySm" color={colors.textMuted}>Walk through the Quran setup again</T>
+            </View>
+            <Icon name="chevron-right" size={18} color={colors.gold} />
           </Pressable>
         </>
       ) : null}

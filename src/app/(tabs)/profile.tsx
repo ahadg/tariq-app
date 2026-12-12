@@ -11,6 +11,7 @@ import { ReciterRow } from '@/components/ReciterRow';
 import { Flame, StreakBar } from '@/components/Streaks';
 import { useEntitlement } from '@/premium/entitlement';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
+import { useAccount } from '@/server/account';
 import { colors, radius, space } from '@/theme/tokens';
 
 const QADA = [
@@ -36,6 +37,26 @@ const SHARE_OPTIONS: { key: ShareKey; label: string; icon: IconName; color: stri
   { key: 'deeds', label: 'Deeds this week', icon: 'key-variant', color: '#F472B6' },
   { key: 'distance', label: 'Approximate distance', icon: 'map-marker-outline', color: '#2DD4BF' },
 ];
+
+/** Who is signed in. Signing out goes back to the sign-in screen. */
+function AccountCard() {
+  const { userId, name, method, plus, signOut } = useAccount();
+  return (
+    <Card style={{ gap: 10 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap={8}>
+          <Icon name="account-circle" size={20} color={colors.gold} />
+          <T v="headlineSm">{name ?? 'Signed in'}</T>
+        </Row>
+        <Row gap={6}>
+          {method === 'test' ? <Pill label="Test account" tone="emerald" icon="flask-outline" /> : null}
+          {plus === null ? null : <Pill label={plus ? 'Tariq+' : 'Free'} tone={plus ? 'gold' : 'neutral'} />}
+        </Row>
+      </Row>
+      <GhostButton label="Sign out" icon="logout" onPress={() => signOut()} />
+    </Card>
+  );
+}
 
 const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'volume-high', title: 'Adhan audio callouts', sub: 'Melodic Azan at each prayer' },
@@ -78,6 +99,8 @@ export default function Profile() {
           <Switch accessibilityLabel="Test mode" value={testMode.on} onValueChange={testMode.set} trackColor={{ true: colors.emerald, false: '#333' }} />
         </Row>
       ) : null}
+
+      <AccountCard />
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>

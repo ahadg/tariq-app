@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
+import { fmtMinutes, fmtTime, useClockFormat } from '@/lib/timeFormat';
 import { colors, fonts, radius, space, type } from '@/theme/tokens';
 
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -129,16 +130,36 @@ export function T({
   color = colors.text,
   style,
   numberOfLines,
+  fit,
 }: {
   children: ReactNode;
   v?: keyof typeof type;
   color?: string;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** One line, shrinking the text a little if it doesn't fit (for times in narrow columns). */
+  fit?: boolean;
 }) {
   return (
-    <Text numberOfLines={numberOfLines} style={[type[v], { color }, style]}>
+    <Text numberOfLines={fit ? 1 : numberOfLines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.7 : undefined} style={[type[v], { color }, style]}>
       {children}
+    </Text>
+  );
+}
+
+/**
+ * A clock time ("HH:MM") in the chosen format, always on one line. In 12-hour
+ * format AM/PM is set smaller, so "12:08 PM" fits where "05:12" does.
+ */
+export function ClockTime({ time, minutes, v = 'bodyMd', color = colors.text, style }: { time?: string; minutes?: number; v?: keyof typeof type; color?: string; style?: StyleProp<TextStyle> }) {
+  const h12 = useClockFormat((c) => c.h12);
+  const text = minutes != null ? fmtMinutes(minutes, h12) : fmtTime(time, h12);
+  const [clock, suffix] = text.split(' ');
+  const size = StyleSheet.flatten([type[v], style])?.fontSize ?? 15;
+  return (
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[type[v], { color, fontVariant: ['tabular-nums'] }, style]}>
+      {clock}
+      {suffix ? <Text style={{ fontSize: Math.round(size * 0.68), letterSpacing: 0 }}> {suffix}</Text> : null}
     </Text>
   );
 }

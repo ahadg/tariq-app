@@ -13,6 +13,7 @@ import { surahByNumber, TOTAL_PAGES } from '@/data/quran';
 import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { fmtTime } from '@/lib/timeFormat';
 
 function Setup({ locked }: { locked: boolean }) {
   const d = useDevotion();
@@ -207,7 +208,7 @@ export default function KhatamScreen() {
       {d.plan && !locked && !khatamStatus(d.plan).done ? (
         <Row gap={8}>
           <GhostButton
-            label={k.daily.enabled ? `Reminder ${k.daily.time}` : 'Set a reminder'}
+            label={k.daily.enabled ? `Reminder ${fmtTime(k.daily.time)}` : 'Set a reminder'}
             icon={k.daily.enabled ? 'bell-ring' : 'bell-plus-outline'}
             tone="gold"
             onPress={() => setSettings(true)}

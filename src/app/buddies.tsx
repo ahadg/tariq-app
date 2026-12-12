@@ -1,5 +1,6 @@
 // Friend streaks with real friends, through the Tariq server: invite with a
 // code, then each shared deed keeps its own flame.
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Share, TextInput, View } from 'react-native';
 import { BuddySettingsSheet } from '@/components/BuddyStreaks';
@@ -31,40 +32,6 @@ function DeedPicker({ value, onChange }: { value: StreakDeed[]; onChange: (v: St
 }
 
 const inputStyle = { flex: 1, color: colors.text, fontFamily: fonts.semibold, fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassStrokeStrong, backgroundColor: colors.glass1 } as const;
-
-/** Development only: sign in without Apple or Google (the server must allow it). */
-function DevSignIn() {
-  const devSignIn = useAccount((a) => a.devSignIn);
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const go = async () => {
-    const n = name.trim();
-    if (!n) return setErr('Type a name, for example Zayd.');
-    setBusy(true);
-    setErr(null);
-    try {
-      await devSignIn(n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), n);
-    } catch (e) {
-      setErr(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Card variant="raised" style={{ gap: 10, borderStyle: 'dashed' }}>
-      <Row gap={8}>
-        <Icon name="flask-outline" size={20} color={colors.emeraldBright} />
-        <T v="headlineSm">Developer sign-in</T>
-      </Row>
-      <T v="bodySm" color={colors.textMuted}>For testing only. Use a different name on each phone; the same name signs in to the same test account, with Tariq+ on the server. Real Apple and Google sign-in comes later.</T>
-      <TextInput accessibilityLabel="Your name" value={name} onChangeText={setName} placeholder="Your name, e.g. Zayd" placeholderTextColor={colors.textFaint} autoCapitalize="words" onSubmitEditing={go} style={inputStyle} />
-      <GoldButton label={busy ? 'Signing in…' : 'Sign in'} icon="login" onPress={go} disabled={busy} />
-      {err ? <T v="bodySm" color={colors.ember}>{err}</T> : null}
-      <T v="bodySm" color={colors.textFaint}>Server: {apiBase()}</T>
-    </Card>
-  );
-}
 
 function BuddyCard({ b }: { b: ServerBuddy }) {
   const { setDeeds, remove } = useServerBuddies();
@@ -215,7 +182,7 @@ export default function Buddies() {
             <T v="headlineSm">Keep deeds together</T>
             <T v="bodySm" color={colors.textMuted}>Sign in to keep streaks with real friends. Each shared deed gets its own flame that grows on days you both do it, and you’ll get a nudge when a friend has done theirs. Friends only ever see done or not done.</T>
           </Card>
-          {__DEV__ ? <DevSignIn /> : <T v="bodySm" color={colors.textFaint}>Sign-in is coming soon.</T>}
+          <GoldButton label="Sign in" icon="login" onPress={() => router.push('/sign-in')} />
         </>
       ) : (
         <>

@@ -12,6 +12,8 @@ import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, type IconNa
 import { BUDDY_MILESTONES, buddyDeeds, buddySummary, earnedMilestones, nextMilestone, useSocial, type Person, type ShareKey } from '@/data/social';
 import { STREAK_DEEDS, dayKey, deedInfo, useBuddySettings, type StreakDeed } from '@/data/buddyStreaks';
 import { useTestMode } from '@/data/testMode';
+import { ServerMember } from '@/components/ServerMember';
+import { isServerId } from '@/server/people';
 import { useMyStreaks } from '@/data/useMyStreaks';
 import { useEntitlement } from '@/premium/entitlement';
 import { FREE_BUDDIES } from '@/premium/features';
@@ -53,8 +55,13 @@ function Tile({ t, index }: { t: StatTile; index: number }) {
   );
 }
 
+/** Real members (server ids) get the server page; `me` and the sample people stay local. */
 export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return isServerId(id) ? <ServerMember id={id} /> : <SampleMember id={id} />;
+}
+
+function SampleMember({ id }: { id: string }) {
   const social = useSocial();
   const mine = useMyStreaks();
   const { hasAccess } = useEntitlement();

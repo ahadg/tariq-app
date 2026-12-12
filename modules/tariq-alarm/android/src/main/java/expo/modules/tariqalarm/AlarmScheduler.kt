@@ -66,6 +66,9 @@ object AlarmScheduler {
     setAt(c, System.currentTimeMillis() + delayMs, fireIntent(c, id, true))
   }
 
+  /** Calls off a pending re-ring (snooze, or the repeat of an unfinished wake-up task). */
+  fun cancelSnooze(c: Context, id: String) = manager(c).cancel(fireIntent(c, id, true))
+
   fun cancel(c: Context, id: String) {
     manager(c).cancel(fireIntent(c, id, false))
     manager(c).cancel(fireIntent(c, id, true))

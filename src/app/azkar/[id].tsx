@@ -15,6 +15,7 @@ import { sakinahVoices, SPEAKERS } from '@/data/sakinahSettings';
 import { ayahSource } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { usePresence } from '@/server/live';
+import { fmtTime } from '@/lib/timeFormat';
 
 export default function AzkarCategoryScreen() {
   usePresence('azkar'); // counts you in the live numbers while this screen is open
@@ -115,7 +116,7 @@ export default function AzkarCategoryScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Reminder settings" onPress={() => setSettingsOpen(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderWidth: 1, borderColor: reminder.enabled ? colors.goldStroke : colors.glassStroke, backgroundColor: reminder.enabled ? colors.goldSoft : colors.glass1, opacity: pressed ? 0.75 : 1 })}>
           <Icon name={reminder.enabled ? 'bell-ring' : 'bell-plus-outline'} size={20} color={colors.gold} />
           <T v="bodySm" style={{ flex: 1 }} color={reminder.enabled ? colors.text : colors.textMuted}>
-            {reminder.enabled ? (justOn ? `Reminder on. We’ll remind you every day at ${reminder.time}.` : `Reminder every day at ${reminder.time}`) : 'Get a daily reminder for this'}
+            {reminder.enabled ? (justOn ? `Reminder on. We’ll remind you every day at ${fmtTime(reminder.time)}.` : `Reminder every day at ${fmtTime(reminder.time)}`) : 'Get a daily reminder for this'}
           </T>
           <T v="labelMd" color={colors.gold}>{reminder.enabled ? 'Change' : 'Set'}</T>
         </Pressable>

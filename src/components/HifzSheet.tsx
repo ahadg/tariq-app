@@ -12,6 +12,7 @@ import { Step } from './KhatamSettings';
 import { SheetLabel, ToggleRow } from './SettingsParts';
 import { Sheet } from './Sheet';
 import { GhostButton, GoldButton, Row, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 export type HifzRange = { from: number; to: number };
 
@@ -92,7 +93,7 @@ export function HifzSheet({ visible, onClose, surah, surahName, total, start, on
       <SheetLabel>Revision reminder</SheetLabel>
       <ToggleRow icon="bell-ring-outline" title="Remind me to revise every day" sub={next ? `Next: ${surahByNumber(next.surah).name}, ${rangeLabel(next.ayat)}` : 'Starts once you mark some ayat as memorised'} value={hz.reminder.enabled} onChange={(enabled) => hz.setReminder({ enabled })} />
       {hz.reminder.enabled ? (
-        <Chips values={REVISION_TIMES.map((_, i) => i)} value={REVISION_TIMES.indexOf(hz.reminder.time)} label={(i) => REVISION_TIMES[i]} onChange={(i) => hz.setReminder({ time: REVISION_TIMES[i] })} />
+        <Chips values={REVISION_TIMES.map((_, i) => i)} value={REVISION_TIMES.indexOf(hz.reminder.time)} label={(i) => fmtTime(REVISION_TIMES[i])} onChange={(i) => hz.setReminder({ time: REVISION_TIMES[i] })} />
       ) : null}
       <T v="bodySm" color={colors.textFaint}>Each day it names the surah you revised longest ago, and opens it when tapped.{canScheduleReminders ? '' : ' Reminders work in the mobile app; here they are only saved.'}</T>
     </Sheet>

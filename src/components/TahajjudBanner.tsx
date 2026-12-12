@@ -12,6 +12,7 @@ import { useTahajjud } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
 import { fonts, radius } from '@/theme/tokens';
 import { Icon, Row, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 const FIGURE = '#0B1028';
 const GLOW = '#FDE68A';
@@ -185,7 +186,7 @@ export function TahajjudBanner() {
               </Row>
               <T v="headlineMd" color="#fff">Tahajjud</T>
               <T v="bodySm" color="rgba(255,255,255,0.85)">
-                Last third <T v="bodySm" color={GLOW} style={{ fontFamily: fonts.bold }}>{lt.start}</T>
+                Last third <T v="bodySm" color={GLOW} style={{ fontFamily: fonts.bold }}>{fmtTime(lt.start)}</T>
               </T>
               <Row gap={6}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(11,16,40,0.45)' }}>

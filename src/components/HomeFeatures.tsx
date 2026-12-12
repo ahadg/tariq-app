@@ -13,6 +13,7 @@ import { Stars } from './Ambient';
 import { GateArch } from './GateArch';
 import { Worshipper } from './TahajjudBanner';
 import { Icon, Row, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 const HEIGHT = 120;
 
@@ -86,7 +87,7 @@ export function HomeFeatures() {
   return (
     <Row gap={8}>
       <TasbihCard />
-      <Tile title="Tahajjud" detail={`From ${lastThird().start}`} href="/tahajjud" gradient={['#312E81', '#7C3AED', '#BE185D']} locked={!hasAccess('tahajjud')}>
+      <Tile title="Tahajjud" detail={`From ${fmtTime(lastThird().start)}`} href="/tahajjud" gradient={['#312E81', '#7C3AED', '#BE185D']} locked={!hasAccess('tahajjud')}>
         <Stars count={10} />
         <View style={{ position: 'absolute', top: 6, right: 7 }}>
           <Icon name="moon-waning-crescent" size={16} color="#FDE68A" />

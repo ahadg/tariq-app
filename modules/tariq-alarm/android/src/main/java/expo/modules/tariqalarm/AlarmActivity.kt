@@ -110,7 +110,7 @@ class AlarmActivity : Activity() {
     }
 
     // A softly breathing moon.
-    val moon = text("☾", 84f, GOLD).apply {
+    val moon = text(if (spec?.isFajr == true) "☼" else "☾", 84f, GOLD).apply {
       background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x22FDE68A) }
       layoutParams = LinearLayout.LayoutParams(dpi(150), dpi(150))
     }
@@ -119,34 +119,42 @@ class AlarmActivity : Activity() {
 
     clock = text("", 64f, Color.WHITE, bold = true).apply { setPadding(0, dpi(18), 0, 0) }
     column.addView(clock)
-    column.addView(text((spec?.title ?: "Time for Tahajjud").uppercase(Locale.getDefault()), 14f, GOLD, bold = true).apply { letterSpacing = 0.12f; setPadding(0, dpi(4), 0, 0) })
+    column.addView(text((spec?.title ?: if (spec?.isFajr == true) "Time for Fajr" else "Time for Tahajjud").uppercase(Locale.getDefault()), 14f, GOLD, bold = true).apply { letterSpacing = 0.12f; setPadding(0, dpi(4), 0, 0) })
     column.addView(text(spec?.body ?: "Your Lord is calling in the last third of the night.", 16f, 0xCCE2E8F0.toInt()).apply { setPadding(dpi(8), dpi(14), dpi(8), 0); setLineSpacing(0f, 1.25f) })
 
     column.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-    column.addView(button("Start Tahajjud", true) { send(AlarmService.ACTION_START) })
-    column.addView(button("Snooze ${spec?.snoozeMinutes ?: 5} min", false) { send(AlarmService.ACTION_SNOOZE) })
-    column.addView(text("Stop alarm", 15f, 0x99E2E8F0.toInt()).apply {
-      setPadding(0, dpi(18), 0, dpi(6))
-      isClickable = true
-      contentDescription = "Stop alarm"
-      setOnClickListener { send(AlarmService.ACTION_STOP) }
-    })
-    column.addView(text("Tap Start Tahajjud to keep your streak", 12f, 0x66E2E8F0.toInt()).apply { setPadding(0, dpi(4), 0, 0) })
+    val fajr = spec?.isFajr == true
+    if (spec?.task == true) {
+      // The alarm only stops once the wake-up task in the app is done.
+      column.addView(button("Do your wake-up task", true) { send(AlarmService.ACTION_TASK) })
+      column.addView(button("Snooze ${spec?.snoozeMinutes ?: 5} min", false) { send(AlarmService.ACTION_SNOOZE) })
+      column.addView(text("The alarm keeps ringing softly until your task is done", 12f, 0x66E2E8F0.toInt()).apply { setPadding(0, dpi(18), 0, 0) })
+    } else {
+      column.addView(button(if (fajr) "I'm up for Fajr" else "Start Tahajjud", true) { send(AlarmService.ACTION_START) })
+      column.addView(button("Snooze ${spec?.snoozeMinutes ?: 5} min", false) { send(AlarmService.ACTION_SNOOZE) })
+      column.addView(text("Stop alarm", 15f, 0x99E2E8F0.toInt()).apply {
+        setPadding(0, dpi(18), 0, dpi(6))
+        isClickable = true
+        contentDescription = "Stop alarm"
+        setOnClickListener { send(AlarmService.ACTION_STOP) }
+      })
+      column.addView(text(if (fajr) "Tap I'm up to count your Fajr wake-up" else "Tap Start Tahajjud to keep your streak", 12f, 0x66E2E8F0.toInt()).apply { setPadding(0, dpi(4), 0, 0) })
+    }
 
     root.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     return root
   }
 
   private fun tick() {
-    clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    clock.text = android.text.format.DateFormat.getTimeFormat(this).format(Date())
     handler.postDelayed({ tick() }, 5_000)
   }
 
   private fun send(action: String) {
     val id = spec?.id ?: AlarmService.ringingId
     startService(Intent(this, AlarmService::class.java).setAction(action).putExtra(AlarmScheduler.EXTRA_ID, id))
-    if (action == AlarmService.ACTION_START) {
+    if (action == AlarmService.ACTION_START || action == AlarmService.ACTION_TASK) {
       // Ask to unlock so the app can open on top.
       val km = getSystemService(KeyguardManager::class.java)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && km.isKeyguardLocked) km.requestDismissKeyguard(this, null)

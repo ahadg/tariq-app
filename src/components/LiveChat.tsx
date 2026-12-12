@@ -10,9 +10,10 @@ import { useServerBuddies } from '@/server/buddies';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Avatar } from './Avatar';
 import { Chip, Icon, IconButton, Row, T } from './ui';
+import { fmtDate } from '@/lib/timeFormat';
 
 const QUICK = ['As-salamu alaykum 🤍', 'JazakAllahu khayran', 'I’ll make du’a for you 🤲', 'See you at the masjid'];
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+const clock = (iso: string) => fmtDate(new Date(iso));
 
 export function LiveChat({ friendId }: { friendId: string }) {
   useChatSocket();

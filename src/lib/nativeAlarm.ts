@@ -2,9 +2,9 @@
 // and AlarmKit on iOS 26 and newer. In Expo Go, on the web and on older iPhones
 // it isn't there, and Tahajjud alarms fall back to notifications.
 import { Platform } from 'react-native';
-import NativeAlarm, { type AlarmSpec, type AlarmStatus, type SettingsKind } from '../../modules/tariq-alarm/src';
+import NativeAlarm, { type AlarmSpec, type AlarmStatus, type RingingAlarm, type SettingsKind } from '../../modules/tariq-alarm/src';
 
-export type { AlarmSpec, AlarmStatus, SettingsKind };
+export type { AlarmSpec, AlarmStatus, RingingAlarm, SettingsKind };
 
 export const nativeAlarm = NativeAlarm;
 export const nativeAlarmReady = Platform.OS !== 'web' && !!NativeAlarm?.isAvailable();

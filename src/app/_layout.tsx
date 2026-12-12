@@ -11,7 +11,7 @@ import {
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,6 +23,8 @@ import { TahajjudProvider } from '@/data/TahajjudContext';
 import { colors } from '@/theme/tokens';
 import { GoalReminderPlanner } from '@/components/GoalSettings';
 import { BuddyStreakEngine } from '@/components/BuddyStreaks';
+import { useAccount } from '@/server/account';
+import { useOnboarding } from '@/data/onboarding';
 
 // Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
 function useNotificationRoutes(ready: boolean) {
@@ -35,6 +37,10 @@ function useNotificationRoutes(ready: boolean) {
         data?.route ??
         (data?.type === 'message' && typeof data.friendId === 'string'
           ? `/chat/${data.friendId}` // a chat message from a friend
+          : data?.type === 'salam'
+            ? '/ummah?section=nearby' // someone sent salam: the requests are at the top of Find Members
+            : data?.type === 'friendAccepted' && typeof data.friendId === 'string'
+              ? `/member/${data.friendId}`
           : ['friendDone', 'atRisk', 'morning'].includes(String(data?.type))
             ? '/buddies'
             : undefined);
@@ -44,6 +50,13 @@ function useNotificationRoutes(ready: boolean) {
     const sub = Notifications.addNotificationResponseReceivedListener(go);
     return () => sub.remove();
   }, [ready]);
+}
+
+/** True once a persisted store (the saved account, onboarding seen) has been read from the phone. */
+function useHydrated(store: { persist: { hasHydrated: () => boolean; onFinishHydration: (fn: () => void) => () => void } }) {
+  const [ready, setReady] = useState(store.persist.hasHydrated());
+  useEffect(() => (ready ? undefined : store.persist.onFinishHydration(() => setReady(true))), [ready, store]);
+  return ready;
 }
 
 export default function RootLayout() {
@@ -57,9 +70,13 @@ export default function RootLayout() {
     NotoSerif_400Regular_Italic,
     AmiriQuran_400Regular,
   });
-  useNotificationRoutes(loaded);
+  const accountReady = useHydrated(useAccount);
+  const onboardingReady = useHydrated(useOnboarding);
+  const seenOnboarding = useOnboarding((o) => o.seen);
+  const signedIn = !!useAccount((a) => a.userId);
+  useNotificationRoutes(loaded && signedIn);
 
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.void }} />;
+  if (!loaded || !accountReady || !onboardingReady) return <View style={{ flex: 1, backgroundColor: colors.void }} />;
 
   return (
     <SafeAreaProvider>
@@ -68,40 +85,58 @@ export default function RootLayout() {
        <DevotionProvider>
        <JannahProvider>
        <TahajjudProvider>
-        <AlarmLaunch />
-        <GoalReminderPlanner />
-        <BuddyStreakEngine />
+        {signedIn ? (
+          <>
+            <AlarmLaunch />
+            <GoalReminderPlanner />
+            <BuddyStreakEngine />
+          </>
+        ) : null}
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
-          <Stack.Screen name="(tabs)" />
-          {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
-          <Stack.Screen name="jannah" />
-          <Stack.Screen name="buddies" />
-          <Stack.Screen name="tahajjud" />
-          <Stack.Screen name="garden" />
-          <Stack.Screen name="goals/index" />
-          <Stack.Screen name="goals/[id]" />
-          <Stack.Screen name="learn" />
-          <Stack.Screen name="levels" />
-          <Stack.Screen name="suhbah" />
-          <Stack.Screen name="companion/[id]" />
-          {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}
-          <Stack.Screen name="tasbih" />
-          <Stack.Screen name="akhirah" />
-          <Stack.Screen name="journey" />
-          <Stack.Screen name="sakinah" />
-          <Stack.Screen name="calendar" />
-          <Stack.Screen name="qibla" />
-          <Stack.Screen name="live" />
-          <Stack.Screen name="chat/[id]" />
-          <Stack.Screen name="member/[id]" />
-          <Stack.Screen name="quran/index" />
-          <Stack.Screen name="reciters" />
-          <Stack.Screen name="quran/khatam" />
-          <Stack.Screen name="quran/[surah]" />
-          <Stack.Screen name="azkar/index" />
-          <Stack.Screen name="azkar/[id]" />
-          <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+          {/* Everyone signs in first. Signing in (or out) switches between these two groups on its own. Add every new screen inside the first group, or it opens without sign-in. */}
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="(tabs)" />
+            {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
+            <Stack.Screen name="jannah" />
+            <Stack.Screen name="buddies" />
+            <Stack.Screen name="tahajjud" />
+            <Stack.Screen name="wake-task" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="prayer-setup" />
+            <Stack.Screen name="garden" />
+            <Stack.Screen name="goals/index" />
+            <Stack.Screen name="goals/[id]" />
+            <Stack.Screen name="learn" />
+            <Stack.Screen name="levels" />
+            <Stack.Screen name="suhbah" />
+            <Stack.Screen name="companion/[id]" />
+            {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}
+            <Stack.Screen name="tasbih" />
+            <Stack.Screen name="akhirah" />
+            <Stack.Screen name="journey" />
+            <Stack.Screen name="sakinah" />
+            <Stack.Screen name="calendar" />
+            <Stack.Screen name="qibla" />
+            <Stack.Screen name="live" />
+            <Stack.Screen name="chat/[id]" />
+            <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="quran/index" />
+            <Stack.Screen name="quran/setup" />
+            <Stack.Screen name="reciters" />
+            <Stack.Screen name="quran/khatam" />
+            <Stack.Screen name="quran/[surah]" />
+            <Stack.Screen name="azkar/index" />
+            <Stack.Screen name="azkar/[id]" />
+            <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+          </Stack.Protected>
+          {/* First launch only: what Tariq offers, then sign-in. Sign-in stays closed until onboarding is done,
+              because Expo Router picks the signed-out fallback by route name, not by the order here. */}
+          <Stack.Protected guard={!signedIn && !seenOnboarding}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={!signedIn && seenOnboarding}>
+            <Stack.Screen name="sign-in" />
+          </Stack.Protected>
         </Stack>
        </TahajjudProvider>
        </JannahProvider>

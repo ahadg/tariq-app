@@ -31,6 +31,7 @@ import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/
 import { useEntitlement } from '@/premium/entitlement';
 import type { FeatureId } from '@/premium/features';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { fmtTime } from '@/lib/timeFormat';
 
 const MOODS = ['Anxious', 'Neutral', 'Radiant Peace'] as const;
 
@@ -282,7 +283,7 @@ export default function Home() {
 
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
             <View>
-              <T v="labelXs" color={colors.textMuted}>Next · {next.name} {next.time}</T>
+              <T v="labelXs" color={colors.textMuted}>Next · {next.name} {fmtTime(next.time)}</T>
               <T v="displayHero" style={{ fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] }} color={colors.goldBright}>{countdown}</T>
             </View>
             {active ? (

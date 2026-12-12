@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, Dimensions, FlatList, Pressable, Text, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Card, GhostButton, Icon, IconButton, type IconName, Pill, Row, Screen, T } from '@/components/ui';
 import { ReciterRow } from '@/components/ReciterRow';
+import { MiniPlayer, QuranNowPlaying, type PlayerActions, type PlayerView } from '@/components/QuranPlayer';
 import { reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { SURAHS, surahByNumber } from '@/data/quran';
@@ -20,6 +21,8 @@ import { useHifz } from '@/data/hifz';
 import { arabicStyle, useReaderSettings } from '@/data/readerSettings';
 import { sakinahVoices } from '@/data/sakinahSettings';
 import { langById, surahTranslation, useTranslationLang } from '@/lib/translations';
+import { hasWordMeanings, surahWords, WORD_BY_WORD_CREDIT, type Word } from '@/lib/wordByWord';
+import { useQuranSetup } from '@/data/quranSetup';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { usePresence } from '@/server/live';
@@ -70,6 +73,20 @@ export default function SurahReader() {
       live = false;
     };
   }, [transKey, rs.translation]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Word-by-word meanings (Ayah by ayah layout only), fetched once per surah and language.
+  const showWords = rs.wordByWord && !mushaf;
+  const [words, setWords] = useState<{ key: string; list?: Word[][]; error?: boolean }>({ key: '' });
+  useEffect(() => {
+    if (!showWords) return;
+    let live = true;
+    surahWords(lang, n)
+      .then((list) => live && setWords({ key: transKey, list }))
+      .catch(() => live && setWords({ key: transKey, error: true }));
+    return () => {
+      live = false;
+    };
+  }, [transKey, showWords]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wordsOf = (a: Ayah) => (words.key === transKey ? words.list?.[a.n - 1] : undefined);
   const translationOf = (a: Ayah): string | undefined => (!tl.key ? a.en : trans.key === transKey ? trans.list?.[a.n - 1] : undefined);
   const transStyle = {
     fontSize: tl.rtl ? rs.translationSize + 3 : rs.translationSize,
@@ -96,6 +113,15 @@ export default function SurahReader() {
   const khatam = plan && kst && !kst.done ? { st: kst, at: resumeAt(plan), endPage: plan.pagesRead + kst.leftToday } : null;
   // The last ayah on screen: "Read to here" marks up to it.
   const [lastVisible, setLastVisible] = useState(params.ayah ? Number(params.ayah) : 1);
+  // Ayahs scrolled past count toward the daily goal (small steps only, not big jumps).
+  const counted = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = counted.current;
+    counted.current = lastVisible;
+    if (prev == null) return;
+    if (lastVisible > prev && lastVisible - prev <= 30) useQuranSetup.getState().markRead(n, prev, lastVisible);
+    else if (lastVisible !== prev) useQuranSetup.getState().markRead(n, lastVisible);
+  }, [lastVisible, n]);
   // The last ayah that ends on screen above the khatam bar. Measured on screen after scrolling,
   // which is more reliable than FlatList's viewability (wrong on web for long Arabic rows).
   const rows = useRef(new Map<number, ComponentRef<typeof View>>());
@@ -155,8 +181,21 @@ export default function SurahReader() {
   };
 
   // ---- audio ----
-  const player = useAudioPlayer(null);
-  const status = useAudioPlayerStatus(player);
+  // Two players take turns: while one recites an ayah, the other already holds the
+  // next one, so the recitation runs on without a pause between ayat. Downloaded
+  // surahs play from the phone, so there is no waiting on the internet either.
+  const pA = useAudioPlayer(null);
+  const pB = useAudioPlayer(null);
+  const stA = useAudioPlayerStatus(pA);
+  const stB = useAudioPlayerStatus(pB);
+  const players = [pA, pB] as const;
+  const [active, setActive] = useState<0 | 1>(0);
+  const activeRef = useRef<0 | 1>(0);
+  const player = players[active];
+  const status = active === 0 ? stA : stB;
+  const queued = useRef<string | null>(null); // the uri waiting in the other player
+  const [full, setFull] = useState(false); // full-screen player
+  const [timer, setTimer] = useState(0); // sleep timer, minutes
   const [playing, setPlaying] = useState<number | null>(null); // ayah number in the current queue
   // Hifz: repeat each ayah of a range, with a pause to recite it back.
   // rep and round count from 0. It plays the Arabic only.
@@ -196,8 +235,24 @@ export default function SurahReader() {
   const playAyah = useCallback(
     (a: number, step = 0, voice?: string) => {
       setReciting(false);
-      player.replace({ uri: ayahSource(voice ?? voices[step] ?? voices[0], n, a) });
-      player.play();
+      const uri = ayahSource(voice ?? voices[step] ?? voices[0], n, a);
+      let p = players[activeRef.current];
+      if (queued.current === uri) {
+        // The next ayah is already loaded in the other player: switch to it.
+        p.pause();
+        const other = (1 - activeRef.current) as 0 | 1;
+        activeRef.current = other;
+        setActive(other);
+        p = players[other];
+        queued.current = null;
+      } else {
+        players[1 - activeRef.current].pause();
+        p.replace({ uri });
+      }
+      p.shouldCorrectPitch = true;
+      p.setPlaybackRate(useReaderSettings.getState().rate || 1);
+      p.play();
+      useQuranSetup.getState().markRead(n, a);
       setPlaying(a);
       setVoiceStep(step);
       if (step > 0) return; // same ayah, next voice: no scroll
@@ -205,8 +260,37 @@ export default function SurahReader() {
       if (useReaderSettings.getState().follow) list.current?.scrollToIndex({ index: indexOfAyah(a), viewPosition: 0.3, animated: true });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [player, voices.join(), n, items],
+    [pA, pB, voices.join(), n, items],
   );
+
+  // A new speed from the settings applies to the ayah that is playing.
+  useEffect(() => {
+    pA.setPlaybackRate(rs.rate || 1);
+    pB.setPlaybackRate(rs.rate || 1);
+  }, [rs.rate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Load what comes next into the other player, ready to start the moment this ayah ends.
+  useEffect(() => {
+    if (playing == null || hifz) return;
+    const next = voiceStep + 1 < voices.length ? { a: playing, step: voiceStep + 1 } : continuous && playing < s.ayahs ? { a: playing + 1, step: 0 } : null;
+    if (!next) return;
+    const uri = ayahSource(voices[next.step] ?? voices[0], n, next.a);
+    if (queued.current === uri) return;
+    const other = players[1 - activeRef.current];
+    other.pause();
+    other.replace({ uri });
+    queued.current = uri;
+  }, [playing, voiceStep, continuous, hifz == null, voices.join(), n, active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sleep timer: stop the recitation when it runs out.
+  useEffect(() => {
+    if (!timer) return;
+    const t = setTimeout(() => {
+      stop();
+      setTimer(0);
+    }, timer * 60000);
+    return () => clearTimeout(t);
+  }, [timer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-advance to the next ayah when one finishes.
   useEffect(() => {
@@ -240,7 +324,8 @@ export default function SurahReader() {
 
   const stop = () => {
     if (pauseTimer.current) clearTimeout(pauseTimer.current);
-    player.pause();
+    pA.pause();
+    pB.pause();
     setPlaying(null);
     setHifz(null);
     setReciting(false);
@@ -262,6 +347,13 @@ export default function SurahReader() {
       } else stop();
     } else if (playing < s.ayahs) playAyah(playing + 1);
   };
+  const skipPrev = () => {
+    if (playing == null) return;
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
+    const first = hifz ? hifz.from : 1;
+    if (hifz) setHifz({ ...hifz, rep: 0 });
+    playAyah(Math.max(first, playing - 1));
+  };
   const toggle = () => {
     if (playing == null) return playAyah(params.ayah ? Number(params.ayah) : 1);
     if (status.playing) player.pause();
@@ -270,7 +362,8 @@ export default function SurahReader() {
 
   // Stop audio when leaving / switching surah.
   useEffect(() => () => {
-    player.pause();
+    pA.pause();
+    pB.pause();
     if (pauseTimer.current) clearTimeout(pauseTimer.current);
   }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -303,6 +396,37 @@ export default function SurahReader() {
     router.replace({ pathname: '/quran/[surah]', params: { surah: String(to) } });
   };
   const reciter = voices.map((v) => reciterLabel(reciterById(v))).join(' + ');
+  const nowAyah = playing != null ? ayahs[playing - 1] : undefined;
+  const playerView: PlayerView = {
+    surahName: s.name,
+    surah: n,
+    ayah: playing ?? 1,
+    total: s.ayahs,
+    arabic: nowAyah?.ar,
+    meaning: nowAyah ? translationOf(nowAyah) ?? nowAyah.en : undefined,
+    voiceLine: voices.length > 1 ? `Now: ${reciterLabel(reciterById(voices[voiceStep] ?? voices[0]))} · then ${voiceStep === 0 ? 'meaning' : 'next ayah'}` : reciter,
+    playing: status.playing,
+    buffering: status.isBuffering,
+    progress: status.duration > 0 ? Math.min(1, status.currentTime / status.duration) : 0,
+    continuous,
+    timer,
+    saved: downloaded,
+    dl,
+    hifzLine: hifz ? (reciting ? 'Your turn: recite it back…' : `Ayat ${hifz.from}–${hifz.to} · ${hifz.rep + 1} of ${rs.hifz.each} · round ${hifz.round + 1}${rs.hifz.rounds ? ` of ${rs.hifz.rounds}` : ''}`) : undefined,
+  };
+  const playerActions: PlayerActions = {
+    onToggle: toggle,
+    onPrev: skipPrev,
+    onNext: skipNext,
+    onStop: () => {
+      stop();
+      setTimer(0);
+      setFull(false);
+    },
+    onRepeat: () => setContinuous((c) => !c),
+    setTimer,
+    onDownload: () => (downloaded ? removeDownload() : download()),
+  };
   const initialIndex = params.ayah ? indexOfAyah(Math.max(1, Math.min(s.ayahs, Number(params.ayah)))) : 0;
 
   const header = (
@@ -355,7 +479,7 @@ export default function SurahReader() {
         <GhostButton label={n > 1 ? `‹ ${SURAHS[n - 2].name}` : '—'} onPress={() => n > 1 && go(n - 1)} style={{ flex: 1 }} />
         <GhostButton label={n < 114 ? `${SURAHS[n].name} ›` : '—'} onPress={() => n < 114 && go(n + 1)} style={{ flex: 1 }} />
       </Row>
-      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>{QURAN_TEXT_CREDIT}</T>
+      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>{QURAN_TEXT_CREDIT}{showWords ? ` ${WORD_BY_WORD_CREDIT}` : ''}</T>
     </View>
   );
 
@@ -473,12 +597,30 @@ export default function SurahReader() {
                     <Icon name="eye-off-outline" size={20} color={colors.textMuted} />
                     <T v="bodySm" color={colors.textMuted}>Recite ayah {a.n} from memory, then tap to check</T>
                   </Pressable>
+                ) : showWords && wordsOf(a) ? (
+                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, alignItems: 'flex-start' }}>
+                  {wordsOf(a)!.map((w, i) => (
+                    <View key={i} style={{ alignItems: 'center', maxWidth: 140, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.03)' }}>
+                      <T v="quran" style={{ ...arStyle, lineHeight: Math.round(arStyle.fontSize * 1.9), textAlign: 'center' }}>{w.ar}</T>
+                      <T v="bodySm" color={colors.gold} style={{ fontSize: Math.max(11, rs.translationSize - 3), lineHeight: Math.round(Math.max(11, rs.translationSize - 3) * 1.35), textAlign: 'center' }}>{w.meaning}</T>
+                    </View>
+                  ))}
+                  <View style={{ justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: Math.round(arStyle.fontSize * 1.9) }}>﴿{toArabicDigits(a.n)}﴾</T>
+                  </View>
+                </View>
                 ) : (
                 <T v="quran" style={{ ...arStyle, textAlign: 'right', writingDirection: 'rtl' }}>
                   {a.ar} <T v="quran" color={marked ? colors.emeraldBright : colors.gold} style={{ fontSize: Math.round(arStyle.fontSize * 0.8), lineHeight: arStyle.lineHeight }}>﴿{toArabicDigits(a.n)}﴾</T>
                   {!rs.tools && a.sajda ? ' ۩' : ''}
                 </T>
                 )}
+                {showWords && !wordsOf(a) && !hidden(a.n) ? (
+                  <T v="bodySm" color={colors.textFaint}>{words.key === transKey && words.error ? 'Word meanings need the internet once, then they’re saved.' : 'Loading word meanings…'}</T>
+                ) : null}
+                {showWords && wordsOf(a) && a.n === 1 && !hasWordMeanings(lang) ? (
+                  <T v="bodySm" color={colors.textFaint}>Word meanings aren’t available in {tl.label} yet, so they’re shown in English.</T>
+                ) : null}
                 {rs.translation ? (
                   translationOf(a) ? (
                     <T v="bodyMd" color={colors.textMuted} style={transStyle}>{translationOf(a)}</T>
@@ -533,17 +675,7 @@ export default function SurahReader() {
           </View>
         ) : null}
         {playing != null ? (
-          <Card variant="gold" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-            <Pressable onPress={toggle} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}>
-              {status.isBuffering && !status.playing ? <ActivityIndicator color={colors.onGold} /> : <Icon name={status.playing ? 'pause' : 'play'} size={24} color={colors.onGold} />}
-            </Pressable>
-            <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{hifz ? 'Hifz · ' : `${s.name} · `}Ayah {playing}{hifz ? ` · ${hifz.rep + 1} of ${rs.hifz.each}` : ''}</T>
-              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{hifz ? (reciting ? 'Your turn: recite it back…' : `Ayat ${hifz.from}–${hifz.to} · round ${hifz.round + 1}${rs.hifz.rounds ? ` of ${rs.hifz.rounds}` : ''}`) : voices.length > 1 ? `Now: ${reciterLabel(reciterById(voices[voiceStep] ?? voices[0]))} · then ${voiceStep === 0 ? 'meaning' : 'next ayah'}` : reciter}{downloaded ? ' · offline' : ''}</T>
-            </View>
-            <IconButton icon="skip-next" label="Next ayah" onPress={skipNext} />
-            <IconButton icon="stop" label="Stop" onPress={stop} />
-          </Card>
+          <MiniPlayer v={playerView} a={playerActions} onExpand={() => setFull(true)} />
         ) : (
           <Pressable onPress={toggle} style={{ alignSelf: 'flex-end' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 50, borderRadius: 25, backgroundColor: colors.gold }}>
@@ -553,6 +685,7 @@ export default function SurahReader() {
           </Pressable>
         )}
       </View>
+      {playing != null ? <QuranNowPlaying visible={full} onClose={() => setFull(false)} v={playerView} a={playerActions} /> : null}
       {status.error ? (
         <View style={{ position: 'absolute', top: insets.top + 60, left: space.margin, right: space.margin }}>
           <Card variant="ember"><T v="bodySm">Couldn’t play audio: {status.error}</T></Card>

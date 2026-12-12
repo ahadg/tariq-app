@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import type { Prayer, PrayerState } from '@/data/mock';
 import { colors, radius } from '@/theme/tokens';
 import { Card, GhostButton, Icon, type IconName, Pill, Row, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 export const PRAYER_ICONS: Record<Prayer['id'], IconName> = {
   fajr: 'weather-sunset-up',
@@ -38,7 +39,7 @@ export function PrayerRow({
           {state === 'active' ? <Pill label="Now active" tone="gold" /> : null}
           {state === 'missed' ? <Pill label="Not logged" tone="neutral" /> : null}
         </Row>
-        <T v="bodySm" color={colors.textMuted} numberOfLines={2}>{prayer.time} · {description}</T>
+        <T v="bodySm" color={colors.textMuted} numberOfLines={2}>{fmtTime(prayer.time)} · {description}</T>
       </View>
       {state === 'done' ? (
         <Icon name="check-circle" size={24} color={colors.emeraldBright} />

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlarmRingSettings, AlarmSetup, AlarmTestCard, AlarmTones } from '@/components/AlarmParts';
+import { WakeTaskSettings } from '@/components/WakeTaskSettings';
 import { ALARM_TONES } from '@/lib/nativeAlarm';
 import { AYAH_TONE } from '@/lib/alarmSound';
 import { ayahAudioUrl } from '@/config';
@@ -17,7 +18,7 @@ import { useTestMode } from '@/data/testMode';
 import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
-import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
+import { AppHeader, Card, Chip, ClockTime, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, WAKE_MEANING, WAKE_VOICES, WAKE_VOICE_CLIPS, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { ishaTime, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
@@ -25,6 +26,7 @@ import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
+import { fmtTime } from '@/lib/timeFormat';
 
 type Tab = 'tonight' | 'alarms' | 'sounds' | 'community';
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
@@ -215,7 +217,7 @@ function NightCard({ locked, wake }: { locked: boolean; wake: boolean }) {
           : `Tap Start when you stand to pray, and tap after each pair of rak’ahs. Finish within ${SESSION_EXPIRES_MIN} minutes of your last tap and the night counts.`}
       </T>
       <GoldButton
-        label={open ? 'Start Tahajjud' : `Opens after Isha (${ishaTime()})`}
+        label={open ? 'Start Tahajjud' : `Opens after Isha (${fmtTime(ishaTime())})`}
         icon="hands-pray"
         disabled={!open}
         onPress={() => guard(t.startSession)}
@@ -287,33 +289,48 @@ function AlarmRow({ alarm, locked }: { alarm: TahajjudAlarm; locked: boolean }) 
   const lt = lastThird();
   const fajr = timeToMinutes(NIGHT.fajr);
   const guard = (fn: () => void) => (locked ? openPaywall('tahajjud') : fn());
-  const shift = (delta: number) => guard(() => t.updateAlarm(alarm.id, { time: minutesToTime(timeToMinutes(alarm.time) + delta) }));
+  const isFajr = alarm.kind === 'fajr';
+  const shift = (delta: number) =>
+    guard(() => t.updateAlarm(alarm.id, { time: minutesToTime(timeToMinutes(alarm.time) + delta), ...(isFajr && alarm.fajrOffset != null ? { fajrOffset: alarm.fajrOffset + delta } : null) }));
+  const fajrAt = (offset: number) => guard(() => t.updateAlarm(alarm.id, { time: minutesToTime(fajr + offset), fajrOffset: offset, label: offset ? `${-offset} min before Fajr` : 'At Fajr' }));
 
   return (
     <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: alarm.enabled ? 'rgba(253,230,138,0.45)' : colors.glassStroke, backgroundColor: 'rgba(13,21,39,0.8)', padding: 14, gap: 10 }}>
       <Pressable onPress={() => setOpen((o) => !o)}>
         <Row>
           <View style={{ flex: 1 }}>
-            <T v="displayHero" color={alarm.enabled ? '#FDE68A' : colors.textFaint} style={{ fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] }}>{alarm.time}</T>
-            <T v="bodySm" color={colors.textMuted}>{alarm.label} · {sound.title}</T>
+            <ClockTime time={alarm.time} v="displayHero" color={alarm.enabled ? '#FDE68A' : colors.textFaint} style={{ fontSize: 34, lineHeight: 40 }} />
+            <Row gap={6}>
+              <Icon name={isFajr ? 'weather-sunset-up' : 'weather-night'} size={14} color={isFajr ? colors.gold : colors.textMuted} />
+              <T v="bodySm" color={colors.textMuted} style={{ flex: 1 }} numberOfLines={1}>{isFajr ? 'Fajr' : 'Tahajjud'} · {alarm.label}{isFajr ? '' : ` · ${sound.title}`}</T>
+            </Row>
           </View>
           <Switch value={alarm.enabled} onValueChange={(v) => guard(() => t.updateAlarm(alarm.id, { enabled: v }))} trackColor={{ true: '#CA8A04', false: '#333' }} />
         </Row>
       </Pressable>
       {open ? (
         <View style={{ gap: 10 }}>
+          {isFajr ? (
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              <Chip label={`At Fajr ${fmtTime(NIGHT.fajr)}`} active={alarm.fajrOffset === 0} onPress={() => fajrAt(0)} />
+              <Chip label="10m before" active={alarm.fajrOffset === -10} onPress={() => fajrAt(-10)} />
+              <Chip label="20m before" active={alarm.fajrOffset === -20} onPress={() => fajrAt(-20)} />
+            </Row>
+          ) : (
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            <Chip label={`Last third ${lt.start}`} onPress={() => guard(() => t.updateAlarm(alarm.id, { time: lt.start, label: 'Last third of the night' }))} />
+            <Chip label={`Last third ${fmtTime(lt.start)}`} onPress={() => guard(() => t.updateAlarm(alarm.id, { time: lt.start, label: 'Last third of the night' }))} />
             <Chip label="1h before Fajr" onPress={() => guard(() => t.updateAlarm(alarm.id, { time: minutesToTime(fajr - 60), label: '1 hour before Fajr' }))} />
             <Chip label="30m before Fajr" onPress={() => guard(() => t.updateAlarm(alarm.id, { time: minutesToTime(fajr - 30), label: '30 min before Fajr' }))} />
           </Row>
+          )}
+          {isFajr && alarm.fajrOffset != null ? <T v="bodySm" color={colors.textFaint}>Moves with Fajr each day.</T> : null}
           <Row gap={8}>
             <GhostButton label="−15" onPress={() => shift(-15)} />
             <GhostButton label="−5" onPress={() => shift(-5)} />
             <GhostButton label="+5" onPress={() => shift(5)} />
             <GhostButton label="+15" onPress={() => shift(15)} />
           </Row>
-          <T v="labelXs" color={colors.textMuted}>Wake-up ayah</T>
+          <T v="labelXs" color={colors.textMuted}>{isFajr ? 'Ayah on the alarm' : 'Wake-up ayah'}</T>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {ALARM_SOUNDS.map((s) => (
               <Chip key={s.id} label={s.title.split(' ').slice(0, 3).join(' ')} active={s.id === alarm.soundId} onPress={() => guard(() => t.updateAlarm(alarm.id, { soundId: s.id }))} />
@@ -329,26 +346,35 @@ function AlarmRow({ alarm, locked }: { alarm: TahajjudAlarm; locked: boolean }) 
 function Alarms({ locked }: { locked: boolean }) {
   const t = useTahajjud();
   const lt = lastThird();
+  const nightCount = t.alarms.filter((a) => a.kind !== 'fajr').length;
   return (
     <View style={{ gap: 10 }}>
       <AlarmSetup locked={locked} />
+      <WakeTaskSettings locked={locked} />
       {t.alarms.map((a) => (
         <AlarmRow key={a.id} alarm={a} locked={locked} />
       ))}
-      {t.alarms.length < 5 ? (
+      {!t.alarms.some((a) => a.kind === 'fajr') ? (
+        <GhostButton
+          label={`Add Fajr alarm (${fmtTime(NIGHT.fajr)})`}
+          icon="weather-sunset-up"
+          onPress={() => (locked ? openPaywall('tahajjud') : t.addAlarm({ label: 'At Fajr', time: NIGHT.fajr, soundId: t.defaultSound, kind: 'fajr', fajrOffset: 0 }))}
+        />
+      ) : null}
+      {t.alarms.length < 6 ? (
         <GoldButton
           label="Add Tahajjud alarm"
           icon="alarm-plus"
           onPress={() =>
             locked
               ? openPaywall('tahajjud')
-              : t.addAlarm({ label: t.alarms.length ? 'Backup alarm' : 'Last third of the night', time: t.alarms.length ? minutesToTime(timeToMinutes(lt.start) + 15 * t.alarms.length) : lt.start, soundId: t.defaultSound })
+              : t.addAlarm({ label: nightCount ? 'Backup alarm' : 'Last third of the night', time: nightCount ? minutesToTime(timeToMinutes(lt.start) + 15 * nightCount) : lt.start, soundId: t.defaultSound })
           }
         />
       ) : null}
       <T v="bodySm" color={colors.textFaint}>
         {t.canSchedule
-          ? 'Alarms repeat every night. To keep your streak, press Start Tahajjud on the alarm (or open Tahajjud Station) when you stand to pray. Add a backup 10–15 minutes later so you don’t sleep through.'
+          ? 'Alarms repeat every night. To keep your streak, press Start Tahajjud on the alarm (or open Tahajjud Station) when you stand to pray. Add a backup 10–15 minutes later so you don’t sleep through. A Fajr alarm follows Fajr as it moves through the year.'
           : 'On the web preview alarms are saved only; on the phone they ring as daily notifications.'}
       </T>
     </View>
@@ -594,7 +620,8 @@ export default function TahajjudScreen() {
   const locked = !hasAccess('tahajjud');
   const insets = useSafeAreaInsets();
   const now = useNow();
-  const [tab, setTab] = useState<Tab>('tonight');
+  const tabParam = useLocalSearchParams<{ tab?: string }>().tab;
+  const [tab, setTab] = useState<Tab>(TABS.some((x) => x.id === tabParam) ? (tabParam as Tab) : 'tonight');
   const testOn = useTestMode((x) => x.on);
   const testMode = __DEV__ && testOn;
   // Opened from the alarm or an "Are you up?" nudge.
@@ -623,9 +650,9 @@ export default function TahajjudScreen() {
         <Row gap={14}>
           <Moon />
           <View style={{ flex: 1, gap: 2 }}>
-            <T v="labelXs" color="#FDE68A">{inLastThird ? 'The last third has begun' : `Last third begins ${lt.start}`}</T>
+            <T v="labelXs" color="#FDE68A">{inLastThird ? 'The last third has begun' : `Last third begins ${fmtTime(lt.start)}`}</T>
             <T v="displayHero" color="#FDE68A" style={{ fontSize: 34, lineHeight: 40, fontVariant: ['tabular-nums'] }}>{countdown}</T>
-            <T v="bodySm" color={colors.textMuted}>{inLastThird ? `Your Lord is calling · until Fajr ${NIGHT.fajr}` : `until the descent · Fajr ${NIGHT.fajr}`}</T>
+            <T v="bodySm" color={colors.textMuted}>{inLastThird ? `Your Lord is calling · until Fajr ${fmtTime(NIGHT.fajr)}` : `until the descent · Fajr ${fmtTime(NIGHT.fajr)}`}</T>
           </View>
         </Row>
 

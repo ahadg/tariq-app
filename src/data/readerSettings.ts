@@ -28,6 +28,10 @@ type State = {
   tone: TextTone;
   translation: boolean;
   translationSize: number;
+  /** Show each Arabic word with its meaning under it (Ayah by ayah layout). */
+  wordByWord: boolean;
+  /** Recitation speed: 1 is normal. */
+  rate: number;
   /** Scroll along with the recitation. */
   follow: boolean;
   /** Show the ayah number, bookmark and play buttons above each ayah (ayah mode). */
@@ -45,6 +49,21 @@ export type HifzPrefs = { each: number; rounds: number; pause: number; hide: boo
 export const HIFZ_EACH = [1, 3, 5, 10];
 export const HIFZ_ROUNDS = [1, 3, 5, 0];
 export const HIFZ_PAUSE = [0, 2, 5, 10];
+/** Recitation speeds offered in settings and in the Quran setup. */
+export const RATES: { rate: number; label: string; note: string }[] = [
+  { rate: 0.75, label: '0.75×', note: 'Slow, to follow along' },
+  { rate: 1, label: '1×', note: 'As recited' },
+  { rate: 1.25, label: '1.25×', note: 'A little faster' },
+  { rate: 1.5, label: '1.5×', note: 'Fast review' },
+];
+
+/** How the Quran is shown: the three choices of the Quran setup. */
+export type DisplayMode = 'arabic' | 'meaning' | 'words';
+export const displayModeOf = (s: { translation: boolean; wordByWord: boolean }): DisplayMode => (s.wordByWord ? 'words' : s.translation ? 'meaning' : 'arabic');
+/** The settings a display mode stands for. Word by word needs the Ayah by ayah layout. */
+export const displayPatch = (m: DisplayMode): { translation: boolean; wordByWord: boolean; mode?: ReaderMode } =>
+  m === 'arabic' ? { translation: false, wordByWord: false } : m === 'meaning' ? { translation: true, wordByWord: false } : { translation: true, wordByWord: true, mode: 'ayah' };
+
 type Actions = { set: (patch: Partial<State>) => void; reset: () => void };
 
 const DEFAULTS: State = {
@@ -54,6 +73,8 @@ const DEFAULTS: State = {
   tone: 'bright',
   translation: true,
   translationSize: TRANSLATION_SIZES.default,
+  wordByWord: false,
+  rate: 1,
   follow: true,
   tools: true,
   keepAwake: true,

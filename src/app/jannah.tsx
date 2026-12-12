@@ -20,6 +20,7 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 
 import { addDays, canTick, dayKey, deedRule, dueDeeds, eveningReminder, isFast, morningReminder, nextDue, nextHijriDay, scheduleLabel } from '@/data/gateSchedule';
 import type { TestReminder } from '@/components/ReminderTestCard';
+import { fmtTime } from '@/lib/timeFormat';
 
 function DeedRow({ gate, deed, locked }: { gate: JannahGate; deed: GateDeed; locked: boolean }) {
   const j = useJannah();
@@ -142,7 +143,7 @@ function GateDetail({ gate, locked, onOpenSettings }: { gate: JannahGate; locked
         <Pressable accessibilityRole="button" accessibilityLabel="Reminder settings" onPress={onOpenSettings} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderWidth: 1, borderColor: reminders.length ? `${gate.color}66` : colors.glassStroke, backgroundColor: reminders.length ? `${gate.color}14` : colors.glass1, opacity: pressed ? 0.75 : 1 })}>
           <Icon name={reminders.length ? 'bell-ring' : 'bell-plus-outline'} size={20} color={gate.color} />
           <T v="bodySm" style={{ flex: 1 }} color={reminders.length ? colors.text : colors.textMuted}>
-            {reminders.length ? reminders.map(({ k, r }) => `${k.title} ${r.time}`).join(' · ') : 'Get a daily reminder for this gate'}
+            {reminders.length ? reminders.map(({ k, r }) => `${k.title} ${fmtTime(r.time)}`).join(' · ') : 'Get a daily reminder for this gate'}
           </T>
           <T v="labelMd" color={gate.color}>{reminders.length ? 'Change' : 'Set'}</T>
         </Pressable>

@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, Switch, View } from 'react-native';
 import { minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { colors, fonts, radius } from '@/theme/tokens';
-import { Icon, type IconName, T } from './ui';
+import { ClockTime, Icon, type IconName, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 export function SheetLabel({ children }: { children: string }) {
   return <T v="labelXs" color={colors.gold} style={{ marginTop: 14, marginBottom: 2 }}>{children}</T>;
@@ -30,7 +31,7 @@ export function ReminderCard({ title, icon, tint, enabled, time, presets, onTogg
         </LinearGradient>
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{title}</T>
-          <T v="bodySm" color={enabled ? tint[0] : colors.textFaint}>{enabled ? `Every day at ${time}` : 'Reminder off'}</T>
+          <T v="bodySm" color={enabled ? tint[0] : colors.textFaint}>{enabled ? `Every day at ${fmtTime(time)}` : 'Reminder off'}</T>
         </View>
         <Switch accessibilityLabel={`${title} reminder`} value={enabled} onValueChange={onToggle} trackColor={{ true: tint[1], false: '#333' }} />
       </View>
@@ -38,14 +39,14 @@ export function ReminderCard({ title, icon, tint, enabled, time, presets, onTogg
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 3, borderRadius: radius.full, borderWidth: 1, borderColor: `${tint[1]}66`, backgroundColor: 'rgba(255,255,255,0.03)' }}>
             <StepButton icon="minus" label="15 minutes earlier" onPress={() => shift(-15)} />
-            <T v="headlineSm" style={{ fontSize: 16, lineHeight: 20, fontVariant: ['tabular-nums'], minWidth: 44, textAlign: 'center' }} color={tint[0]}>{time}</T>
+            <ClockTime time={time} v="headlineSm" style={{ fontSize: 16, lineHeight: 20, minWidth: 64, textAlign: 'center' }} color={tint[0]} />
             <StepButton icon="plus" label="15 minutes later" onPress={() => shift(15)} />
           </View>
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
             {presets.map((p) => {
               const on = p.time === time;
               return (
-                <Pressable key={p.label} accessibilityRole="button" accessibilityLabel={`${p.label}, ${p.time}`} onPress={() => onTime(p.time)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.full, borderWidth: 1, borderColor: on ? tint[1] : colors.glassStrokeStrong, backgroundColor: on ? `${tint[1]}33` : 'transparent' }}>
+                <Pressable key={p.label} accessibilityRole="button" accessibilityLabel={`${p.label}, ${fmtTime(p.time)}`} onPress={() => onTime(p.time)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.full, borderWidth: 1, borderColor: on ? tint[1] : colors.glassStrokeStrong, backgroundColor: on ? `${tint[1]}33` : 'transparent' }}>
                   <T v="labelMd" style={{ fontSize: 11, lineHeight: 14 }} color={on ? tint[0] : colors.textMuted}>{p.label}</T>
                 </Pressable>
               );

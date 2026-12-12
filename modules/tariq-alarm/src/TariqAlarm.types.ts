@@ -10,7 +10,14 @@ export type AlarmSpec = {
   fadeSeconds: number;
   snoozeMinutes: number;
   vibrate: boolean;
+  /** "tahajjud" or "fajr": the words and buttons on the alarm screen. */
+  kind: string;
+  /** When true the alarm can't simply be stopped: it opens the app for a wake-up task. */
+  task: boolean;
 };
+
+/** The alarm ringing right now (Android), so the app can open its wake-up task. */
+export type RingingAlarm = { id: string; kind: string; task: boolean };
 
 export type AlarmStatus = {
   /** iPhone: AlarmKit allowed. Android: notifications allowed. */

@@ -2,10 +2,12 @@
 // the Khatam reading plan is Tariq+).
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppHeader, Card, GoldButton, Icon, IconButton, type IconName, Pill, Ring, Row, Screen, T } from '@/components/ui';
 import { khatamStatus } from '@/data/khatam';
+import { minutesFor, useQuranSetup, useReadToday } from '@/data/quranSetup';
+import { useFmtTime } from '@/lib/timeFormat';
 import { ReciterFab } from '@/components/ReciterPicker';
 import { ReaderSettingsSheet } from '@/components/ReaderSettings';
 import { useDevotion } from '@/data/DevotionContext';
@@ -93,6 +95,22 @@ export default function QuranIndex() {
 
   const last = d.lastRead ? surahByNumber(d.lastRead.surah) : null;
 
+  // The first time the Quran opens, walk through the setup. Reminders are planned again on each visit.
+  const setupDone = useQuranSetup((x) => x.done);
+  const goal = useQuranSetup((x) => x.dailyAyahs);
+  const readingTime = useQuranSetup((x) => x.time);
+  const readToday = useReadToday();
+  const { fmtTime } = useFmtTime();
+  useEffect(() => {
+    const check = () => {
+      const st = useQuranSetup.getState();
+      if (!st.done) router.push('/quran/setup');
+      else st.replan();
+    };
+    if (useQuranSetup.persist.hasHydrated()) check();
+    else return useQuranSetup.persist.onFinishHydration(check);
+  }, []);
+
   const header = (
     <View style={{ gap: space.md }}>
       <AppHeader back subtitle="Quran" right={<IconButton icon="cog-outline" label="Quran settings" color={colors.gold} onPress={() => setSettingsOpen(true)} />} />
@@ -145,6 +163,24 @@ export default function QuranIndex() {
             </Pressable>
           );
         })()}
+        {setupDone ? (
+          <Card variant={readToday >= goal ? 'emerald' : 'glass'} onPress={() => (last && d.lastRead ? openSurah(last.n, d.lastRead.ayah) : openSurah(1))} style={{ width: SHELF_W, height: SHELF_H, justifyContent: 'space-between', gap: 0 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <T v="labelXs" color={readToday >= goal ? colors.emeraldBright : colors.gold}>Today’s goal</T>
+              <Icon name="target" size={16} color={readToday >= goal ? colors.emeraldBright : colors.gold} />
+            </Row>
+            <Row gap={10}>
+              <Ring value={Math.min(1, readToday / Math.max(1, goal))} size={54} stroke={5}>
+                <T v="labelMd">{Math.min(readToday, 999)}</T>
+              </Ring>
+              <View style={{ flex: 1 }}>
+                <T v="headlineSm" numberOfLines={1}>{readToday >= goal ? 'Done ✓' : `${goal - readToday} left`}</T>
+                <T v="bodySm" color={colors.textMuted} numberOfLines={1}>of {goal} ayahs</T>
+              </View>
+            </Row>
+            <T v="labelMd" fit color={readToday >= goal ? colors.emeraldBright : colors.gold}>{readToday >= goal ? 'MashaAllah' : `≈ ${minutesFor(goal - readToday)} min · ${fmtTime(readingTime)}`}</T>
+          </Card>
+        ) : null}
         {last && d.lastRead ? (
           <ShelfCard
             icon="book-open-page-variant"

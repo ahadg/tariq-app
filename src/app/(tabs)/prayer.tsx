@@ -1,17 +1,20 @@
 // Prayer (free). Follows the clock: by day the five prayers lead and the Tahajjud
 // banner comes last; from Isha to Fajr it comes first. Azkar fills the rest.
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { AfterPrayerAzkar } from '@/components/AfterPrayerAzkar';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { TahajjudBanner } from '@/components/TahajjudBanner';
-import { AppHeader, Card, GoldButton, Icon, IconButton, ProgressBar, Row, Screen, T } from '@/components/ui';
+import { AppHeader, Card, ClockTime, GoldButton, Icon, IconButton, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { PRAYERS } from '@/data/mock';
 import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
+import { usePrayerSetup } from '@/data/prayerSetup';
 import { usePrayers } from '@/data/PrayerContext';
 import { formatHijri, toHijri } from '@/lib/hijri';
 import { formatMinutes } from '@/lib/prayerClock';
 import { colors, radius, space } from '@/theme/tokens';
+import { fmtTime } from '@/lib/timeFormat';
 
 /** The open prayer (or the next one) and all five, in one card. */
 function FivePrayers() {
@@ -29,7 +32,7 @@ function FivePrayers() {
             <T v="arabic" color={colors.textMuted} style={{ fontSize: 18, lineHeight: 28 }}>{focus.arabic}</T>
           </Row>
           <T v="bodySm" color={colors.textMuted}>
-            {active ? `${formatMinutes(clock.currentEndsIn)} left` : `${next.time} · in ${formatMinutes(clock.nextIn)}`}
+            {active ? `${formatMinutes(clock.currentEndsIn)} left` : `${fmtTime(next.time)} · in ${formatMinutes(clock.nextIn)}`}
           </T>
         </View>
         {active ? (
@@ -52,7 +55,7 @@ function FivePrayers() {
               key={p.id}
               disabled={s === 'upcoming'}
               accessibilityRole="button"
-              accessibilityLabel={`${p.name}, ${p.time}, ${s === 'done' ? 'prayed' : s === 'upcoming' ? 'upcoming' : 'not logged'}`}
+              accessibilityLabel={`${p.name}, ${fmtTime(p.time)}, ${s === 'done' ? 'prayed' : s === 'upcoming' ? 'upcoming' : 'not logged'}`}
               onPress={() => (s === 'done' ? unmarkPrayed(p.id) : markPrayed(p.id))}
               style={{
                 flex: 1,
@@ -67,7 +70,7 @@ function FivePrayers() {
             >
               <Icon name={s === 'done' ? 'check-circle' : PRAYER_ICONS[p.id]} size={20} color={tint} />
               <T v="labelMd" color={s === 'upcoming' ? colors.textMuted : colors.text} style={{ fontSize: 11, letterSpacing: 0 }} numberOfLines={1}>{p.name}</T>
-              <T v="bodySm" color={colors.textMuted} style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>{p.time}</T>
+              <ClockTime time={p.time} v="bodySm" color={colors.textMuted} style={{ fontSize: 11 }} />
             </Pressable>
           );
         })}
@@ -82,6 +85,14 @@ function FivePrayers() {
 export default function PrayerScreen() {
   const { clock } = usePrayers();
   const place = currentPlace(usePrayerSettings());
+  // The first time Prayer opens, walk through the setup (location, method, Adhan, alarms).
+  useEffect(() => {
+    const check = () => {
+      if (!usePrayerSetup.getState().done) router.push('/prayer-setup' as never);
+    };
+    if (usePrayerSetup.persist.hasHydrated()) check();
+    else return usePrayerSetup.persist.onFinishHydration(check);
+  }, []);
 
   return (
     <Screen fill>

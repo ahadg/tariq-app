@@ -1,5 +1,6 @@
 // Conversation list used by the Messages tab.
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { buddySummary, useSocial } from '@/data/social';
@@ -9,6 +10,7 @@ import { useChat } from '@/server/chat';
 import { Avatar } from './Avatar';
 import { BuddyStreakPill, Flame } from './Streaks';
 import { Card, GhostButton, Icon, Inset, Row, SectionHeader, T } from './ui';
+import { fmtDate } from '@/lib/timeFormat';
 
 /** Snap-style row of buddy streaks at the top of Messages. */
 function BuddyStrip() {
@@ -72,13 +74,15 @@ function BuddyStrip() {
 const timeLabel = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
-  return today ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : d.toLocaleDateString([], { weekday: 'short' });
+  return today ? fmtDate(d) : d.toLocaleDateString([], { weekday: 'short' });
 };
 
 /** Signed in: real chats from the server, plus friends you haven't messaged yet. */
 function LiveChats() {
   const { chats, error } = useChat();
   const friends = useServerBuddies((x) => x.buddies);
+  // New friends (an accepted salam) show up each time Messages opens.
+  useFocusEffect(useCallback(() => void useServerBuddies.getState().refresh(), []));
   const without = friends.filter((b) => !chats.some((c) => c.friend.id === b.friend.id && c.lastMessage));
   const open = (id: string) => router.push({ pathname: '/chat/[id]', params: { id } });
   return (
@@ -116,7 +120,7 @@ function LiveChats() {
         </>
       ) : null}
       {!chats.length && !friends.length && !error ? (
-        <T v="bodySm" color={colors.textMuted}>No chats yet. Add a friend with an invite code in Friend streaks, then say salam.</T>
+        <T v="bodySm" color={colors.textMuted}>No chats yet. Find people in Ummah › Find Members and send salam; once they accept, you can message them here.</T>
       ) : null}
     </>
   );

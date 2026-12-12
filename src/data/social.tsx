@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dayKey, deedToday, liveDays, markDone, newDeedStreak, yesterdayKey, type DeedStreak, type StreakDeed } from './buddyStreaks';
+import { fmtDate } from '@/lib/timeFormat';
 
 export { dayKey };
 
@@ -166,8 +167,7 @@ type SocialValue = {
 const Ctx = createContext<SocialValue | null>(null);
 
 const nowTime = () => {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return fmtDate(new Date());
 };
 
 export function SocialProvider({ children }: { children: ReactNode }) {

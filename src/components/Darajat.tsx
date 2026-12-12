@@ -12,6 +12,7 @@ import { useTahajjud } from '@/data/TahajjudContext';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Icon, Quote, Row, SectionHeader, T } from './ui';
+import { fmtTime } from '@/lib/timeFormat';
 
 const TERRACES = 10; // each terrace stands for ten of the hundred levels
 const mix = (a: string, b: string, t: number) => {
@@ -226,7 +227,7 @@ export function DarajatView({ locked, onOpenSettings }: { locked: boolean; onOpe
             <Pressable accessibilityRole="button" accessibilityLabel="Dua reminder settings" onPress={() => guard(onOpenSettings)} hitSlop={8}>
               <Row gap={4}>
                 <Icon name={dua.enabled ? 'bell-ring' : 'bell-plus-outline'} size={14} color={colors.gold} />
-                <T v="labelMd" color={colors.gold}>{dua.enabled ? `Daily ${dua.time}` : 'Remind me'}</T>
+                <T v="labelMd" color={colors.gold}>{dua.enabled ? `Daily ${fmtTime(dua.time)}` : 'Remind me'}</T>
               </Row>
             </Pressable>
           </Row>
