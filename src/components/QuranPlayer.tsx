@@ -56,6 +56,20 @@ function DownloadButton({ saved, dl, onPress }: { saved: boolean; dl: PlayerView
 }
 
 /** The bar at the bottom of the reader while a recitation is on. Tap it to open the full player. */
+/** Tap to step through the speeds. Shares the reader setting, so it matches the full player. */
+function SpeedChip() {
+  const rs = useReaderSettings();
+  const i = Math.max(0, RATES.findIndex((x) => x.rate === (rs.rate || 1)));
+  const cur = RATES[i] ?? RATES[1];
+  const next = RATES[(i + 1) % RATES.length];
+  const off = cur.rate !== 1;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Speed ${cur.label}. Tap for ${next.label}`} hitSlop={6} onPress={() => rs.set({ rate: next.rate })} style={({ pressed }) => ({ minWidth: 44, paddingHorizontal: 8, paddingVertical: 5, borderRadius: radius.full, borderWidth: 1, alignItems: 'center', borderColor: off ? colors.gold : colors.goldStroke, backgroundColor: off ? colors.goldSoft : 'transparent', opacity: pressed ? 0.7 : 1 })}>
+      <T v="labelMd" color={off ? colors.gold : colors.textMuted}>{cur.label}</T>
+    </Pressable>
+  );
+}
+
 export function MiniPlayer({ v, a, onExpand }: { v: PlayerView; a: PlayerActions; onExpand: () => void }) {
   return (
     <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.goldStroke }}>
@@ -68,6 +82,7 @@ export function MiniPlayer({ v, a, onExpand }: { v: PlayerView; a: PlayerActions
             <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{v.hifzLine ? 'Hifz · ' : `${v.surahName} · `}Ayah {v.ayah}<T v="bodySm" color={colors.textMuted}> / {v.total}</T></T>
             <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{v.hifzLine ?? v.voiceLine}{v.saved ? ' · offline' : ''}</T>
           </Pressable>
+          <SpeedChip />
           <IconButton icon="skip-next" label="Next ayah" onPress={a.onNext} />
           <IconButton icon="arrow-expand" label="Open the full-screen player" onPress={onExpand} />
           <IconButton icon="close" label="Stop" onPress={a.onStop} />

@@ -8,7 +8,9 @@ import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import { api, apiBase, loadTokens } from './api';
 import { onSignOut, useAccount } from './account';
+import { useServerBuddies } from './buddies';
 import { useChat, type ChatMessage } from './chat';
+import { useFriendRequests } from './people';
 
 let socket: Socket | null = null;
 let users = 0; // screens on show that want the socket
@@ -28,11 +30,19 @@ function open() {
   });
   s.on('message', (e: { friendId: string; message: ChatMessage }) => useChat.getState().received(e.friendId, e.message));
   s.on('read', (e: { friendId: string; at: string }) => useChat.getState().seen(e.friendId, e.at));
+  // Someone sent you salam, or a salam was accepted: refresh requests and friends.
+  s.on('salam', () => useFriendRequests.getState().load());
+  s.on('friendAccepted', () => {
+    useFriendRequests.getState().load();
+    useServerBuddies.getState().refresh();
+    useChat.getState().loadChats();
+  });
   // Catch up on anything that arrived while the socket was closed.
   s.on('connect', () => {
     const chat = useChat.getState();
     chat.loadChats();
     if (chat.openFriendId) chat.loadMessages(chat.openFriendId);
+    useFriendRequests.getState().load();
   });
   // The server closes the socket when the access token has expired. Any REST
   // call refreshes it; then try once more, at most once a minute.

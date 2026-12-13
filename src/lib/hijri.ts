@@ -78,10 +78,12 @@ export const EVENTS: IslamicEvent[] = [
   { id: 'israa', name: 'Isra & Mi’raj', arabic: 'الإِسْرَاء وَالمِعْرَاج', month: 7, day: 27, icon: 'weather-night', note: 'The Night Journey and Ascension' },
   { id: 'shaban', name: 'Mid-Sha’ban', arabic: 'نِصْف شَعْبَان', month: 8, day: 15, icon: 'moon-full', note: 'Laylat al-Bara’ah' },
   { id: 'ramadan', name: 'Ramadan begins', arabic: 'رَمَضَان', month: 9, day: 1, icon: 'moon-waning-crescent', note: 'The month of fasting and Quran', major: true },
+  { id: 'lastten', name: 'Last 10 nights', arabic: 'العَشْر الأَوَاخِر', month: 9, day: 21, icon: 'weather-night', note: 'Seek Laylat al-Qadr in the odd nights' },
   { id: 'qadr', name: 'Laylat al-Qadr', arabic: 'لَيْلَة القَدْر', month: 9, day: 27, icon: 'star-four-points', note: 'Seek it in the last ten odd nights', major: true },
   { id: 'fitr', name: 'Eid al-Fitr', arabic: 'عِيد الفِطْر', month: 10, day: 1, icon: 'party-popper', note: 'Celebration after Ramadan', major: true },
   { id: 'dhulhijjah', name: 'First 10 of Dhul Hijjah', arabic: 'العَشْر الأَوَائِل', month: 12, day: 1, icon: 'sun-compass', note: 'The best days of the year' },
   { id: 'arafah', name: 'Day of Arafah', arabic: 'يَوْم عَرَفَة', month: 12, day: 9, icon: 'image-filter-hdr', note: 'Fasting expiates two years of sins', major: true },
+  { id: 'tarwiyah', name: 'Day of Tarwiyah', arabic: 'يَوْم التَّرْوِيَة', month: 12, day: 8, icon: 'tent', note: 'Hajj begins: pilgrims head to Mina' },
   { id: 'adha', name: 'Eid al-Adha', arabic: 'عِيد الأَضْحَى', month: 12, day: 10, icon: 'party-popper', note: 'Festival of Sacrifice', major: true },
 ];
 

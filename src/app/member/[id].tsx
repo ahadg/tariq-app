@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
 import { Stars } from '@/components/Ambient';
-import { Avatar } from '@/components/Avatar';
+import { Avatar, MyAvatar } from '@/components/Avatar';
 import { BuddyStreakPill, Flame } from '@/components/Streaks';
 import { BuddySettingsSheet } from '@/components/BuddyStreaks';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, type IconName, Pill, ProgressBar, Row, Screen, T } from '@/components/ui';
@@ -129,7 +129,7 @@ function SampleMember({ id }: { id: string }) {
       <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.goldStroke }}>
         <LinearGradient colors={['#2A2140', '#14213D', '#0B1528']} style={{ padding: space.lg, alignItems: 'center', gap: 8 }}>
           <Stars count={16} />
-          <Avatar name={p.name} size={84} ring={p.online ? colors.emeraldBright : colors.gold} />
+          {isMe ? <MyAvatar size={84} ring={colors.emeraldBright} fallbackName={p.name} /> : <Avatar name={p.name} id={p.id} size={84} ring={p.online ? colors.emeraldBright : colors.gold} />}
           <T v="headlineMd">{p.name}</T>
           <T v="bodySm" color={colors.textMuted}>{p.station}{p.shares.distance && !isMe ? ` · ${p.distanceKm} km away` : ''}</T>
           <Row gap={6} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>

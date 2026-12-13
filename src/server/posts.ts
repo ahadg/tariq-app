@@ -9,7 +9,7 @@ export type ReactionKind = 'ameen' | 'jazak' | 'mashallah';
 export type FeedScope = 'ummah' | 'friends';
 export type ServerPost = {
   id: string;
-  author: { id: string; name: string };
+  author: { id: string; name: string; avatarUrl?: string | null };
   kind: PostKind;
   text: string;
   visibility: FeedScope;
@@ -19,7 +19,7 @@ export type ServerPost = {
   comments: number;
   mine: boolean;
 };
-export type ServerComment = { id: string; author: { id: string; name: string }; text: string; createdAt: string; mine: boolean };
+export type ServerComment = { id: string; author: { id: string; name: string; avatarUrl?: string | null }; text: string; createdAt: string; mine: boolean };
 
 type State = {
   scope: FeedScope;

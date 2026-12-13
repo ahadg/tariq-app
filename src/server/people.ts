@@ -10,6 +10,8 @@ import { api, ApiError } from './api';
 export type ServerPerson = {
   id: string;
   name: string;
+  /** Profile picture path, or null for the default avatar. */
+  avatarUrl?: string | null;
   city: string | null;
   country: string | null;
   online: boolean;

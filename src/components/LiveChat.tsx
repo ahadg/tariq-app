@@ -22,6 +22,7 @@ export function LiveChat({ friendId }: { friendId: string }) {
   const buddy = useServerBuddies((x) => x.buddies.find((b) => b.friend.id === friendId));
   const chat = chats.find((c) => c.friend.id === friendId);
   const name = chat?.friend.name ?? buddy?.friend.name ?? 'Your friend';
+  const avatarUrl = chat?.friend.avatarUrl ?? buddy?.friend.avatarUrl ?? null;
   const online = !!chat?.friend.online;
   const list = messages[friendId] ?? [];
   const lastMine = [...list].reverse().find((m) => m.from === 'me');
@@ -55,7 +56,7 @@ export function LiveChat({ friendId }: { friendId: string }) {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.void }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Row gap={12} style={{ paddingTop: insets.top + 8, paddingHorizontal: space.margin, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: colors.surface }}>
         <IconButton icon="chevron-left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages'))} />
-        <Avatar name={name} size={40} ring={online ? colors.emeraldBright : colors.gold} />
+        <Avatar name={name} id={friendId} uri={avatarUrl} size={40} ring={online ? colors.emeraldBright : colors.gold} />
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{name}</T>
           <T v="bodySm" color={online ? colors.emeraldBright : colors.textMuted}>{online ? 'Online' : 'Offline'}</T>

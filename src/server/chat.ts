@@ -6,7 +6,7 @@ import { onSignOut } from './account';
 import { api } from './api';
 
 export type ChatMessage = { id: string; from: 'me' | 'them'; text: string; createdAt: string };
-export type ChatSummary = { friend: { id: string; name: string; online: boolean }; lastMessage: ChatMessage | null; unread: number };
+export type ChatSummary = { friend: { id: string; name: string; avatarUrl?: string | null; online: boolean }; lastMessage: ChatMessage | null; unread: number };
 
 type State = {
   chats: ChatSummary[];

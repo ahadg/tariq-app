@@ -1,15 +1,18 @@
 // Ayah translations in many languages.
 //
-// English (Pickthall) is bundled with the app. Every other language comes from
-// QuranEnc.com (King Fahd Complex / Rowwad translations, free to use with credit
-// and without changing the text). A surah is fetched once, then kept in memory
-// and, on the phone, saved on the device so it also works offline.
+// English (Pickthall) is bundled with the app. Every other language is a
+// QuranEnc.com translation (King Fahd Complex / Rowwad, free to use with credit,
+// the version shown, and without changing the text), served from the Tariq
+// server's own copy, which it keeps at QuranEnc's latest version. A surah is
+// saved on the phone and fetched again after 7 days so updates arrive; when the
+// phone is offline the saved copy keeps working.
 // Footnote markers like "[1]" are hidden; the wording itself is not changed.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { api } from '@/server/api';
 import { getAyahs } from './quranText';
 
 export type TranslationLang = { id: string; label: string; native: string; source: string; rtl?: boolean; key?: string };
@@ -44,15 +47,21 @@ export const useTranslationLang = create<{ lang: string; setLang: (id: string) =
 );
 
 const native = Platform.OS !== 'web';
-const memory = new Map<string, string[]>(); // `${key}:${surah}` -> text per ayah
+/** Saved copies older than this are fetched again when the phone is online. */
+const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+type Saved = { savedAt: number; version?: string; list: string[] };
+const memory = new Map<string, Saved>(); // `${key}:${surah}`
 const fileFor = (key: string, surah: number) => new File(new Directory(Paths.document, 'translations', key), `${surah}.json`);
 const clean = (t: string) => t.replace(/\s*\[\d+\]/g, '').trim();
 
-function readSaved(key: string, surah: number): string[] | undefined {
+function readSaved(key: string, surah: number): Saved | undefined {
   if (!native) return undefined;
   try {
     const f = fileFor(key, surah);
-    return f.exists ? (JSON.parse(f.textSync()) as string[]) : undefined;
+    if (!f.exists) return undefined;
+    const data = JSON.parse(f.textSync()) as Saved | string[];
+    // Copies saved by older versions were a bare array: treat them as due for a refresh.
+    return Array.isArray(data) ? { savedAt: 0, list: data } : data;
   } catch {
     return undefined;
   }
@@ -64,32 +73,41 @@ export function hasTranslation(langId: string, surah: number) {
   return !l.key || memory.has(`${l.key}:${surah}`) || !!readSaved(l.key, surah);
 }
 
-/** Translation of every ayah in a surah. Fetches once, then works offline on the phone. */
+/** "Urdu: Muhammad Junagarhi · QuranEnc.com, version 1.1.0" once a surah has loaded. */
+export function translationCredit(langId: string, surah: number): string | undefined {
+  const l = langById(langId);
+  if (!l.key) return undefined;
+  const v = memory.get(`${l.key}:${surah}`)?.version;
+  return `${l.label} translation: ${l.source.replace(' · QuranEnc', '')} · QuranEnc.com${v ? `, version ${v}` : ''}.`;
+}
+
+/** Translation of every ayah in a surah. Saved on the phone, refreshed weekly. */
 export async function surahTranslation(langId: string, surah: number): Promise<string[]> {
   const l = langById(langId);
   if (!l.key) return getAyahs(surah).map((a) => a.en);
   const id = `${l.key}:${surah}`;
   const cached = memory.get(id) ?? readSaved(l.key, surah);
-  if (cached) {
-    memory.set(id, cached);
-    return cached;
+  if (cached) memory.set(id, cached);
+  if (cached && Date.now() - cached.savedAt < REFRESH_MS) return cached.list;
+  let saved: Saved;
+  try {
+    const res = await api<{ version: string; ayahs: string[] }>(`/quran/translations/${l.key}/${surah}`);
+    saved = { savedAt: Date.now(), version: res.version, list: res.ayahs.map((t) => clean(t ?? '')) };
+  } catch (e) {
+    if (cached) return cached.list; // offline or server down: the saved copy still works
+    throw e;
   }
-  const res = await fetch(`https://quranenc.com/api/v1/translation/sura/${l.key}/${surah}`);
-  if (!res.ok) throw new Error(`Translation not available (${res.status})`);
-  const json = (await res.json()) as { result: { aya: string; translation: string }[] };
-  const list: string[] = [];
-  for (const r of json.result) list[Number(r.aya) - 1] = clean(r.translation);
-  memory.set(id, list);
+  memory.set(id, saved);
   if (native) {
     try {
       const f = fileFor(l.key, surah);
       const dir = new Directory(Paths.document, 'translations', l.key);
       if (!dir.exists) dir.create({ intermediates: true });
       if (!f.exists) f.create();
-      f.write(JSON.stringify(list));
+      f.write(JSON.stringify(saved));
     } catch {
       // keep it in memory only
     }
   }
-  return list;
+  return saved.list;
 }

@@ -33,7 +33,7 @@ export const FEATURES = {
   tahajjud: { tier: 'premium', title: 'Tahajjud Station' },
   buddyUnlimited: { tier: 'premium', title: 'Unlimited buddy streaks' },
   journeyFull: { tier: 'premium', title: 'The full Journey of the Soul & provisions tracker' },
-  advancedLedger: { tier: 'premium', title: 'Qada ledger, Wasiyyah & analytics' },
+  advancedLedger: { tier: 'premium', title: 'Qada ledger & analytics' },
 } as const satisfies Record<string, { tier: Tier; title: string }>;
 
 export type FeatureId = keyof typeof FEATURES;

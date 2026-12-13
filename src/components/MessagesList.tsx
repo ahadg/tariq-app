@@ -1,12 +1,13 @@
 // Conversation list used by the Messages tab.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { buddySummary, useSocial } from '@/data/social';
 import { useAccount } from '@/server/account';
 import { useServerBuddies } from '@/server/buddies';
 import { useChat } from '@/server/chat';
+import { useFriendRequests } from '@/server/people';
 import { Avatar } from './Avatar';
 import { BuddyStreakPill, Flame } from './Streaks';
 import { Card, GhostButton, Icon, Inset, Row, SectionHeader, T } from './ui';
@@ -37,7 +38,7 @@ function BuddyStrip() {
               return (
                 <Pressable key={b.id} onPress={() => router.push('/buddies')} style={{ alignItems: 'center', gap: 4, width: 70 }}>
                   <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: warn ? colors.ember : '#FB923C', borderStyle: warn ? 'dashed' : 'solid' }}>
-                    <Avatar name={b.friend.name} size={54} ring={colors.gold} />
+                    <Avatar name={b.friend.name} id={b.friend.id} uri={b.friend.avatarUrl} size={54} ring={colors.gold} />
                   </View>
                   <BuddyStreakPill days={days} warn={warn} />
                   <T v="labelMd" numberOfLines={1}>{b.friend.name.split(' ')[0]}</T>
@@ -52,7 +53,7 @@ function BuddyStrip() {
           return (
             <Pressable key={b.personId} onPress={() => router.push({ pathname: '/member/[id]', params: { id: p.id } })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
               <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: sent ? '#FB923C' : colors.ember, borderStyle: sent ? 'solid' : 'dashed' }}>
-                <Avatar name={p.name} size={54} ring={colors.gold} />
+                <Avatar name={p.name} id={p.id} size={54} ring={colors.gold} />
               </View>
               <BuddyStreakPill days={sum.days} warn={!sent} />
               <T v="labelMd" numberOfLines={1}>{p.name.split(' ')[0]}</T>
@@ -78,11 +79,53 @@ const timeLabel = (iso: string) => {
 };
 
 /** Signed in: real chats from the server, plus friends you haven't messaged yet. */
+/** Salam requests you received, with Accept and Decline. */
+function SalamRequests() {
+  const { received, accept, remove } = useFriendRequests();
+  if (!received.length) return null;
+  const fail = (e: unknown) => Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e));
+  return (
+    <>
+      <SectionHeader title="Salam requests" subtitle={`${received.length} waiting`} />
+      {received.map((r) => (
+        <Card key={r.id} onPress={() => router.push({ pathname: '/member/[id]', params: { id: r.person.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Avatar name={r.person.name} id={r.person.id} uri={r.person.avatarUrl} size={44} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{r.person.name}</T>
+            <T v="bodySm" color={colors.textMuted} numberOfLines={1}>Sent you salam 👋</T>
+          </View>
+          <GhostButton
+            label="Accept"
+            icon="check"
+            tone="emerald"
+            onPress={() =>
+              accept(r.id)
+                .then(() => {
+                  useServerBuddies.getState().refresh();
+                  useChat.getState().loadChats();
+                })
+                .catch(fail)
+            }
+          />
+          <Pressable accessibilityRole="button" accessibilityLabel="Decline" hitSlop={8} onPress={() => remove(r.id).catch(fail)}>
+            <Icon name="close" size={20} color={colors.textFaint} />
+          </Pressable>
+        </Card>
+      ))}
+    </>
+  );
+}
+
 function LiveChats() {
   const { chats, error } = useChat();
   const friends = useServerBuddies((x) => x.buddies);
   // New friends (an accepted salam) show up each time Messages opens.
-  useFocusEffect(useCallback(() => void useServerBuddies.getState().refresh(), []));
+  useFocusEffect(
+    useCallback(() => {
+      useServerBuddies.getState().refresh();
+      useFriendRequests.getState().load(); // salam requests waiting for you
+    }, []),
+  );
   const without = friends.filter((b) => !chats.some((c) => c.friend.id === b.friend.id && c.lastMessage));
   const open = (id: string) => router.push({ pathname: '/chat/[id]', params: { id } });
   return (
@@ -92,7 +135,7 @@ function LiveChats() {
         .filter((c) => c.lastMessage)
         .map((c) => (
           <Card key={c.friend.id} onPress={() => open(c.friend.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar name={c.friend.name} size={48} ring={c.friend.online ? colors.emeraldBright : colors.gold} />
+            <Avatar name={c.friend.name} id={c.friend.id} uri={c.friend.avatarUrl} size={48} ring={c.friend.online ? colors.emeraldBright : colors.gold} />
             <View style={{ flex: 1 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T v="bodyMd" style={{ fontFamily: fonts.semibold, flex: 1 }} numberOfLines={1}>{c.friend.name}</T>
@@ -133,6 +176,7 @@ export function MessagesList() {
     return (
       <>
         <BuddyStrip />
+        <SalamRequests />
         <LiveChats />
       </>
     );
@@ -147,7 +191,7 @@ export function MessagesList() {
         if (!p) return null;
         return (
           <Card key={t.personId} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar name={p.name} size={48} ring={p.online ? colors.emeraldBright : colors.gold} />
+            <Avatar name={p.name} id={p.id} size={48} ring={p.online ? colors.emeraldBright : colors.gold} />
             <View style={{ flex: 1 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={6} style={{ flex: 1 }}>

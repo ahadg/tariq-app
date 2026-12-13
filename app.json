@@ -39,6 +39,14 @@
       "expo-font",
       "expo-audio",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tariq uses your photos so you can choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "sounds": [

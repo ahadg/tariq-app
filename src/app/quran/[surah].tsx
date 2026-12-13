@@ -20,7 +20,7 @@ import { HifzSheet, type HifzRange } from '@/components/HifzSheet';
 import { useHifz } from '@/data/hifz';
 import { arabicStyle, useReaderSettings } from '@/data/readerSettings';
 import { sakinahVoices } from '@/data/sakinahSettings';
-import { langById, surahTranslation, useTranslationLang } from '@/lib/translations';
+import { langById, surahTranslation, translationCredit, useTranslationLang } from '@/lib/translations';
 import { hasWordMeanings, surahWords, WORD_BY_WORD_CREDIT, type Word } from '@/lib/wordByWord';
 import { useQuranSetup } from '@/data/quranSetup';
 import { ayahSource, deleteSurahDownload, downloadSurah, isSurahDownloaded, offlineSupported } from '@/lib/recitation';
@@ -479,7 +479,7 @@ export default function SurahReader() {
         <GhostButton label={n > 1 ? `‹ ${SURAHS[n - 2].name}` : '—'} onPress={() => n > 1 && go(n - 1)} style={{ flex: 1 }} />
         <GhostButton label={n < 114 ? `${SURAHS[n].name} ›` : '—'} onPress={() => n < 114 && go(n + 1)} style={{ flex: 1 }} />
       </Row>
-      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>{QURAN_TEXT_CREDIT}{showWords ? ` ${WORD_BY_WORD_CREDIT}` : ''}</T>
+      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>{QURAN_TEXT_CREDIT}{rs.translation && tl.key ? ` ${translationCredit(lang, n) ?? ''}` : ''}{showWords ? ` ${WORD_BY_WORD_CREDIT}` : ''}</T>
     </View>
   );
 

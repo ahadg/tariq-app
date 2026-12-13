@@ -81,7 +81,7 @@ export function ServerMember({ id }: { id: string }) {
       <View style={{ borderRadius: radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.goldStroke }}>
         <LinearGradient colors={['#2A2140', '#14213D', '#0B1528']} style={{ padding: space.lg, alignItems: 'center', gap: 8 }}>
           <Stars count={16} />
-          <Avatar name={p.name} size={84} ring={p.online ? colors.emeraldBright : colors.gold} />
+          <Avatar name={p.name} id={p.id} uri={p.avatarUrl} size={84} ring={p.online ? colors.emeraldBright : colors.gold} />
           <T v="headlineMd">{p.name}</T>
           {place || p.distanceKm != null ? (
             <T v="bodySm" color={colors.textMuted}>{[place, p.distanceKm != null ? `about ${p.distanceKm} km away` : null].filter(Boolean).join(' · ')}</T>

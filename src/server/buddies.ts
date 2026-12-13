@@ -5,7 +5,7 @@ import type { StreakDeed } from '@/data/buddyStreaks';
 import { api } from './api';
 
 export type ServerDeed = { deed: StreakDeed; current: number; best: number; meToday: boolean; friendToday: boolean };
-export type ServerBuddy = { id: string; friend: { id: string; name: string }; deeds: ServerDeed[] };
+export type ServerBuddy = { id: string; friend: { id: string; name: string; avatarUrl?: string | null }; deeds: ServerDeed[] };
 export type Invite = { code: string; deeds: StreakDeed[]; expiresAt: string };
 export type ServerNotificationSettings = { friendDone: boolean; atRisk: boolean; atRiskTime: string; morning: boolean; morningTime: string; sound: boolean; shareMode: 'ask' | 'auto' };
 

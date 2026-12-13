@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { Avatar } from '@/components/Avatar';
+import { Avatar, MyAvatar } from '@/components/Avatar';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { INTERESTS, MOSQUES, useSocial } from '@/data/social';
@@ -86,7 +86,7 @@ export default function Ummah() {
     <Screen>
       <AppHeader
         subtitle="Ummah"
-        left={<Pressable onPress={() => router.navigate('/profile')}><Avatar name={name} size={40} /></Pressable>}
+        left={<Pressable onPress={() => router.navigate('/profile')}><MyAvatar size={40} fallbackName={name} /></Pressable>}
         right={<IconButton icon="message-text-outline" onPress={() => router.navigate('/messages')} />}
       />
 
@@ -202,7 +202,7 @@ function PostCard({ p }: { p: ServerPost }) {
     <Card variant={p.kind === 'dua' ? 'emerald' : 'raised'}>
       <Row gap={10}>
         <Pressable onPress={() => openMember(p.mine ? 'me' : p.author.id)}>
-          <Avatar name={p.author.name} size={40} ring={p.mine ? colors.emeraldBright : colors.gold} />
+          <Avatar name={p.author.name} id={p.author.id} uri={p.author.avatarUrl} size={40} ring={p.mine ? colors.emeraldBright : colors.gold} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{p.mine ? 'You' : p.author.name}</T>
@@ -264,7 +264,7 @@ function Comments({ postId, postMine }: { postId: string; postMine: boolean }) {
       {list?.map((c) => (
         <Row key={c.id} gap={8} style={{ alignItems: 'flex-start' }}>
           <Pressable onPress={() => openMember(c.mine ? 'me' : c.author.id)}>
-            <Avatar name={c.author.name} size={28} />
+            <Avatar name={c.author.name} id={c.author.id} uri={c.author.avatarUrl} size={28} />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
             <T v="labelMd">{c.mine ? 'You' : c.author.name} <T v="bodySm" color={colors.textFaint}>· {ago(c.createdAt)}</T></T>
@@ -340,7 +340,7 @@ function PersonCard({ p }: { p: ServerPerson }) {
     <Card onPress={() => openMember(p.id)} style={{ gap: 10 }}>
       <Row gap={12}>
         <View>
-          <Avatar name={p.name} size={48} ring={p.isFriend ? colors.emeraldBright : colors.gold} />
+          <Avatar name={p.name} id={p.id} uri={p.avatarUrl} size={48} ring={p.isFriend ? colors.emeraldBright : colors.gold} />
           {p.online ? <View style={{ position: 'absolute', right: 0, bottom: 0, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.emeraldBright, borderWidth: 2, borderColor: colors.void }} /> : null}
         </View>
         <View style={{ flex: 1 }}>
@@ -515,7 +515,7 @@ function Members() {
               <SectionHeader title="Salam requests" subtitle={`${requests.received.length} waiting`} />
               {requests.received.map((r) => (
                 <Card key={r.id} onPress={() => openMember(r.person.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Avatar name={r.person.name} size={44} />
+                  <Avatar name={r.person.name} id={r.person.id} uri={r.person.avatarUrl} size={44} />
                   <View style={{ flex: 1 }}>
                     <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{r.person.name}</T>
                     <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{placeOf(r.person) || 'Sent you salam'}</T>
@@ -570,7 +570,7 @@ function Members() {
               {suggested.map((p) => (
                 <Pressable key={p.id} onPress={() => openMember(p.id)}>
                   <LinearGradient colors={['#2A2140', '#111A2E']} style={{ width: 160, borderRadius: radius.lg, padding: 12, gap: 6, borderWidth: 1, borderColor: colors.goldStroke, alignItems: 'center' }}>
-                    <Avatar name={p.name} size={52} ring={p.online ? colors.emeraldBright : colors.gold} />
+                    <Avatar name={p.name} id={p.id} uri={p.avatarUrl} size={52} ring={p.online ? colors.emeraldBright : colors.gold} />
                     <T v="bodyMd" style={{ fontFamily: fonts.semibold, textAlign: 'center' }} numberOfLines={1}>{p.name}</T>
                     <T v="labelMd" color={colors.textMuted} numberOfLines={1}>{placeOf(p) || p.interests[0] || 'Tariq member'}</T>
                     {p.shares.tahajjud && p.stats.tahajjudStreak ? (

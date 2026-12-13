@@ -19,7 +19,8 @@ import { gateById } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
 import { surahByNumber } from '@/data/quran';
 import { getAyah } from '@/lib/quranText';
-import { reflectionOfTheDay } from '@/data/reflections';
+import type { Ayah } from '@/lib/quranText';
+import { ALL_REFLECTIONS, reflectionIndexOfDay } from '@/data/reflections';
 import { Stars } from '@/components/Ambient';
 import { HomeFeatures } from '@/components/HomeFeatures';
 import { useGoalAuto } from '@/components/GoalBits';
@@ -49,6 +50,7 @@ const ACTIONS: Action[] = [
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
   { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
+  { icon: 'history', label: 'Qada', href: '/qada', color: '#F5C869', feature: 'advancedLedger' },
 ];
 
 const TAIL = (ACTIONS.length - 2) % 4;
@@ -226,10 +228,20 @@ export default function Home() {
 
   const today = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate()), [now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const hijri = useMemo(() => toHijri(today), [today]);
-  const events = useMemo(() => upcomingEvents(today, 6), [today]);
+  const events = useMemo(() => upcomingEvents(today, 8), [today]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3 + i)), [today]);
-  const reflection = useMemo(() => reflectionOfTheDay(today), [today]);
-  const reflectionAyah = useMemo(() => getAyah(reflection.ref[0], reflection.ref[1]) ?? { ar: '', en: '' }, [reflection]);
+  // Reflection of the day, browsable with prev/next. Resets to today's pick when the day changes.
+  const dayIndex = useMemo(() => reflectionIndexOfDay(today), [today]);
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(0), [dayIndex]);
+  const N = ALL_REFLECTIONS.length;
+  const reflectionIdx = (((dayIndex + offset) % N) + N) % N;
+  const reflection = ALL_REFLECTIONS[reflectionIdx];
+  const reflectionAyah = useMemo(() => {
+    const [su, from, to] = reflection.ref;
+    const ayahs = Array.from({ length: to - from + 1 }, (_, i) => getAyah(su, from + i)).filter((a): a is Ayah => !!a);
+    return { ar: ayahs.map((a) => a.ar).join(' ۝ '), en: ayahs.map((a) => a.en).join(' ') };
+  }, [reflection]);
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const fastToday = sunnahFast(today);
   const fastTomorrow = sunnahFast(tomorrow);
@@ -340,6 +352,71 @@ export default function Home() {
         ))}
       </View>
 
+      {/* Hijri calendar strip (compact) + upcoming Islamic events */}
+      <View style={{ gap: 8 }}>
+        <Pressable onPress={() => router.push('/calendar')} hitSlop={6}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Row gap={6}>
+              <Icon name="calendar-month-outline" size={16} color={colors.gold} />
+              <T v="labelMd">{HIJRI_MONTHS[hijri.month - 1].en} {hijri.year}</T>
+              <T v="arabic" color={colors.textMuted} style={{ fontSize: 13, lineHeight: 20 }}>{HIJRI_MONTHS[hijri.month - 1].ar}</T>
+            </Row>
+            <T v="labelMd" color={colors.gold}>Calendar ›</T>
+          </Row>
+        </Pressable>
+        <Row gap={4}>
+          {week.map((d) => {
+            const h = toHijri(d);
+            const isToday = d.toDateString() === today.toDateString();
+            const fast = sunnahFast(d);
+            return (
+              <Pressable
+                key={d.toISOString()}
+                onPress={() => router.push('/calendar')}
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 5, borderRadius: radius.md, backgroundColor: isToday ? colors.gold : colors.glass1, borderWidth: 1, borderColor: isToday ? colors.gold : colors.glassStroke }}
+              >
+                <T v="labelXs" color={isToday ? colors.onGold : colors.textMuted} style={{ fontSize: 9, lineHeight: 12 }}>{d.toLocaleDateString('en-GB', { weekday: 'narrow' })} {d.getDate()}</T>
+                <T v="bodyMd" color={isToday ? colors.onGold : colors.text} style={{ fontFamily: fonts.bold, lineHeight: 20 }}>{h.day}</T>
+                <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: fast ? (isToday ? colors.onGold : colors.emeraldBright) : 'transparent' }} />
+              </Pressable>
+            );
+          })}
+        </Row>
+        {fastToday || fastTomorrow ? (
+          <Row gap={6}>
+            <Icon name="silverware-variant" size={14} color={colors.emeraldBright} />
+            <T v="labelMd" color={colors.textMuted} style={{ flex: 1 }} numberOfLines={2}>
+              {fastToday ? `Today: ${fastToday}.` : ''} {fastTomorrow ? `Tomorrow: ${fastTomorrow}.` : ''}
+            </T>
+          </Row>
+        ) : null}
+      </View>
+
+      <SectionHeader title="Upcoming Islamic events" right={<GhostButton label="All" onPress={() => router.push('/calendar')} />} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -space.margin, marginTop: -6 }}>
+        <View style={{ width: space.margin - 8 }} />
+        {events.map((e) => (
+          <Pressable key={e.id} onPress={() => router.push('/calendar')} style={{ width: 138 }}>
+            <LinearGradient
+              colors={e.major ? ['#0F3B30', '#0B1A24'] : ['#2A2140', '#111A2E']}
+              style={{ borderRadius: radius.lg, padding: 12, gap: 4, height: 128, borderWidth: 1, borderColor: e.major ? colors.emeraldStroke : colors.goldStroke }}
+            >
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Icon name={e.icon} size={20} color={e.major ? colors.emeraldBright : colors.gold} />
+                <T v="labelXs" color={colors.textFaint} style={{ fontSize: 9 }}>{e.day} {HIJRI_MONTHS[e.month - 1].en}</T>
+              </Row>
+              <T v="bodySm" style={{ fontFamily: fonts.semibold }} numberOfLines={2}>{e.name}</T>
+              <View style={{ flex: 1 }} />
+              <Row gap={4} style={{ alignItems: 'flex-end' }}>
+                <T v="headlineSm" color={e.major ? colors.emeraldBright : colors.gold}>{e.inDays === 0 ? 'Today' : e.inDays}</T>
+                {e.inDays === 0 ? null : <T v="labelXs" color={colors.textMuted} style={{ marginBottom: 3 }}>{e.inDays === 1 ? 'day' : 'days'} · {e.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</T>}
+              </Row>
+            </LinearGradient>
+          </Pressable>
+        ))}
+        <View style={{ width: space.margin - 8 }} />
+      </ScrollView>
+
       {/* Quran + Azkar shortcuts */}
       <Row gap={10}>
         <Card
@@ -387,78 +464,36 @@ export default function Home() {
           <LinearGradient colors={reflection.theme.colors} style={{ padding: space.lg, gap: 12 }}>
             <Stars count={12} />
             <Row style={{ justifyContent: 'space-between' }}>
-              <Pill label="Reflection of the day" tone="gold" icon="timer-sand" />
+              <Pill label={offset === 0 ? 'Reflection of the day' : 'Reflection'} tone="gold" icon="timer-sand" />
               <T v="labelMd" color={colors.textMuted}>{reflection.theme.title}</T>
             </Row>
             <T v="quran" color={colors.goldBright} style={{ textAlign: 'center', fontSize: 24, lineHeight: 48 }} numberOfLines={3}>{reflectionAyah.ar}</T>
-            <T v="quote" color={colors.text} numberOfLines={3}>“{reflectionAyah.en}”</T>
+            <T v="quote" color={colors.text} numberOfLines={4}>“{reflectionAyah.en}”</T>
             <T v="bodySm" color={colors.textMuted} numberOfLines={2}>{reflection.reminder}</T>
             <Row style={{ justifyContent: 'space-between' }}>
-              <T v="labelMd" color={colors.gold}>{surahByNumber(reflection.ref[0]).name} {reflection.ref[0]}:{reflection.ref[1]}</T>
+              <T v="labelMd" color={colors.gold}>
+                {surahByNumber(reflection.ref[0]).name} {reflection.ref[0]}:{reflection.ref[1]}{reflection.ref[2] > reflection.ref[1] ? `–${reflection.ref[2]}` : ''}
+              </T>
               <T v="labelMd" color={colors.emeraldBright}>Reflect ›</T>
+            </Row>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous ayah" hitSlop={8} onPress={() => setOffset((o) => o - 1)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, height: 32, borderRadius: radius.full, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: pressed ? colors.goldSoft : 'rgba(255,255,255,0.04)' })}>
+                <Icon name="chevron-left" size={18} color={colors.gold} />
+                <T v="labelMd" color={colors.gold}>Prev</T>
+              </Pressable>
+              <Pressable hitSlop={8} disabled={offset === 0} onPress={() => setOffset(0)}>
+                <T v="labelXs" color={colors.textMuted}>{offset === 0 ? `${reflectionIdx + 1} / ${N}` : `${reflectionIdx + 1} / ${N} · Today`}</T>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next ayah" hitSlop={8} onPress={() => setOffset((o) => o + 1)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, height: 32, borderRadius: radius.full, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: pressed ? colors.goldSoft : 'rgba(255,255,255,0.04)' })}>
+                <T v="labelMd" color={colors.gold}>Next</T>
+                <Icon name="chevron-right" size={18} color={colors.gold} />
+              </Pressable>
             </Row>
           </LinearGradient>
         </View>
       </Pressable>
-
-      {/* Hijri calendar strip */}
-      <SectionHeader
-        title={`${HIJRI_MONTHS[hijri.month - 1].en} ${hijri.year}`}
-        subtitle={HIJRI_MONTHS[hijri.month - 1].ar}
-        right={<GhostButton label="Calendar" icon="calendar-month-outline" onPress={() => router.push('/calendar')} />}
-      />
-      <Row gap={6}>
-        {week.map((d) => {
-          const h = toHijri(d);
-          const isToday = d.toDateString() === today.toDateString();
-          const fast = sunnahFast(d);
-          return (
-            <Pressable
-              key={d.toISOString()}
-              onPress={() => router.push('/calendar')}
-              style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.md, gap: 2, backgroundColor: isToday ? colors.gold : colors.glass1, borderWidth: 1, borderColor: isToday ? colors.gold : colors.glassStroke }}
-            >
-              <T v="labelXs" color={isToday ? colors.onGold : colors.textMuted} style={{ fontSize: 9 }}>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</T>
-              <T v="headlineSm" color={isToday ? colors.onGold : colors.text}>{h.day}</T>
-              <T v="labelXs" color={isToday ? 'rgba(7,11,20,0.6)' : colors.textFaint} style={{ fontSize: 9 }}>{d.getDate()}</T>
-              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: fast ? (isToday ? colors.onGold : colors.emeraldBright) : 'transparent' }} />
-            </Pressable>
-          );
-        })}
-      </Row>
-
-      {fastToday || fastTomorrow ? (
-        <Inset style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="silverware-variant" size={20} color={colors.emeraldBright} />
-          <T v="bodySm" color={colors.text} style={{ flex: 1 }}>
-            {fastToday ? `Today: ${fastToday}.` : ''} {fastTomorrow ? `Tomorrow: ${fastTomorrow}. Set your intention tonight.` : ''}
-          </T>
-        </Inset>
-      ) : null}
-
-      {/* Upcoming Islamic events */}
-      <SectionHeader title="Upcoming Islamic events" right={<GhostButton label="All" onPress={() => router.push('/calendar')} />} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} style={{ marginHorizontal: -space.margin }}>
-        <View style={{ width: space.margin - 10 }} />
-        {events.map((e) => (
-          <Pressable key={e.id} onPress={() => router.push('/calendar')} style={{ width: 168 }}>
-            <LinearGradient
-              colors={e.major ? ['#0F3B30', '#0B1A24'] : ['#2A2140', '#111A2E']}
-              style={{ borderRadius: radius.lg, padding: space.md, gap: 6, height: 176, borderWidth: 1, borderColor: e.major ? colors.emeraldStroke : colors.goldStroke }}
-            >
-              <Icon name={e.icon} size={26} color={e.major ? colors.emeraldBright : colors.gold} />
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={2}>{e.name}</T>
-              <T v="bodySm" color={colors.textMuted}>{e.day} {HIJRI_MONTHS[e.month - 1].en}</T>
-              <View style={{ flex: 1 }} />
-              <Row gap={4} style={{ alignItems: 'flex-end' }}>
-                <T v="headlineMd" color={e.major ? colors.emeraldBright : colors.gold}>{e.inDays}</T>
-                <T v="bodySm" color={colors.textMuted} style={{ marginBottom: 3 }}>days · {e.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</T>
-              </Row>
-            </LinearGradient>
-          </Pressable>
-        ))}
-        <View style={{ width: space.margin - 10 }} />
-      </ScrollView>
 
       {/* {daysToRamadan != null && daysToRamadan > 0 ? (
         <Card variant="emerald" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -500,7 +535,7 @@ export default function Home() {
           {people.filter((p) => p.isFriend).map((p) => (
             <View key={p.id} style={{ alignItems: 'center', gap: 4, width: 64 }}>
               <View>
-                <Avatar name={p.name} size={50} ring={p.online ? colors.emeraldBright : colors.textFaint} />
+                <Avatar name={p.name} id={p.id} size={50} ring={p.online ? colors.emeraldBright : colors.textFaint} />
                 {p.online ? <View style={{ position: 'absolute', right: 1, bottom: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.emeraldBright, borderWidth: 2, borderColor: colors.void }} /> : null}
               </View>
               <T v="labelMd" numberOfLines={1}>{p.name.split(' ')[0]}</T>

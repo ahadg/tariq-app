@@ -23,6 +23,8 @@ type State = {
   method: SignInMethod | null;
   /** Tariq+ as the server sees it; null until known. */
   plus: boolean | null;
+  /** Your profile picture ("/v1/avatars/..."), or null for the default avatar. */
+  avatarUrl: string | null;
 };
 type Actions = {
   /** Development only (the server needs ALLOW_DEV_LOGIN=true): signs in as a
@@ -39,6 +41,10 @@ type Actions = {
   // Email code (OTP) sign-in can go here later, as its own method that ends in `finish`.
   /** Asks the server whether this account has Tariq+. */
   refreshPlus: () => Promise<void>;
+  /** Uploads a profile picture (base64 JPEG, already cropped and resized; see lib/avatarPicker). */
+  setAvatar: (base64: string) => Promise<void>;
+  /** Back to the default avatar. */
+  removeAvatar: () => Promise<void>;
   signOut: () => Promise<void>;
   /** On every launch: time zone (and name) to the server, and this phone's push token. */
   hello: () => Promise<void>;
@@ -90,6 +96,7 @@ export const useAccount = create<State & Actions>()(
         pushToken: null,
         method: null,
         plus: null,
+        avatarUrl: null,
         testSignIn: async (name, plus) => {
           const subject = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
           if (!subject) throw new Error('Type a name, for example Zayd.');
@@ -114,8 +121,16 @@ export const useAccount = create<State & Actions>()(
         },
         refreshPlus: async () => {
           if (!get().userId) return;
-          const me = await api<{ plus: { active: boolean } }>('/me').catch(() => null);
-          if (me) set({ plus: me.plus.active });
+          const me = await api<{ plus: { active: boolean }; avatarUrl?: string | null }>('/me').catch(() => null);
+          if (me) set({ plus: me.plus.active, avatarUrl: me.avatarUrl ?? null });
+        },
+        setAvatar: async (base64) => {
+          const r = await api<{ avatarUrl: string }>('/me/avatar', { method: 'PUT', body: { image: base64 } });
+          set({ avatarUrl: r.avatarUrl });
+        },
+        removeAvatar: async () => {
+          await api('/me/avatar', { method: 'DELETE' });
+          set({ avatarUrl: null });
         },
         signOut: async () => {
           const t = await loadTokens();
@@ -123,13 +138,16 @@ export const useAccount = create<State & Actions>()(
           if (push) await api(`/me/devices/${encodeURIComponent(push)}`, { method: 'DELETE' }).catch(() => {});
           if (t) await api('/auth/logout', { method: 'POST', auth: false, body: { refreshToken: t.refreshToken } }).catch(() => {});
           await saveTokens(null);
-          set({ userId: null, name: null, pushToken: null, method: null, plus: null });
+          set({ userId: null, name: null, pushToken: null, method: null, plus: null, avatarUrl: null });
           onSignOut.forEach((fn) => fn());
         },
         hello: async () => {
           if (!get().userId) return;
           const name = get().name ?? undefined;
           await api('/me/profile', { method: 'PUT', body: { displayName: name, timezone: timeZone() } }).catch(() => {});
+          // Your picture may have changed on another phone.
+          const me = await api<{ avatarUrl?: string | null }>('/me').catch(() => null);
+          if (me) set({ avatarUrl: me.avatarUrl ?? null });
           const token = await getPushToken(true);
           if (token) {
             await api('/me/devices', { method: 'POST', body: { token, platform: Platform.OS } }).catch(() => {});
@@ -141,9 +159,9 @@ export const useAccount = create<State & Actions>()(
     {
       name: 'tariq.account.v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ userId, name, pushToken, method, plus }) => ({ userId, name, pushToken, method, plus }),
+      partialize: ({ userId, name, pushToken, method, plus, avatarUrl }) => ({ userId, name, pushToken, method, plus, avatarUrl }),
     },
   ),
 );
 
-setOnSignedOut(() => useAccount.setState({ userId: null, pushToken: null, method: null, plus: null }));
+setOnSignedOut(() => useAccount.setState({ userId: null, pushToken: null, method: null, plus: null, avatarUrl: null }));
