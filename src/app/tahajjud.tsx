@@ -21,6 +21,7 @@ import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, ClockTime, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
 import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, WAKE_MEANING, WAKE_VOICES, WAKE_VOICE_CLIPS, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
+import { usePresence } from '@/server/live';
 import { ishaTime, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
@@ -116,6 +117,7 @@ function NightCard({ locked, wake }: { locked: boolean; wake: boolean }) {
   const t = useTahajjud();
   const now = useNow();
   const ses = t.session;
+  usePresence('tahajjud', !!ses); // counts you as "up for Tahajjud" while a session is running
   const done = t.prayedTonight > 0;
   const record = t.records?.[t.tonight];
   const open = inNightWindow(now);

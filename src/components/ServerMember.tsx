@@ -97,7 +97,7 @@ export function ServerMember({ id }: { id: string }) {
               {p.isFriend ? (
                 <>
                   <GhostButton label="Message" icon="message-text-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} />
-                  <GhostButton label="Streaks together" icon="fire" tone="gold" onPress={() => router.push('/buddies')} />
+                  <GhostButton label="Start a streak" icon="fire" tone="gold" onPress={() => router.push({ pathname: '/buddies', params: { friend: p.id, name: p.name } })} />
                 </>
               ) : p.request?.direction === 'received' ? (
                 <>

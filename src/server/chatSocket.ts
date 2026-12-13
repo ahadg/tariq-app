@@ -32,8 +32,15 @@ function open() {
   s.on('read', (e: { friendId: string; at: string }) => useChat.getState().seen(e.friendId, e.at));
   // Someone sent you salam, or a salam was accepted: refresh requests and friends.
   s.on('salam', () => useFriendRequests.getState().load());
+  // A friend asked to keep a streak, or accepted yours.
+  s.on('streakRequest', () => useServerBuddies.getState().loadRequests());
+  s.on('streakAccepted', () => {
+    useServerBuddies.getState().loadRequests();
+    useServerBuddies.getState().refresh();
+  });
   s.on('friendAccepted', () => {
     useFriendRequests.getState().load();
+    useServerBuddies.getState().loadRequests();
     useServerBuddies.getState().refresh();
     useChat.getState().loadChats();
   });

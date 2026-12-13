@@ -3,12 +3,12 @@
 // Every choice writes straight into the settings the reader already uses, so
 // nothing here is a copy: reader settings (display, sizes, speed, listening),
 // the chosen reciter (Devotion), the translation language, and the daily goal,
-// reading time and reminders (quranSetup). The last step invites a friend to a
-// shared Quran streak through the existing Friend streaks.
+// reading time and reminders (quranSetup). The last step asks friends to keep a
+// shared Quran streak, through Friend streak requests.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, ScrollView, Share, Switch, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VoiceRow, useVoicePreview } from '@/components/ReciterPicker';
 import { ReminderCard } from '@/components/SettingsParts';
@@ -21,7 +21,9 @@ import { ARABIC_SIZES, arabicStyle, displayModeOf, displayPatch, LINE_SPACING, R
 import { langById, TRANSLATION_LANGS, useTranslationLang } from '@/lib/translations';
 import { hasWordMeanings } from '@/lib/wordByWord';
 import { useFmtTime } from '@/lib/timeFormat';
-import { useServerBuddies, type Invite } from '@/server/buddies';
+import { useServerBuddies } from '@/server/buddies';
+import { useChat } from '@/server/chat';
+import { Avatar } from '@/components/Avatar';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 type Step = 'welcome' | 'display' | 'language' | 'size' | 'voice' | 'goal' | 'time' | 'reminders' | 'friends' | 'done';
@@ -155,77 +157,104 @@ function SwitchRow({ icon, title, sub, value, onChange }: { icon: IconName; titl
 /* ---------- the friends step ---------- */
 
 function ReadTogether() {
-  const { invite, accept } = useServerBuddies();
-  const [made, setMade] = useState<Invite | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'make' | 'join' | null>(null);
+  const { buddies, requests, requestStreak, acceptRequest, refresh, loadRequests } = useServerBuddies();
+  const chats = useChat((c) => c.chats);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
-  const share = (c: string) => Share.share({ message: `Let’s read the Quran together on Tariq and keep a shared streak 🔥 Open Friend streaks and enter my code: ${c}` }).catch(() => {});
-  const make = async () => {
-    setBusy('make');
+  useEffect(() => {
+    useChat.getState().loadChats(); // one chat per friend: the friends list
+    refresh();
+    loadRequests();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const friends = chats.map((c) => c.friend);
+  const reading = new Set(buddies.filter((b) => b.deeds.some((d) => d.deed === 'quran')).map((b) => b.friend.id));
+  const asked = new Set(requests.sent.filter((r) => r.deeds.includes('quran')).map((r) => r.person.id));
+  const incoming = requests.received.filter((r) => r.deeds.includes('quran'));
+  const toggle = (id: string) => {
     setMsg(null);
+    setPicked((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  };
+  const send = async () => {
+    setBusy('send');
+    setMsg(null);
+    let sent = 0;
+    let started = 0;
     try {
-      const inv = await invite(['quran']);
-      setMade(inv);
-      share(inv.code);
+      for (const id of picked) (await requestStreak(id, ['quran'])) === 'started' ? started++ : sent++;
+      setPicked([]);
+      setMsg({ text: [sent && `Request sent to ${sent} friend${sent > 1 ? 's' : ''}. Your streak starts when they accept.`, started && `${started} had already asked you, so you’re reading together from today. 🔥`].filter(Boolean).join(' ') });
     } catch (e) {
       setMsg({ text: errText(e), bad: true });
     } finally {
       setBusy(null);
     }
   };
-  const join = async () => {
-    if (code.trim().length < 8) return setMsg({ text: 'Codes have 8 letters.', bad: true });
-    setBusy('join');
+  const accept = async (id: string, name: string) => {
+    setBusy(id);
     setMsg(null);
     try {
-      const b = await accept(code);
-      setCode('');
-      setMsg({ text: `You and ${b.friend.name} now keep a streak together. 🔥` });
+      await acceptRequest(id);
+      setMsg({ text: `You and ${name.split(' ')[0]} now read together. 🔥` });
     } catch (e) {
       setMsg({ text: errText(e), bad: true });
     } finally {
       setBusy(null);
     }
   };
+
   return (
     <View style={{ gap: 14 }}>
-      <LinearGradient colors={['rgba(239,68,68,0.18)', 'rgba(245,200,105,0.12)', 'rgba(16,27,49,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: colors.goldStroke, padding: 16, gap: 10 }}>
+      <LinearGradient colors={['rgba(239,68,68,0.18)', 'rgba(245,200,105,0.12)', 'rgba(16,27,49,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: colors.goldStroke, padding: 16, gap: 8 }}>
         <Row gap={10}>
-          <View style={{ flexDirection: 'row' }}>
-            {['#F5C869', '#4EDEA3'].map((c2, i) => (
-              <View key={c2} style={{ width: 40, height: 40, borderRadius: 20, marginLeft: i ? -12 : 0, borderWidth: 2, borderColor: colors.void, backgroundColor: c2, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="account" size={22} color={colors.onGold} />
-              </View>
-            ))}
-          </View>
           <Icon name="fire" size={28} color="#FF8A4C" />
           <View style={{ flex: 1 }}>
             <T v="headlineSm" style={{ fontSize: 16 }}>A shared Quran streak</T>
-            <T v="bodySm" color={colors.textMuted}>Your flame grows each day you both read.</T>
+            <T v="bodySm" color={colors.textMuted}>Your flame grows each day you both read. You’ll see when they’ve read, and get a nudge before the streak is at risk.</T>
           </View>
         </Row>
-        <T v="bodySm" color={colors.textMuted}>You’ll each see when the other has read, and get a gentle nudge before the streak is at risk.</T>
       </LinearGradient>
 
-      {made ? (
-        <View style={{ gap: 8, alignItems: 'center', padding: 16, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft }}>
-          <T v="labelMd" color={colors.textMuted}>Your invite code</T>
-          <T v="headlineLg" color={colors.gold} style={{ letterSpacing: 5 }}>{made.code}</T>
-          <T v="bodySm" color={colors.textFaint}>Works once, until {new Date(made.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</T>
-          <GhostButton label="Share again" icon="share-variant" tone="gold" onPress={() => share(made.code)} />
+      {incoming.map((r) => (
+        <Row key={r.id} gap={12} style={{ padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.emeraldStroke, backgroundColor: colors.emeraldSoft }}>
+          <Avatar name={r.person.name} id={r.person.id} uri={r.person.avatarUrl} size={40} ring={colors.emeraldBright} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{r.person.name}</T>
+            <T v="bodySm" color={colors.textMuted}>wants to read the Quran with you</T>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Accept ${r.person.name}’s request`} disabled={!!busy} onPress={() => accept(r.id, r.person.name)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.full, backgroundColor: colors.emeraldBright }}>
+            {busy === r.id ? <ActivityIndicator size="small" color={colors.onGold} /> : <T v="labelMd" color={colors.onGold}>Accept</T>}
+          </Pressable>
+        </Row>
+      ))}
+
+      {!friends.length ? (
+        <View style={{ gap: 10, padding: 16, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassStroke, backgroundColor: colors.glass1, alignItems: 'center' }}>
+          <Icon name="account-search-outline" size={28} color={colors.gold} />
+          <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Add friends first: find them in Ummah and send salam. Then you can ask them to read with you here or in Friend streaks.</T>
+          <GhostButton label="Find friends" icon="account-search-outline" tone="gold" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} />
         </View>
       ) : (
-        <GoldButton label={busy === 'make' ? 'Making your invite…' : 'Invite a friend to read with you'} icon="account-plus" onPress={make} disabled={!!busy} />
+        <View style={{ gap: 8 }}>
+          <T v="labelXs" color={colors.gold}>Your friends</T>
+          {friends.map((f) => {
+            const together = reading.has(f.id);
+            const waiting = asked.has(f.id);
+            const on = picked.includes(f.id);
+            const locked = together || waiting;
+            return (
+              <Pressable key={f.id} accessibilityRole="checkbox" accessibilityState={{ checked: on || together, disabled: locked }} disabled={locked} onPress={() => toggle(f.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg, borderWidth: 1.5, borderColor: on ? colors.gold : colors.glassStroke, backgroundColor: on ? 'rgba(245,200,105,0.10)' : colors.glass1, opacity: pressed ? 0.8 : 1 })}>
+                <Avatar name={f.name} id={f.id} uri={f.avatarUrl} size={40} ring={on ? colors.gold : colors.glassStrokeStrong} />
+                <T v="bodyMd" style={{ flex: 1, fontFamily: fonts.semibold }} numberOfLines={1}>{f.name}</T>
+                {together ? <T v="labelMd" color={colors.emeraldBright}>Reading together 🔥</T> : waiting ? <T v="labelMd" color={colors.textMuted}>Requested</T> : <Icon name={on ? 'check-circle' : 'circle-outline'} size={24} color={on ? colors.gold : colors.textFaint} />}
+              </Pressable>
+            );
+          })}
+          <GoldButton label={busy === 'send' ? 'Sending…' : picked.length ? `Ask ${picked.length === 1 ? friends.find((f) => f.id === picked[0])?.name.split(' ')[0] : `${picked.length} friends`} to read with you` : 'Pick friends to read with'} icon="send" onPress={send} disabled={!!busy || !picked.length} />
+          <T v="bodySm" color={colors.textFaint}>They get a request and start the streak with one tap. Both of you need Tariq+.</T>
+        </View>
       )}
-
-      <View style={{ gap: 8, padding: 14, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassStroke, backgroundColor: colors.glass1 }}>
-        <T v="labelMd" color={colors.textMuted}>Got a code from a friend?</T>
-        <Row gap={8}>
-          <TextInput accessibilityLabel="Invite code" value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="8-letter code" placeholderTextColor={colors.textFaint} autoCapitalize="characters" autoCorrect={false} maxLength={8} onSubmitEditing={join} style={{ flex: 1, color: colors.text, fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassStrokeStrong, backgroundColor: colors.recessed }} />
-          <GoldButton label={busy === 'join' ? 'Joining…' : 'Join'} onPress={join} disabled={!!busy} />
-        </Row>
-      </View>
       {msg ? <T v="bodySm" color={msg.bad ? colors.ember : colors.emeraldBright}>{msg.text}</T> : null}
       <Pressable accessibilityRole="link" onPress={() => router.push('/buddies')} style={{ alignSelf: 'center', padding: 6 }}>
         <T v="labelMd" color={colors.gold}>See all friend streaks ›</T>

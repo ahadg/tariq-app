@@ -1,15 +1,15 @@
-// Friend streaks with real friends, through the Tariq server: invite with a
-// code, then each shared deed keeps its own flame.
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, TextInput, View } from 'react-native';
+// Friend streaks with real friends, through the Tariq server: send a friend a
+// streak request for some deeds; once they accept, each deed keeps its own flame.
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { BuddySettingsSheet } from '@/components/BuddyStreaks';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Row, Screen, T } from '@/components/ui';
 import { STREAK_DEEDS, deedInfo, useBuddySettings, dayKey, type StreakDeed } from '@/data/buddyStreaks';
 import { apiBase } from '@/server/api';
 import { useAccount } from '@/server/account';
-import { useServerBuddies, type Invite, type ServerBuddy } from '@/server/buddies';
+import { useServerBuddies, type ServerBuddy } from '@/server/buddies';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
@@ -31,7 +31,6 @@ function DeedPicker({ value, onChange }: { value: StreakDeed[]; onChange: (v: St
   );
 }
 
-const inputStyle = { flex: 1, color: colors.text, fontFamily: fonts.semibold, fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassStrokeStrong, backgroundColor: colors.glass1 } as const;
 
 function BuddyCard({ b }: { b: ServerBuddy }) {
   const { setDeeds, remove } = useServerBuddies();
@@ -104,64 +103,108 @@ function BuddyCard({ b }: { b: ServerBuddy }) {
   );
 }
 
-function InviteCard() {
-  const { invite, accept } = useServerBuddies();
+/** Streak requests you received (accept or decline) and sent (take back). */
+function StreakRequests() {
+  const { requests, acceptRequest, removeRequest } = useServerBuddies();
+  const fail = (e: unknown) => Alert.alert('Something went wrong', errText(e));
+  if (!requests.received.length && !requests.sent.length) return null;
+  return (
+    <>
+      {requests.received.map((r) => {
+        const first = r.person.name.split(' ')[0];
+        return (
+          <Card key={r.id} variant="gold" style={{ gap: 10 }}>
+            <Row gap={8}>
+              <Flame size={20} />
+              <T v="headlineSm" style={{ flex: 1 }}>{first} wants to keep a streak with you</T>
+            </Row>
+            <T v="bodySm" color={colors.textMuted}>On these deeds. Each gets its own flame that grows on days you both do it.</T>
+            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              {r.deeds.map((d) => {
+                const info = deedInfo(d);
+                return (
+                  <View key={d} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1, borderColor: info.color, backgroundColor: `${info.color}22` }}>
+                    <Icon name={info.icon} size={15} color={info.color} />
+                    <T v="labelMd" color={info.color}>{info.label}</T>
+                  </View>
+                );
+              })}
+            </Row>
+            <Row gap={8}>
+              <GoldButton label="Accept" icon="check" onPress={() => acceptRequest(r.id).catch(fail)} style={{ flex: 1 }} />
+              <GhostButton label="Decline" icon="close" onPress={() => removeRequest(r.id).catch(fail)} />
+            </Row>
+          </Card>
+        );
+      })}
+      {requests.sent.map((r) => (
+        <Card key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="clock-outline" size={18} color={colors.textMuted} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>Waiting for {r.person.name.split(' ')[0]}</T>
+            <T v="bodySm" color={colors.textMuted}>{r.deeds.map((d) => deedInfo(d).label).join(' · ')}</T>
+          </View>
+          <GhostButton label="Take back" onPress={() => removeRequest(r.id).catch(fail)} />
+        </Card>
+      ))}
+    </>
+  );
+}
+
+/** Pick a friend and the deeds, then send them a streak request. */
+function StartStreakCard({ preselect }: { preselect?: { id: string; name: string } }) {
+  const { buddies, requestStreak } = useServerBuddies();
+  const friends = buddies.map((b) => b.friend);
+  if (preselect && !friends.some((f) => f.id === preselect.id)) friends.unshift(preselect);
+  const [friendId, setFriendId] = useState<string | null>(preselect?.id ?? null);
   const [deeds, setDeeds] = useState<StreakDeed[]>(['prayer', 'quran']);
-  const [made, setMade] = useState<Invite | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'make' | 'join' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
-  const make = async () => {
-    setBusy('make');
+  const picked = friends.find((f) => f.id === friendId);
+  const send = async () => {
+    if (!picked) return setMsg({ text: 'Pick a friend first.', bad: true });
+    setBusy(true);
     setMsg(null);
     try {
-      setMade(await invite(deeds));
+      const status = await requestStreak(picked.id, deeds);
+      const first = picked.name.split(' ')[0];
+      setMsg({ text: status === 'started' ? `${first} had already asked you, so your streaks start today.` : `Request sent. Your streaks start when ${first} accepts.` });
     } catch (e) {
       setMsg({ text: errText(e), bad: true });
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-  const join = async () => {
-    if (code.trim().length < 8) return setMsg({ text: 'Codes have 8 letters.', bad: true });
-    setBusy('join');
-    setMsg(null);
-    try {
-      const b = await accept(code);
-      setCode('');
-      setMsg({ text: `You and ${b.friend.name} now keep ${b.deeds.length} deed${b.deeds.length > 1 ? 's' : ''} together.` });
-    } catch (e) {
-      setMsg({ text: errText(e), bad: true });
-    } finally {
-      setBusy(null);
-    }
-  };
-  const share = () =>
-    made && Share.share({ message: `Let's keep our deeds together on Tariq. Open Friend streaks and enter my code: ${made.code}` }).catch(() => {});
   return (
     <Card variant="raised" style={{ gap: 10 }}>
       <Row gap={8}>
-        <Icon name="account-plus" size={20} color={colors.gold} />
-        <T v="headlineSm">Add a buddy</T>
+        <Icon name="fire" size={20} color={colors.gold} />
+        <T v="headlineSm">Start a streak</T>
       </Row>
-      <T v="bodySm" color={colors.textMuted}>Pick the deeds you’ll keep together, then send your friend the code. Both of you need Tariq+.</T>
-      <DeedPicker value={deeds} onChange={(d) => { setDeeds(d); setMade(null); }} />
-      {made ? (
-        <View style={{ gap: 8, alignItems: 'center', padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.goldSoft }}>
-          <T v="labelMd" color={colors.textMuted}>Your code</T>
-          <T v="headlineLg" color={colors.gold} style={{ letterSpacing: 4 }}>{made.code}</T>
-          <T v="bodySm" color={colors.textFaint}>Works once, until {new Date(made.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</T>
-          <GhostButton label="Share code" icon="share-variant" tone="gold" onPress={share} />
-        </View>
+      {!friends.length ? (
+        <>
+          <T v="bodySm" color={colors.textMuted}>Add friends first: find them in Ummah and send salam. Then come back to start a streak.</T>
+          <GhostButton label="Find friends" icon="account-search-outline" tone="gold" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} />
+        </>
       ) : (
-        <GoldButton label={busy === 'make' ? 'Making a code…' : 'Make an invite code'} icon="ticket-confirmation-outline" onPress={make} disabled={!!busy} />
+        <>
+          <T v="labelMd" color={colors.textMuted}>With</T>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {friends.map((f) => {
+              const on = f.id === friendId;
+              return (
+                <Pressable key={f.id} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setFriendId(f.id); setMsg(null); }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.full, borderWidth: 1, borderColor: on ? colors.gold : colors.glassStrokeStrong, backgroundColor: on ? colors.goldSoft : 'transparent' }}>
+                  <T v="labelMd" color={on ? colors.gold : colors.textMuted}>{f.name}</T>
+                </Pressable>
+              );
+            })}
+          </Row>
+          <T v="labelMd" color={colors.textMuted}>On these deeds</T>
+          <DeedPicker value={deeds} onChange={(d) => { setDeeds(d); setMsg(null); }} />
+          <GoldButton label={busy ? 'Sending…' : picked ? `Ask ${picked.name.split(' ')[0]} to keep a streak` : 'Send streak request'} icon="send" onPress={send} disabled={busy || !picked} />
+          <T v="bodySm" color={colors.textFaint}>Both of you need Tariq+. Friends only ever see done or not done.</T>
+        </>
       )}
-      <View style={{ height: 1, backgroundColor: colors.glassStroke }} />
-      <T v="labelMd" color={colors.textMuted}>Got a code from a friend?</T>
-      <Row gap={8}>
-        <TextInput accessibilityLabel="Invite code" value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="8-letter code" placeholderTextColor={colors.textFaint} autoCapitalize="characters" autoCorrect={false} maxLength={8} onSubmitEditing={join} style={{ ...inputStyle, letterSpacing: 2 }} />
-        <GoldButton label={busy === 'join' ? 'Joining…' : 'Join'} onPress={join} disabled={!!busy} />
-      </Row>
       {msg ? <T v="bodySm" color={msg.bad ? colors.ember : colors.emeraldBright}>{msg.text}</T> : null}
     </Card>
   );
@@ -169,7 +212,15 @@ function InviteCard() {
 
 export default function Buddies() {
   const { userId, name, signOut } = useAccount();
-  const { buddies, loading, error, refresh } = useServerBuddies();
+  const { buddies, loading, error, refresh, loadRequests } = useServerBuddies();
+  // "Start a streak" on a member's page opens this screen with that friend picked.
+  const params = useLocalSearchParams<{ friend?: string; name?: string }>();
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+      loadRequests();
+    }, [refresh, loadRequests]),
+  );
   const [settings, setSettings] = useState(false);
   const signedIn = !!userId;
 
@@ -201,11 +252,12 @@ export default function Buddies() {
               <T v="bodySm" color={colors.textFaint}>Server: {apiBase()}</T>
             </Card>
           ) : null}
-          {buddies.map((b) => (
+          <StreakRequests />
+          {buddies.filter((b) => b.deeds.length).map((b) => (
             <BuddyCard key={b.id} b={b} />
           ))}
-          {!buddies.length && !loading && !error ? <T v="bodySm" color={colors.textMuted}>No buddies yet. Invite a friend below.</T> : null}
-          <InviteCard />
+          {!buddies.some((b) => b.deeds.length) && !loading && !error ? <T v="bodySm" color={colors.textMuted}>No streaks yet. Start one with a friend below.</T> : null}
+          <StartStreakCard preselect={params.friend ? { id: params.friend, name: params.name ?? 'Friend' } : undefined} />
         </>
       )}
       <BuddySettingsSheet visible={settings} onClose={() => setSettings(false)} />

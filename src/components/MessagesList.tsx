@@ -82,11 +82,24 @@ const timeLabel = (iso: string) => {
 /** Salam requests you received, with Accept and Decline. */
 function SalamRequests() {
   const { received, accept, remove } = useFriendRequests();
-  if (!received.length) return null;
+  const streakAsks = useServerBuddies((b) => b.requests.received);
+  if (!received.length && !streakAsks.length) return null;
   const fail = (e: unknown) => Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e));
   return (
     <>
-      <SectionHeader title="Salam requests" subtitle={`${received.length} waiting`} />
+      {streakAsks.length ? (
+        <Card variant="gold" onPress={() => router.push('/buddies')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Flame size={22} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>
+              {streakAsks.length === 1 ? `${streakAsks[0].person.name.split(' ')[0]} wants to keep a streak with you` : `${streakAsks.length} streak requests`}
+            </T>
+            <T v="bodySm" color={colors.textMuted}>Tap to see the deeds and accept</T>
+          </View>
+          <Icon name="chevron-right" size={20} color={colors.gold} />
+        </Card>
+      ) : null}
+      {received.length ? <SectionHeader title="Salam requests" subtitle={`${received.length} waiting`} /> : null}
       {received.map((r) => (
         <Card key={r.id} onPress={() => router.push({ pathname: '/member/[id]', params: { id: r.person.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar name={r.person.name} id={r.person.id} uri={r.person.avatarUrl} size={44} />
@@ -124,6 +137,7 @@ function LiveChats() {
     useCallback(() => {
       useServerBuddies.getState().refresh();
       useFriendRequests.getState().load(); // salam requests waiting for you
+      useServerBuddies.getState().loadRequests(); // streak requests too
     }, []),
   );
   const without = friends.filter((b) => !chats.some((c) => c.friend.id === b.friend.id && c.lastMessage));

@@ -5,14 +5,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar } from '@/components/Avatar';
 import { RECITERS } from '@/config';
 import { SoulJourney } from '@/components/SoulJourney';
 import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, Inset, Pill, ProgressBar, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS, USER } from '@/data/mock';
 import { usePrayers } from '@/data/PrayerContext';
 import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
-import { MOSQUES, useSocial } from '@/data/social';
 import { AZKAR } from '@/data/azkar';
 import { useDevotion } from '@/data/DevotionContext';
 import { gateById } from '@/data/gates';
@@ -26,6 +24,7 @@ import { HomeFeatures } from '@/components/HomeFeatures';
 import { useGoalAuto } from '@/components/GoalBits';
 import { goalProgress, useGoals } from '@/data/goals';
 import { LivePill } from '@/components/LivePill';
+import { useUnreadCount } from '@/server/unread';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
@@ -216,7 +215,6 @@ export default function Home() {
   const { states, fulfilled, active, markPrayed } = usePrayers();
   const place = currentPlace(usePrayerSettings());
   const { hasAccess } = useEntitlement();
-  const { people, posts, threads } = useSocial();
   const [mood, setMood] = useState<(typeof MOODS)[number]>('Neutral');
   const devotion = useDevotion();
   const jannah = useJannah();
@@ -252,9 +250,7 @@ export default function Home() {
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Sabah al-khayr' : hour < 18 ? 'As-salamu alaykum' : 'Masa’ al-khayr';
 
-  const online = people.filter((p) => p.online && p.isFriend);
-  const unread = threads.reduce((a, t) => a + t.unread, 0);
-  const topPost = posts[0];
+  const unread = useUnreadCount(); // real unread chats + requests; 0 (no badge) when there are none
   const daysToRamadan = events.find((e) => e.id === 'ramadan')?.inDays;
   const ramadanStart = fromHijri({ year: hijri.month >= 9 ? hijri.year + 1 : hijri.year, month: 9, day: 1 });
 
@@ -523,54 +519,6 @@ export default function Home() {
           </Card>
         ))}
       </Row>
-
-      {/* Nearby friends */}
-      <SectionHeader
-        title="Friends nearby"
-        subtitle={`${online.length} online · ${MOSQUES[0].name} ${MOSQUES[0].distanceKm} km`}
-        right={<GhostButton label="See all" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} />}
-      />
-      <Card onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} style={{ gap: space.md }}>
-        <Row gap={14}>
-          {people.filter((p) => p.isFriend).map((p) => (
-            <View key={p.id} style={{ alignItems: 'center', gap: 4, width: 64 }}>
-              <View>
-                <Avatar name={p.name} id={p.id} size={50} ring={p.online ? colors.emeraldBright : colors.textFaint} />
-                {p.online ? <View style={{ position: 'absolute', right: 1, bottom: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: colors.emeraldBright, borderWidth: 2, borderColor: colors.void }} /> : null}
-              </View>
-              <T v="labelMd" numberOfLines={1}>{p.name.split(' ')[0]}</T>
-              <T v="labelXs" color={colors.textFaint} style={{ fontSize: 9 }}>{p.distanceKm} km</T>
-            </View>
-          ))}
-        </Row>
-        <Inset style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="mosque" size={18} color={colors.gold} />
-          <T v="bodySm" style={{ flex: 1 }}>{online[0]?.name.split(' ')[0] ?? 'Friends'} and {MOSQUES[0].attending - 1} others: {MOSQUES[0].next}</T>
-        </Inset>
-      </Card>
-
-      {/* Daily post */}
-      <SectionHeader
-        title="From the Ummah"
-        right={<GhostButton label="Share yours" icon="pencil-outline" tone="gold" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'feed' } })} />}
-      />
-      {topPost ? (
-        <Card variant="raised" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'feed' } })}>
-          <Row gap={10}>
-            <Avatar name={topPost.author} size={36} />
-            <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{topPost.author}</T>
-              <T v="bodySm" color={colors.textMuted}>{topPost.time} ago</T>
-            </View>
-          </Row>
-          <T v="bodyMd" numberOfLines={3}>{topPost.text}</T>
-          <Row gap={14}>
-            <T v="labelMd" color={colors.emeraldBright}>🤲 {topPost.reactions.ameen}</T>
-            <T v="labelMd" color={colors.gold}>🤍 {topPost.reactions.jazak}</T>
-            <T v="labelMd" color={colors.textMuted}>{topPost.comments} comments</T>
-          </Row>
-        </Card>
-      ) : null}
 
       {/* <Card onPress={() => router.navigate('/messages')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="message-text-outline" size={22} color={colors.gold} />

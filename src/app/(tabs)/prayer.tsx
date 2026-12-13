@@ -9,6 +9,7 @@ import { TahajjudBanner } from '@/components/TahajjudBanner';
 import { AppHeader, Card, ClockTime, GoldButton, Icon, IconButton, ProgressBar, Row, Screen, T } from '@/components/ui';
 import { PRAYERS } from '@/data/mock';
 import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
+import { sumCounts, useQada } from '@/data/qada';
 import { usePrayerSetup } from '@/data/prayerSetup';
 import { usePrayers } from '@/data/PrayerContext';
 import { formatHijri, toHijri } from '@/lib/hijri';
@@ -85,6 +86,7 @@ function FivePrayers() {
 export default function PrayerScreen() {
   const { clock } = usePrayers();
   const place = currentPlace(usePrayerSettings());
+  const qadaOwed = useQada((q) => sumCounts(q.owed));
   // The first time Prayer opens, walk through the setup (location, method, Adhan, alarms).
   useEffect(() => {
     const check = () => {
@@ -96,7 +98,22 @@ export default function PrayerScreen() {
 
   return (
     <Screen fill>
-      <AppHeader subtitle="Prayer" right={<IconButton icon="cog-outline" label="Prayer and Adhan settings" onPress={() => router.push('/prayer-settings')} />} />
+      <AppHeader
+        subtitle="Prayer"
+        right={
+          <Row gap={6}>
+            <View>
+              <IconButton icon="history" color={colors.gold} label={`Qada ledger, ${qadaOwed} owed`} onPress={() => router.push('/qada')} />
+              {qadaOwed ? (
+                <View pointerEvents="none" style={{ position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}>
+                  <T v="labelXs" color={colors.onGold} style={{ fontSize: 9 }}>{qadaOwed > 99 ? '99+' : qadaOwed}</T>
+                </View>
+              ) : null}
+            </View>
+            <IconButton icon="cog-outline" label="Prayer and Adhan settings" onPress={() => router.push('/prayer-settings')} />
+          </Row>
+        }
+      />
       <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center', marginTop: -space.md }}>
         {formatHijri(toHijri(new Date()))} · {place.name}
       </T>

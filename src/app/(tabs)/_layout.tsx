@@ -2,11 +2,11 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BAR_HEIGHT, FloatingTabBar, barBottom, type TabIcon } from '@/components/FloatingTabBar';
 import { TabBarInset } from '@/components/tabBarInset';
-import { useSocial } from '@/data/social';
 import { colors } from '@/theme/tokens';
 import { useAccount } from '@/server/account';
-import { useChat } from '@/server/chat';
+import { useUnreadCount } from '@/server/unread';
 import { useFriendRequests } from '@/server/people';
+import { useServerBuddies } from '@/server/buddies';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
@@ -20,18 +20,17 @@ const TABS: { name: string; title: string; icon: TabIcon }[] = [
 const ICONS = Object.fromEntries(TABS.map((t) => [t.name, t.icon]));
 
 export default function TabsLayout() {
-  const { threads } = useSocial();
   const signedIn = !!useAccount((a) => a.userId);
-  const liveChats = useChat((c) => c.chats);
-  // Signed in: unread counts come from the server (loaded on launch, on return to the app and with each message push).
-  const salams = useFriendRequests((r) => r.received.length);
-  // Salam requests count too, so a new one shows on the Messages tab.
-  const unread = signedIn ? liveChats.reduce((a, c) => a + c.unread, 0) + salams : threads.reduce((a, t) => a + t.unread, 0);
+  const unread = useUnreadCount();
   // Check for salam requests on launch and whenever the app comes back.
   useEffect(() => {
     if (!signedIn) return;
-    useFriendRequests.getState().load();
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && useFriendRequests.getState().load());
+    const check = () => {
+      useFriendRequests.getState().load();
+      useServerBuddies.getState().loadRequests();
+    };
+    check();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && check());
     return () => sub.remove();
   }, [signedIn]);
   const insets = useSafeAreaInsets();

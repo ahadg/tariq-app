@@ -1,7 +1,7 @@
 // Tariq+ · Qada ledger. Missed obligatory prayers per prayer: add the ones you owe,
 // tick them off as you make them up, and see your progress over time.
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { AppHeader, Card, Chip, GhostButton, Icon, type IconName, Inset, ProgressBar, Quote, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { PRAYERS } from '@/data/mock';
 import { madeUpByDay, QADA_PRAYERS, type QadaPrayer, sumCounts, useQada } from '@/data/qada';
@@ -10,6 +10,7 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const NAME = Object.fromEntries(PRAYERS.map((p) => [p.id, p.name])) as Record<QadaPrayer, string>;
 const BULK = [1, 7, 30, 365];
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function RoundButton({ icon, label, onPress, color, disabled }: { icon: IconName; label: string; onPress: () => void; color: string; disabled?: boolean }) {
   return (
@@ -27,7 +28,7 @@ function RoundButton({ icon, label, onPress, color, disabled }: { icon: IconName
 }
 
 export default function Qada() {
-  const { owed, madeUp, log, add, makeUp, remove, undo } = useQada();
+  const { owed, madeUp, log, add, makeUp, remove, undo, auto, setAuto, autoFrom } = useQada();
   const [bulk, setBulk] = useState(1);
   const [editing, setEditing] = useState(false);
   const totalOwed = sumCounts(owed);
@@ -64,6 +65,19 @@ export default function Qada() {
                 : `${Math.round((totalMade / ever) * 100)}% repaid. A few each day adds up.`}
           </T>
         </Card>
+
+        <Row gap={12} style={{ padding: space.md, borderRadius: radius.lg, backgroundColor: colors.glass1, borderWidth: 1, borderColor: colors.glassStroke }}>
+          <Icon name="clock-alert-outline" size={22} color={auto ? colors.gold : colors.textMuted} />
+          <View style={{ flex: 1 }}>
+            <T v="bodyMd">Add missed prayers for me</T>
+            <T v="bodySm" color={colors.textMuted}>
+              {auto
+                ? `When a prayer's time ends and it isn't logged, it's added here. Logging it later that day counts it as made up.${autoFrom && autoFrom > localDay() ? ' Starts tomorrow.' : ''}`
+                : 'Off. Add missed prayers yourself.'}
+            </T>
+          </View>
+          <Switch accessibilityLabel="Add missed prayers automatically" value={auto} onValueChange={setAuto} trackColor={{ true: colors.gold, false: '#333' }} />
+        </Row>
 
         <SectionHeader
           title="By prayer"
@@ -124,11 +138,11 @@ export default function Qada() {
           <>
             <SectionHeader title="Recent" />
             <Card style={{ gap: 2 }}>
-              {recent.map((e) => (
-                <Row key={`${e.at}-${e.prayer}`} gap={10} style={{ paddingVertical: 4 }}>
+              {recent.map((e, i) => (
+                <Row key={`${e.at}-${e.prayer}-${i}`} gap={10} style={{ paddingVertical: 4 }}>
                   <Icon name={e.madeUp ? 'check-circle' : e.added > 0 ? 'plus-circle-outline' : 'minus-circle-outline'} size={18} color={e.madeUp ? colors.emeraldBright : e.added > 0 ? colors.gold : colors.textMuted} />
                   <T v="bodyMd" style={{ flex: 1 }}>
-                    {e.madeUp ? `Made up ${e.madeUp} ${NAME[e.prayer]}` : e.added > 0 ? `Added ${e.added} missed ${NAME[e.prayer]}` : `Removed ${-e.added} ${NAME[e.prayer]}`}
+                    {e.madeUp ? `Made up ${e.madeUp} ${NAME[e.prayer]}${e.auto ? ' (logged late)' : ''}` : e.added > 0 ? `${e.auto ? 'Missed' : 'Added'} ${e.added} ${e.auto ? '' : 'missed '}${NAME[e.prayer]}${e.auto ? ' (time ended)' : ''}` : `Removed ${-e.added} ${NAME[e.prayer]}`}
                   </T>
                   <T v="bodySm" color={colors.textFaint}>{new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</T>
                 </Row>

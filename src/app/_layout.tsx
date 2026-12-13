@@ -41,7 +41,7 @@ function useNotificationRoutes(ready: boolean) {
             ? '/ummah?section=nearby' // someone sent salam: the requests are at the top of Find Members
             : data?.type === 'friendAccepted' && typeof data.friendId === 'string'
               ? `/member/${data.friendId}`
-          : ['friendDone', 'atRisk', 'morning'].includes(String(data?.type))
+          : ['friendDone', 'atRisk', 'morning', 'streakRequest', 'streakAccepted'].includes(String(data?.type))
             ? '/buddies'
             : undefined);
       if (typeof route === 'string') router.push(route as never);

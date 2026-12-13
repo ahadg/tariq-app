@@ -25,7 +25,7 @@ export function PulseDot({ color, size = 8 }: { color: string; size?: number }) 
 }
 
 export function LivePill() {
-  const real = useLiveCounts(); // polls every 2.5 min while Home is in front
+  const real = useLiveCounts(); // polls once a minute while Home is in front
   const LIVE_LABEL = liveLabel(real);
   const activities = liveActivities(usePrayers().clock, real);
   const [i, setI] = useState(0);

@@ -8,6 +8,7 @@ import { detectPlace } from '@/lib/locate';
 import { prayerClock, type PrayerClock } from '@/lib/prayerClock';
 import { PRAYERS, type Prayer, type PrayerState } from './mock';
 import { applyTimes, usePrayerSettings } from './prayerSettings';
+import { useQada } from './qada';
 
 type PrayerId = Prayer['id'];
 
@@ -29,6 +30,7 @@ const Ctx = createContext<PrayerValue | null>(null);
 export function PrayerProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   const [log, setLog] = useState<Record<string, PrayerId[]>>({});
+  const [logLoaded, setLogLoaded] = useState(false);
   const { place, method, asr, highLat, offsets } = usePrayerSettings();
   const today = now.toDateString();
 
@@ -59,7 +61,8 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => raw && setLog(JSON.parse(raw)))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLogLoaded(true));
     const t = setInterval(() => setNow(new Date()), 15000);
     return () => clearInterval(t);
   }, []);
@@ -94,6 +97,15 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
       unmarkPrayed: (id) => save(done.filter((x) => x !== id)),
     };
   }, [now, log, timesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Qada: a prayer whose time ended without being logged goes on the ledger.
+  const missedKey = PRAYERS.filter((p) => value.states[p.id] === 'missed').map((p) => p.id).join(',');
+  useEffect(() => {
+    if (!logLoaded || !place) return;
+    const run = () => useQada.getState().syncMissed(log, value.clock.dayKey, PRAYERS.filter((p) => value.states[p.id] === 'missed').map((p) => p.id));
+    if (useQada.persist.hasHydrated()) run();
+    else return useQada.persist.onFinishHydration(run);
+  }, [logLoaded, place, log, value.clock.dayKey, missedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Ctx.Provider value={value}>

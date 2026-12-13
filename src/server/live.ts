@@ -1,6 +1,6 @@
 // Live counts ("1,284 reciting azkar") and anonymous moments from the server.
-// No socket here: screens that show them poll GET /live every 2.5 minutes while
-// they're focused and the app is in front. Pushes cover the rest.
+// No socket here: screens that show them fetch GET /live when they come into view
+// and once a minute while they're focused and the app is in front.
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { AppState } from 'react-native';
@@ -11,7 +11,7 @@ import { useAccount } from './account';
 export type LiveKind = 'prayer' | 'quran' | 'tasbih' | 'azkar' | 'tahajjud';
 export type LiveSummary = { counts: Record<LiveKind, number>; moments: { activity: LiveKind; text: string; at: string }[]; at: string };
 
-export const LIVE_POLL_MS = 150_000; // 2.5 minutes
+export const LIVE_POLL_MS = 60_000; // once a minute
 const PRESENCE_MS = 60_000; // the server counts you for 3 minutes after each beat
 
 type State = { data: LiveSummary | null; fetchedAt: number; fetch: (force?: boolean) => Promise<void> };
@@ -56,22 +56,25 @@ function useFocusedInterval(tick: () => void, ms: number, stop?: () => void) {
   );
 }
 
-/** Live counts for a screen. Polls only while the screen is focused. */
+/** Live counts for a screen. Fetches fresh numbers as soon as the screen comes
+ *  into view (e.g. back on Home after a tasbih), then polls while it stays focused. */
 export function useLiveCounts() {
   const fetch = useLive((s) => s.fetch);
-  useFocusedInterval(useCallback(() => void fetch(), [fetch]), LIVE_POLL_MS);
+  useFocusedInterval(useCallback(() => void fetch(true), [fetch]), LIVE_POLL_MS);
   return useLive((s) => s.data);
 }
 
-/** "I'm doing this now", once a minute while on the screen (signed in only),
- *  and active: false when leaving it, so you count in the live numbers. */
-export function usePresence(activity: LiveKind) {
-  const signedIn = !!useAccount((a) => a.userId);
+/** "I'm doing this now": +1 on the server when the screen opens, a beat once a
+ *  minute while it stays open, and -1 (active: false) when leaving it or when the
+ *  app goes to the background. Signed in only. `enabled` lets a screen count you
+ *  only part of the time (Tahajjud: while a session is running). */
+export function usePresence(activity: LiveKind, enabled = true) {
+  const on = !!useAccount((a) => a.userId) && enabled;
   const beat = useCallback(() => {
-    if (signedIn) api('/live/presence', { method: 'PUT', body: { activity } }).catch(() => {});
-  }, [signedIn, activity]);
+    if (on) api('/live/presence', { method: 'PUT', body: { activity } }).catch(() => {});
+  }, [on, activity]);
   const leave = useCallback(() => {
-    if (signedIn) api('/live/presence', { method: 'PUT', body: { activity, active: false } }).catch(() => {});
-  }, [signedIn, activity]);
+    if (on) api('/live/presence', { method: 'PUT', body: { activity, active: false } }).catch(() => {});
+  }, [on, activity]);
   useFocusedInterval(beat, PRESENCE_MS, leave);
 }

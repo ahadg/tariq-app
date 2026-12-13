@@ -12,7 +12,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { Avatar, MyAvatar } from '@/components/Avatar';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { INTERESTS, MOSQUES, useSocial } from '@/data/social';
+import { INTERESTS, useSocial } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
 import { openPaywall } from '@/premium/PremiumGate';
 import { useAccount } from '@/server/account';
@@ -381,7 +381,6 @@ function Members() {
   const [nearby, setNearby] = useState<ServerPerson[]>([]);
   const [nearbyNeedsLoc, setNearbyNeedsLoc] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showMasjids, setShowMasjids] = useState(false);
   const located = useRef(false);
 
   usePublishProfile();
@@ -602,31 +601,6 @@ function Members() {
           ))}
         </>
       )}
-
-      <Pressable onPress={() => setShowMasjids((v) => !v)}>
-        <Row style={{ justifyContent: 'space-between', paddingVertical: 6 }}>
-          <Row gap={8}>
-            <Icon name="mosque" size={18} color={colors.gold} />
-            <T v="headlineSm">Masjids near you</T>
-          </Row>
-          <Icon name={showMasjids ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
-        </Row>
-      </Pressable>
-      {showMasjids
-        ? MOSQUES.map((m) => (
-            <Card key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="mosque" size={22} color={colors.gold} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{m.name}</T>
-                <T v="bodySm" color={colors.textMuted}>{m.distanceKm} km · {m.next}</T>
-                <T v="bodySm" color={colors.emeraldBright}>{m.attending} friends & neighbours attending</T>
-              </View>
-              <GhostButton label="Join" tone="emerald" />
-            </Card>
-          ))
-        : null}
     </>
   );
 }

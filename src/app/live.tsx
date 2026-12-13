@@ -102,7 +102,7 @@ function Moments({ lights, real }: { lights: Light[]; real: LiveSummary | null }
 export default function LiveScreen() {
   const { clock, fulfilled } = usePrayers();
   const { azkarCounts, tasbihDay } = useDevotion();
-  const real = useLiveCounts(); // polls every 2.5 min while this screen is open
+  const real = useLiveCounts(); // polls once a minute while this screen is open
   const key = `${clock.current?.id}-${clock.isNight}-${real?.at}`;
   const activities = useMemo(() => liveActivities(clock, real), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const lights = useMemo(() => crescent(activities.filter((a) => !a.later)), [activities]);
