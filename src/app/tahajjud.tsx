@@ -1,6 +1,6 @@
 // Tariq+ · Tahajjud Station: last-third countdown, multiple Tahajjud alarms
 // with Quran-ayah sounds, night streak, motivation, and the community awake
-// tonight (sample numbers until a backend exists). Free users see a locked preview.
+// tonight (GET /tahajjud/community). Free users see a locked preview.
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,9 +19,9 @@ import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
 import { AppHeader, Card, Chip, ClockTime, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@/components/ui';
-import { useSocial } from '@/data/social';
 import { ALARM_SOUNDS, COMMUNITY_SAMPLE, MOTIVATION, NIGHT, WAKE_MEANING, WAKE_VOICES, WAKE_VOICE_CLIPS, lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { usePresence } from '@/server/live';
+import { useCommunityStats, type FriendNight } from '@/server/tahajjud';
 import { ishaTime, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
 import { TRIAL_DAYS } from '@/premium/features';
@@ -551,14 +551,17 @@ function Sounds({ locked }: { locked: boolean }) {
 /* ---------------- Community ---------------- */
 
 function Community() {
-  const { people } = useSocial();
-  // SAMPLE night statuses until friends' live Tahajjud check-ins come from the backend.
-  const NIGHT_STATUS: Record<string, string> = {
-    zayd: 'Awake · 4 rak’ahs so far',
-    maryam: 'Making du’a in the last third',
-    khadija: 'Tahajjud streak: 21 nights',
-  };
-  const awakeFriends = people.filter((p) => NIGHT_STATUS[p.id]).map((p) => ({ ...p, status: NIGHT_STATUS[p.id] }));
+  const real = useCommunityStats();
+  const stats = real ?? COMMUNITY_SAMPLE;
+  const friendLine = (f: FriendNight) =>
+    f.state === 'awake' ? 'Awake now' : f.state === 'prayed' ? 'Prayed Tahajjud tonight' : f.alarmTime ? `Alarm set for ${fmtTime(f.alarmTime)}` : 'Alarm set for tonight';
+  const cities: { key: string; city: string; label: string }[] = real
+    ? real.cities.map((c) => ({
+        key: `${c.city}|${c.country ?? ''}`,
+        city: c.city,
+        label: c.awake > 0 ? `${c.awake.toLocaleString()} awake` : `${c.alarms.toLocaleString()} ${c.alarms === 1 ? 'alarm' : 'alarms'} set`,
+      }))
+    : COMMUNITY_SAMPLE.topCities.map((c) => ({ key: c.city, city: c.city, label: `${c.awake} awake` }));
   return (
     <View style={{ gap: 10 }}>
       <Row gap={10}>
@@ -567,7 +570,7 @@ function Community() {
             <PulseDot color={colors.emeraldBright} />
             <T v="labelXs" color={colors.emeraldBright}>Awake now</T>
           </Row>
-          <CountUp to={COMMUNITY_SAMPLE.awakeNow} color={colors.emeraldBright} />
+          <CountUp to={stats.awakeNow} color={colors.emeraldBright} />
           <T v="bodySm" color={colors.textMuted}>praying Tahajjud</T>
         </Card>
         <Card style={{ flex: 1, gap: 4 }}>
@@ -575,42 +578,52 @@ function Community() {
             <Icon name="alarm" size={14} color="#FDE68A" />
             <T v="labelXs" color="#FDE68A">Alarms tonight</T>
           </Row>
-          <CountUp to={COMMUNITY_SAMPLE.alarmsTonight} color="#FDE68A" />
+          <CountUp to={stats.alarmsTonight} color="#FDE68A" />
           <T v="bodySm" color={colors.textMuted}>set across the Ummah</T>
         </Card>
       </Row>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="moon-waning-crescent" size={26} color="#FDE68A" />
         <View style={{ flex: 1 }}>
-          <CountUp to={COMMUNITY_SAMPLE.prayedLastNight} size={22} />
+          <CountUp to={stats.prayedLastNight} size={22} />
           <T v="bodySm" color={colors.textMuted}>prayed Tahajjud last night</T>
         </View>
       </Card>
 
-      <Card style={{ gap: 10 }}>
-        <T v="headlineSm">Friends awake tonight</T>
-        {awakeFriends.map((p) => (
-          <Row key={p.id} gap={10}>
-            <Avatar name={p.name} size={36} ring="#FDE68A" />
-            <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{p.name}</T>
-              <T v="bodySm" color={colors.textMuted}>{p.status}</T>
-            </View>
-            <PulseDot color={colors.emeraldBright} />
-          </Row>
-        ))}
-      </Card>
+      {real ? (
+        <Card style={{ gap: 10 }}>
+          <T v="headlineSm">Friends awake tonight</T>
+          {real.friends.length ? (
+            real.friends.map((f) => (
+              <Row key={f.id} gap={10}>
+                <Avatar id={f.id} name={f.name} uri={f.avatarUrl} size={36} ring="#FDE68A" />
+                <View style={{ flex: 1 }}>
+                  <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{f.name}</T>
+                  <T v="bodySm" color={colors.textMuted}>{friendLine(f)}</T>
+                </View>
+                {f.state === 'awake' ? <PulseDot color={colors.emeraldBright} /> : <Icon name={f.state === 'prayed' ? 'check-circle' : 'alarm'} size={18} color={f.state === 'prayed' ? colors.emeraldBright : '#FDE68A'} />}
+              </Row>
+            ))
+          ) : (
+            <T v="bodySm" color={colors.textMuted}>None of your friends has a Tahajjud alarm set yet. Set yours and invite them to wake up with you.</T>
+          )}
+        </Card>
+      ) : null}
 
       <Card style={{ gap: 8 }}>
         <T v="headlineSm">Most awake cities</T>
-        {COMMUNITY_SAMPLE.topCities.map((c) => (
-          <Row key={c.city} style={{ justifyContent: 'space-between' }}>
-            <T v="bodyMd">{c.city}</T>
-            <T v="labelMd" color={colors.emeraldBright}>{c.awake} awake</T>
-          </Row>
-        ))}
+        {cities.length ? (
+          cities.map((c) => (
+            <Row key={c.key} style={{ justifyContent: 'space-between' }}>
+              <T v="bodyMd">{c.city}</T>
+              <T v="labelMd" color={colors.emeraldBright}>{c.label}</T>
+            </Row>
+          ))
+        ) : (
+          <T v="bodySm" color={colors.textMuted}>No cities yet tonight. Yours shows here once you set an alarm.</T>
+        )}
       </Card>
-      <T v="bodySm" color={colors.textFaint}>Sample numbers: these go live once the community backend is connected.</T>
+      {real ? null : <T v="bodySm" color={colors.textFaint}>Sample numbers: sign in to see the Ummah live.</T>}
     </View>
   );
 }

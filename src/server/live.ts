@@ -32,7 +32,7 @@ export const useLive = create<State>()((set, get) => ({
 }));
 
 /** Runs `tick` now and every `ms` while this screen is focused and the app is active. */
-function useFocusedInterval(tick: () => void, ms: number, stop?: () => void) {
+export function useFocusedInterval(tick: () => void, ms: number, stop?: () => void) {
   useFocusEffect(
     useCallback(() => {
       let timer: ReturnType<typeof setInterval> | null = null;

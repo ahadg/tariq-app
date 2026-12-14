@@ -28,6 +28,7 @@ import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm'
 import { PRAYERS } from './mock';
 import { AYAH_TONE, ayahAlarmSound } from '@/lib/alarmSound';
 import { ALARM_SOUNDS, NIGHT, WAKE_MEANING, lastThird, minutesToTime, timeToMinutes } from './tahajjud';
+import { useReportTahajjud } from '@/server/tahajjud';
 import type { AlarmKind, WakeTaskChoice, WakeTaskFor, WakeTaskId, WakeTaskLevel } from './wakeTasks';
 
 /** Two rak'ahs take a few minutes; finishing is possible after this. */
@@ -298,6 +299,8 @@ export function TahajjudProvider({ children }: { children: ReactNode }) {
   const [s, setS] = useState<Stored>(seed);
   /** True once saved data has loaded, so nothing acts on the sample seed. */
   const [ready, setReady] = useState(false);
+  // Alarm on/off and the last finished night go to the server for the Ummah tab.
+  useReportTahajjud(ready, s.alarms, s.records);
 
   const save = (next: Stored) => {
     setS(next);

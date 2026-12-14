@@ -33,13 +33,14 @@ function Mat() {
 }
 
 const POSES = {
-  // Qiyam: standing with hands folded
+  // Qiyam: standing in side profile facing right (like ruku and sujud), hands folded on the chest
   standing: (
     <G fill={FIGURE}>
-      <Circle cx={60} cy={25} r={6.5} />
-      <Rect x={57} y={29} width={6} height={8} />
-      <Path d="M49 42 Q50 35 60 34 Q70 35 71 42 L74 84 L46 84 Z" />
-      <Path d="M52 49 Q60 53 68 49" fill="none" stroke="#334155" strokeWidth={2.5} strokeLinecap="round" />
+      <Circle cx={60} cy={25.5} r={6.5} />
+      <Rect x={55} y={30} width={6} height={7} />
+      <Path d="M48.5 43 Q49 35.5 56 35 L60 35 Q66.5 35.5 67.5 43 Q68.5 50 66.5 57 L68 84 L46 84 L48 58 Q47.5 50 48.5 43 Z" />
+      <Path d="M63 82 L71 82.5 Q73 84 70.5 84 L63 84 Z" />
+      <Path d="M55 40 L54 52 L66.5 47.5" fill="none" stroke="#334155" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
     </G>
   ),
   // Ruku: bowing, back level, hands on knees
