@@ -1,4 +1,5 @@
-// Tariq brand mark (crescent + masjid), from assets/brand/logo.png.
+// Tariq brand mark (a figure in sujood, white on gold), from assets/brand/logo.png.
+// Source artwork: assets/brand/tariq-logo-source.png. Regenerate icons from it, not from logo.png.
 // Shown only on Home (and the paywall), never in every screen header.
 import { Image, View } from 'react-native';
 

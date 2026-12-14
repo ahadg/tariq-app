@@ -1,5 +1,6 @@
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { AlarmLaunch } from '@/components/AlarmLaunch';
+import { AnimatedSplash, SPLASH_BG } from '@/components/AnimatedSplash';
 import { NotoSerif_400Regular, NotoSerif_400Regular_Italic } from '@expo-google-fonts/noto-serif';
 import {
   PlusJakartaSans_400Regular,
@@ -10,8 +11,9 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
+import * as SplashScreen from 'expo-splash-screen';
 import { router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -25,6 +27,9 @@ import { GoalReminderPlanner } from '@/components/GoalSettings';
 import { BuddyStreakEngine } from '@/components/BuddyStreaks';
 import { useAccount } from '@/server/account';
 import { useOnboarding } from '@/data/onboarding';
+
+// Keep the native splash up until the animated intro has drawn its first frame (it hides it then).
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
 function useNotificationRoutes(ready: boolean) {
@@ -76,8 +81,19 @@ export default function RootLayout() {
   const signedIn = !!useAccount((a) => a.userId);
   useNotificationRoutes(loaded && signedIn);
 
-  if (!loaded || !accountReady || !onboardingReady) return <View style={{ flex: 1, backgroundColor: colors.void }} />;
+  const ready = loaded && accountReady && onboardingReady;
+  const [showIntro, setShowIntro] = useState(true);
+  const hideIntro = useCallback(() => setShowIntro(false), []);
 
+  return (
+    <View style={{ flex: 1, backgroundColor: showIntro ? SPLASH_BG : colors.void }}>
+      {ready ? <AppTree signedIn={signedIn} seenOnboarding={seenOnboarding} /> : null}
+      {showIntro ? <AnimatedSplash ready={ready} onDone={hideIntro} /> : null}
+    </View>
+  );
+}
+
+function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboarding: boolean }) {
   return (
     <SafeAreaProvider>
        <PrayerProvider>

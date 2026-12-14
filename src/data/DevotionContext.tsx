@@ -35,7 +35,7 @@ const KEY = 'tariq.devotion.v1';
 const todayKey = () => new Date().toDateString();
 
 const EMPTY: Stored = {
-  lastRead: { surah: 74, ayah: 3, at: Date.now() },
+  lastRead: null, // no resume point until the reader actually opens an ayah
   bookmarks: [{ surah: 18, ayah: 10, at: Date.now() }],
   favoriteSurahs: [18, 36, 67],
   plan: null,

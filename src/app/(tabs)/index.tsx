@@ -24,6 +24,7 @@ import { HomeFeatures } from '@/components/HomeFeatures';
 import { useGoalAuto } from '@/components/GoalBits';
 import { goalProgress, useGoals } from '@/data/goals';
 import { LivePill } from '@/components/LivePill';
+import { RESUME_PILL_HEIGHT, ResumeReadingPill, useResumePillVisible } from '@/components/ResumeReading';
 import { useUnreadCount } from '@/server/unread';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
@@ -221,6 +222,7 @@ export default function Home() {
   const targetGate = jannah.targetGate ? gateById(jannah.targetGate) : undefined;
   const targetStats = targetGate ? jannah.stats(targetGate.id) : undefined;
   const lastSurah = devotion.lastRead ? surahByNumber(devotion.lastRead.surah) : null;
+  const resumeVisible = useResumePillVisible();
   const azkarNow = AZKAR.find((c) => c.id === (now.getHours() < 12 ? 'morning' : now.getHours() < 20 ? 'evening' : 'sleep'))!;
   const azkarNowProgress = devotion.categoryProgress(azkarNow.id);
 
@@ -255,6 +257,7 @@ export default function Home() {
   const ramadanStart = fromHijri({ year: hijri.month >= 9 ? hijri.year + 1 : hijri.year, month: 9, day: 1 });
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
@@ -562,6 +565,10 @@ export default function Home() {
           <T v="bodySm" color={colors.textMuted}>Choose a gate to aim for and do the deeds that open it.</T>
         )}
       </Card> */}
+      {/* Room so the floating resume pill never covers the last card */}
+      {resumeVisible ? <View style={{ height: RESUME_PILL_HEIGHT - 32 }} /> : null}
     </Screen>
+    <ResumeReadingPill />
+    </View>
   );
 }
