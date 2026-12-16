@@ -121,19 +121,12 @@ export type WakeRecord = { at: number; task?: WakeTaskId; level?: WakeTaskLevel;
 const KEY = 'tariq.tahajjud.v1';
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const seed = (): Stored => {
-  const nights: Record<string, number> = {};
-  for (const back of [1, 2, 4]) {
-    const d = new Date();
-    d.setDate(d.getDate() - back);
-    nights[dayKey(d)] = 4;
-  }
-  return {
-    alarms: [{ id: 'a1', label: 'Last third of the night', time: lastThird().start, soundId: 'muzzammil', enabled: false }],
-    defaultSound: 'muzzammil',
-    nights,
-  };
-};
+/** A first alarm to switch on, and no nights yet. */
+const firstState = (): Stored => ({
+  alarms: [{ id: 'a1', label: 'Last third of the night', time: lastThird().start, soundId: 'muzzammil', enabled: false }],
+  defaultSound: 'muzzammil',
+  nights: {},
+});
 
 const canSchedule = Platform.OS !== 'web';
 
@@ -296,8 +289,8 @@ type Value = Stored & {
 const Ctx = createContext<Value | null>(null);
 
 export function TahajjudProvider({ children }: { children: ReactNode }) {
-  const [s, setS] = useState<Stored>(seed);
-  /** True once saved data has loaded, so nothing acts on the sample seed. */
+  const [s, setS] = useState<Stored>(firstState);
+  /** True once saved data has loaded, so nothing acts on the empty start. */
   const [ready, setReady] = useState(false);
   // Alarm on/off and the last finished night go to the server for the Ummah tab.
   useReportTahajjud(ready, s.alarms, s.records);

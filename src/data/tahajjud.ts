@@ -1,5 +1,5 @@
 // Tahajjud Station content: alarm sounds (Quran ayat about night prayer),
-// motivation from Quran & hadith, and SAMPLE community numbers.
+// motivation from Quran & hadith.
 //
 // Community stats are placeholders until there is a backend. Hadith references
 // were compiled from well-known collections and should be reviewed by a scholar.
@@ -15,17 +15,15 @@ export type AlarmSound = {
   /** Short recitation bundled in the app (Mishary Alafasy), so previews play instantly offline. */
   clip: number;
   note: string;
-  /** SAMPLE popularity share (0..1) until real usage data exists */
-  popularity: number;
 };
 
 export const ALARM_SOUNDS: AlarmSound[] = [
-  { id: 'muzzammil', clip: require('../../assets/wake-ayat/muzzammil.m4a'), title: 'O you wrapped in garments', ar: 'يَا أَيُّهَا الْمُزَّمِّلُ', ref: [73, 1, 4], note: 'Al-Muzzammil 73:1–4 · “Arise in the night, except a little”', popularity: 0.31 },
-  { id: 'isra', clip: require('../../assets/wake-ayat/isra.m4a'), title: 'And from the night, pray Tahajjud', ar: 'وَمِنَ اللَّيْلِ فَتَهَجَّدْ بِهِ', ref: [17, 79, 79], note: 'Al-Isra 17:79 · “a praiseworthy station”', popularity: 0.24 },
-  { id: 'sajdah', clip: require('../../assets/wake-ayat/sajdah.m4a'), title: 'Their sides forsake their beds', ar: 'تَتَجَافَىٰ جُنُوبُهُمْ', ref: [32, 16, 17], note: 'As-Sajdah 32:16–17 · hidden joy awaits', popularity: 0.17 },
-  { id: 'dhariyat', clip: require('../../assets/wake-ayat/dhariyat.m4a'), title: 'They slept but little at night', ar: 'كَانُوا قَلِيلًا مِّنَ اللَّيْلِ', ref: [51, 17, 18], note: 'Adh-Dhariyat 51:17–18 · istighfar before dawn', popularity: 0.12 },
-  { id: 'imran', clip: require('../../assets/wake-ayat/imran.m4a'), title: 'Signs for people of understanding', ar: 'إِنَّ فِي خَلْقِ السَّمَاوَاتِ', ref: [3, 190, 191], note: 'Aal-i-Imran 3:190–191 · the Prophet recited these on waking', popularity: 0.1 },
-  { id: 'furqan', clip: require('../../assets/wake-ayat/furqan.m4a'), title: 'Servants of the Most Merciful', ar: 'وَالَّذِينَ يَبِيتُونَ لِرَبِّهِمْ', ref: [25, 63, 64], note: 'Al-Furqan 25:63–64 · prostrating and standing at night', popularity: 0.06 },
+  { id: 'muzzammil', clip: require('../../assets/wake-ayat/muzzammil.m4a'), title: 'O you wrapped in garments', ar: 'يَا أَيُّهَا الْمُزَّمِّلُ', ref: [73, 1, 4], note: 'Al-Muzzammil 73:1–4 · “Arise in the night, except a little”' },
+  { id: 'isra', clip: require('../../assets/wake-ayat/isra.m4a'), title: 'And from the night, pray Tahajjud', ar: 'وَمِنَ اللَّيْلِ فَتَهَجَّدْ بِهِ', ref: [17, 79, 79], note: 'Al-Isra 17:79 · “a praiseworthy station”' },
+  { id: 'sajdah', clip: require('../../assets/wake-ayat/sajdah.m4a'), title: 'Their sides forsake their beds', ar: 'تَتَجَافَىٰ جُنُوبُهُمْ', ref: [32, 16, 17], note: 'As-Sajdah 32:16–17 · hidden joy awaits' },
+  { id: 'dhariyat', clip: require('../../assets/wake-ayat/dhariyat.m4a'), title: 'They slept but little at night', ar: 'كَانُوا قَلِيلًا مِّنَ اللَّيْلِ', ref: [51, 17, 18], note: 'Adh-Dhariyat 51:17–18 · istighfar before dawn' },
+  { id: 'imran', clip: require('../../assets/wake-ayat/imran.m4a'), title: 'Signs for people of understanding', ar: 'إِنَّ فِي خَلْقِ السَّمَاوَاتِ', ref: [3, 190, 191], note: 'Aal-i-Imran 3:190–191 · the Prophet recited these on waking' },
+  { id: 'furqan', clip: require('../../assets/wake-ayat/furqan.m4a'), title: 'Servants of the Most Merciful', ar: 'وَالَّذِينَ يَبِيتُونَ لِرَبِّهِمْ', ref: [25, 63, 64], note: 'Al-Furqan 25:63–64 · prostrating and standing at night' },
 ];
 
 /**
@@ -80,19 +78,6 @@ export const MOTIVATION: Motivation[] = [
   { text: 'May Allah have mercy on a man who gets up at night to pray and wakes his wife, and a woman who gets up at night to pray and wakes her husband.', ref: 'Abu Dawud 1308', icon: 'account-heart-outline' },
   { text: 'Hold fast to the night prayer, for it was the practice of the righteous before you, it brings you closer to your Lord, expiates sins and keeps you from wrongdoing.', ref: 'Tirmidhi 3549', icon: 'shield-star-outline' },
 ];
-
-/** SAMPLE community numbers (replace with live counts from your backend). */
-export const COMMUNITY_SAMPLE = {
-  awakeNow: 2148,
-  alarmsTonight: 18920,
-  prayedLastNight: 9431,
-  topCities: [
-    { city: 'Lahore', awake: 412 },
-    { city: 'Cairo', awake: 365 },
-    { city: 'Istanbul', awake: 291 },
-    { city: 'Jakarta', awake: 248 },
-  ],
-};
 
 /** Today's Maghrib and Fajr, for the night (Maghrib → Fajr). PRAYERS holds the calculated times. */
 export const NIGHT = {

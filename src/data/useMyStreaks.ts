@@ -4,7 +4,6 @@
 import type { IconName } from '@/components/ui';
 import { dayKey } from './buddyStreaks';
 import { useDevotion } from './DevotionContext';
-import { buddySummary, useSocial } from './social';
 import { useTahajjud } from './TahajjudContext';
 
 export type MyStreak = { id: string; label: string; days: number; icon: IconName; color: string; doneToday: boolean };
@@ -25,7 +24,6 @@ function daysInARow(days: string[]) {
 export function useMyStreaks() {
   const t = useTahajjud();
   const d = useDevotion();
-  const { buddies } = useSocial();
 
   const quranToday = !!d.lastRead && new Date(d.lastRead.at).toDateString() === new Date().toDateString();
   const tasbihToday = d.tasbihDay === new Date().toDateString();
@@ -37,6 +35,5 @@ export function useMyStreaks() {
     { id: 'quran', label: 'Quran', days: daysInARow(d.quranDays ?? []), icon: 'book-open-page-variant', color: '#60A5FA', doneToday: quranToday },
     { id: 'azkar', label: 'Azkar', days: azkarToday ? 1 : 0, icon: 'hands-pray', color: '#F472B6', doneToday: azkarToday },
   ];
-  const best = buddies.reduce((m, b) => Math.max(m, buddySummary(b).days), 0);
-  return { streaks, bestBuddy: best, total: streaks.reduce((a, s) => a + s.days, 0) };
+  return { streaks, total: streaks.reduce((a, s) => a + s.days, 0) };
 }

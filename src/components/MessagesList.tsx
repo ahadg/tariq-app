@@ -3,8 +3,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/tokens';
-import { buddySummary, useSocial } from '@/data/social';
-import { useAccount } from '@/server/account';
 import { useServerBuddies } from '@/server/buddies';
 import { useChat } from '@/server/chat';
 import { useFriendRequests } from '@/server/people';
@@ -15,9 +13,6 @@ import { fmtDate } from '@/lib/timeFormat';
 
 /** Snap-style row of buddy streaks at the top of Messages. */
 function BuddyStrip() {
-  const { buddies, person } = useSocial();
-  // Signed in, the strip shows real friends from the server instead of the sample.
-  const live = !!useAccount((a) => a.userId);
   const server = useServerBuddies((x) => x.buddies);
   return (
     <View style={{ gap: 8 }}>
@@ -27,12 +22,11 @@ function BuddyStrip() {
           <T v="headlineSm">Buddy streaks</T>
         </Row>
         <Pressable accessibilityRole="link" onPress={() => router.push('/buddies')}>
-          <T v="labelMd" color={colors.gold}>{live ? 'Manage' : 'Sign in for real friends'}</T>
+          <T v="labelMd" color={colors.gold}>Manage</T>
         </Pressable>
       </Row>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
-        {live
-          ? server.map((b) => {
+        {server.map((b) => {
               const days = Math.max(0, ...b.deeds.map((d) => d.current));
               const warn = days > 0 && b.deeds.some((d) => d.current > 0 && !d.meToday);
               return (
@@ -44,23 +38,8 @@ function BuddyStrip() {
                   <T v="labelMd" numberOfLines={1}>{b.friend.name.split(' ')[0]}</T>
                 </Pressable>
               );
-            })
-          : buddies.map((b) => {
-          const p = person(b.personId);
-          if (!p) return null;
-          const sum = buddySummary(b);
-          const sent = !sum.warn;
-          return (
-            <Pressable key={b.personId} onPress={() => router.push({ pathname: '/member/[id]', params: { id: p.id } })} style={{ alignItems: 'center', gap: 4, width: 70 }}>
-              <View style={{ padding: 3, borderRadius: 40, borderWidth: 2, borderColor: sent ? '#FB923C' : colors.ember, borderStyle: sent ? 'solid' : 'dashed' }}>
-                <Avatar name={p.name} id={p.id} size={54} ring={colors.gold} />
-              </View>
-              <BuddyStreakPill days={sum.days} warn={!sent} />
-              <T v="labelMd" numberOfLines={1}>{p.name.split(' ')[0]}</T>
-            </Pressable>
-          );
-        })}
-        <Pressable onPress={() => (live ? router.push('/buddies') : router.navigate({ pathname: '/ummah', params: { section: 'nearby' } }))} style={{ alignItems: 'center', gap: 4, width: 70 }}>
+            })}
+        <Pressable onPress={() => router.push('/buddies')} style={{ alignItems: 'center', gap: 4, width: 70 }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.goldStroke, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="plus" size={24} color={colors.gold} />
           </View>
@@ -78,7 +57,7 @@ const timeLabel = (iso: string) => {
   return today ? fmtDate(d) : d.toLocaleDateString([], { weekday: 'short' });
 };
 
-/** Signed in: real chats from the server, plus friends you haven't messaged yet. */
+/** Chats from the server, plus friends you haven't messaged yet. */
 /** Salam requests you received, with Accept and Decline. */
 function SalamRequests() {
   const { received, accept, remove } = useFriendRequests();
@@ -184,59 +163,11 @@ function LiveChats() {
 }
 
 export function MessagesList() {
-  const { threads, person, people, buddyFor } = useSocial();
-  const live = !!useAccount((a) => a.userId); // signed in: sample buddy pills are hidden
-  if (live)
-    return (
-      <>
-        <BuddyStrip />
-        <SalamRequests />
-        <LiveChats />
-      </>
-    );
-  const friendsWithoutThread = people.filter((p) => p.isFriend && !threads.some((t) => t.personId === p.id));
-
   return (
     <>
       <BuddyStrip />
-      {threads.map((t) => {
-        const p = person(t.personId);
-        const last = t.messages[t.messages.length - 1];
-        if (!p) return null;
-        return (
-          <Card key={t.personId} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar name={p.name} id={p.id} size={48} ring={p.online ? colors.emeraldBright : colors.gold} />
-            <View style={{ flex: 1 }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Row gap={6} style={{ flex: 1 }}>
-                  <T v="bodyMd" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{p.name}</T>
-                  {!live && buddyFor(p.id) ? <BuddyStreakPill days={buddySummary(buddyFor(p.id)!).days} warn={buddySummary(buddyFor(p.id)!).warn} /> : null}
-                </Row>
-                <T v="bodySm" color={colors.textFaint}>{last?.time}</T>
-              </Row>
-              <T v="bodySm" color={t.unread ? colors.text : colors.textMuted} numberOfLines={1}>
-                {last?.from === 'me' ? 'You: ' : ''}{last?.text}
-              </T>
-            </View>
-            {t.unread ? (
-              <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
-                <T v="labelMd" color={colors.onGold}>{t.unread}</T>
-              </View>
-            ) : null}
-          </Card>
-        );
-      })}
-
-      {friendsWithoutThread.length ? (
-        <>
-          <SectionHeader title="Start a conversation" />
-          <Inset style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {friendsWithoutThread.map((p) => (
-              <GhostButton key={p.id} label={p.name.split(' ')[0]} icon="message-plus-outline" onPress={() => router.push({ pathname: '/chat/[id]', params: { id: p.id } })} />
-            ))}
-          </Inset>
-        </>
-      ) : null}
+      <SalamRequests />
+      <LiveChats />
     </>
   );
 }

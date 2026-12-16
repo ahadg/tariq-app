@@ -8,13 +8,12 @@ import { Animated, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GateArch } from '@/components/GateArch';
 import { JannahSettingsSheet } from '@/components/JannahSettings';
-import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { AppHeader, Card, GoldButton, Icon, IconButton, Inset, Pill, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { ALL_GATES_KEY, BASIS_LABEL, GATES_OF_JANNAH, gateById, type GateDeed, type JannahGate } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
 import { GATE_REMINDERS, useJannahSettings, type GateReminderId } from '@/data/jannahSettings';
 import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { useEntitlement } from '@/premium/entitlement';
-import { TRIAL_DAYS } from '@/premium/features';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
@@ -349,7 +348,7 @@ export default function JannahScreen() {
                 <T v="bodySm" color={colors.textMuted}>Target a gate, log the deeds that raise ranks, and build your streak.</T>
               </View>
             </Row>
-            <GoldButton label={`Start ${TRIAL_DAYS}-day free trial`} icon="star-four-points" onPress={() => openPaywall('jannah')} />
+            <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('jannah')} />
           </Card>
         </View>
       ) : null}

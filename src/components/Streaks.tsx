@@ -1,7 +1,6 @@
 // Streak UI: a flickering flame, a compact streak bar for Home / Me, a buddy
 // streak pill, and a milestone celebration burst.
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useMyStreaks } from '@/data/useMyStreaks';
@@ -38,7 +37,7 @@ export function Flame({ size = 18, active = true, color = '#FB923C' }: { size?: 
 
 /** Horizontal strip of the user's streaks. */
 export function StreakBar({ onPress }: { onPress?: () => void }) {
-  const { streaks, bestBuddy } = useMyStreaks();
+  const { streaks } = useMyStreaks();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
       {streaks.map((s) => (
@@ -63,13 +62,6 @@ export function StreakBar({ onPress }: { onPress?: () => void }) {
           </View>
         </Pressable>
       ))}
-      {/* <Pressable onPress={() => router.navigate('/messages')}>
-        <LinearGradient colors={['#BE185D', '#F59E0B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full }}>
-          <Icon name="account-heart" size={14} color="#fff" />
-          <T v="bodyMd" color="#fff" style={{ fontFamily: fonts.bold }}>{bestBuddy}</T>
-          <T v="labelMd" color="#fff">Buddy</T>
-        </LinearGradient>
-      </Pressable> */}
     </ScrollView>
   );
 }

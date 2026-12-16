@@ -20,16 +20,7 @@ type Stored = {
 const KEY = 'tariq.jannah.v1';
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Seed a little history so the screen isn't empty on first open. */
-const seed = (): Stored => {
-  const log: Record<string, string[]> = {};
-  for (let i = 1; i <= 4; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    log[dayKey(d)] = ['salah:five-on-time', 'salah:wudu-dua', 'sadaqah:smile'];
-  }
-  return { targetGate: null, log };
-};
+const EMPTY: Stored = { targetGate: null, log: {} };
 
 export type GateStats = { todayDone: number; todayTotal: number; daysActive: number; streak: number; totalDeeds: number };
 
@@ -46,7 +37,7 @@ type Value = {
 const Ctx = createContext<Value | null>(null);
 
 export function JannahProvider({ children }: { children: ReactNode }) {
-  const [s, setS] = useState<Stored>(seed);
+  const [s, setS] = useState<Stored>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [wakes, setWakes] = useState(0);
 

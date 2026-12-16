@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { azkarCategory } from '@/data/azkar';
-import { AZKAR_NOW } from '@/data/live';
 import { useLive } from '@/server/live';
 import { useDevotion } from '@/data/DevotionContext';
 import { colors, fonts, radius } from '@/theme/tokens';
@@ -76,7 +75,7 @@ export function AfterPrayerAzkar() {
       <Row gap={8}>
         <Stat icon="check-circle" value={`${done}`} label="Done" color={colors.emeraldBright} />
         <Stat icon="timer-sand" value={`${total - done}`} label="Left" color={colors.goldBright} />
-        <Stat icon="account-group" value={(live ? live.counts.azkar : AZKAR_NOW).toLocaleString()} label={live ? "Reciting now" : "People (sample)"} color="#93C5FD" />
+        {live?.counts.azkar ? <Stat icon="account-group" value={live.counts.azkar.toLocaleString()} label="Reciting now" color="#93C5FD" /> : null}
       </Row>
     </LinearGradient>
   );

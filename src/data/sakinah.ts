@@ -1,11 +1,12 @@
 // Sakinah: calming listening by mood. Quran tracks stream ayah-by-ayah from the
-// configured recitation server (src/config.ts). Naats/nasheeds are voice-only and
-// need licensed audio: they're listed as placeholders until you add a source URL.
+// configured recitation server (src/config.ts). Naats/nasheeds are voice-only
+// (never with instruments) and need licensed audio: add a mood with `kind: 'naat'`
+// tracks here once you have the files.
 import type { IconName } from '@/components/ui';
 
 export type Track =
   | { id: string; kind: 'quran'; title: string; subtitle: string; /** [surah, fromAyah, toAyah] played in order */ segments: [number, number, number][]; free?: boolean; minutes: number }
-  | { id: string; kind: 'naat'; title: string; subtitle: string; url?: string; free?: boolean; minutes: number };
+  | { id: string; kind: 'naat'; title: string; subtitle: string; url: string; free?: boolean; minutes: number };
 
 export type Mood = {
   id: string;
@@ -93,21 +94,6 @@ export const MOODS: Mood[] = [
       { id: 'najm39', kind: 'quran', title: 'Nothing but what you strive for', subtitle: 'An-Najm 53:39–42', segments: [[53, 39, 42]], free: true, minutes: 1 },
       { id: 'ankabut', kind: 'quran', title: 'Tested, then guided', subtitle: 'Al-Ankabut 29:2–7 and 29:69', segments: [[29, 2, 7], [29, 69, 69]], minutes: 2 },
       { id: 'luqman', kind: 'quran', title: 'Luqman’s advice to his son', subtitle: 'Luqman 31:12–19', segments: [[31, 12, 19]], minutes: 3 },
-    ],
-  },
-  {
-    id: 'naat',
-    title: 'Naat & Nasheed',
-    ar: 'نَعْت',
-    blurb: 'Voice-only praise of the Prophet (pbuh), no instruments',
-    icon: 'microphone-variant',
-    colors: ['#2A2140', '#4C1D95', '#0B1528'],
-    tracks: [
-      // TODO(content): add licensed, voice-only audio URLs (or your own recordings) before release.
-      { id: 'naat-1', kind: 'naat', title: 'Tala’al Badru ‘Alayna', subtitle: 'Traditional · voice only', free: true, minutes: 3 },
-      { id: 'naat-2', kind: 'naat', title: 'Salawat on the Prophet (pbuh)', subtitle: 'Gentle dhikr chant', minutes: 5 },
-      { id: 'naat-3', kind: 'naat', title: 'Qasidah al-Burdah (excerpt)', subtitle: 'Classical praise', minutes: 6 },
-      { id: 'naat-4', kind: 'naat', title: 'Urdu Naat', subtitle: 'Your licensed recording', minutes: 5 },
     ],
   },
 ];

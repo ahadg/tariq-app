@@ -9,6 +9,7 @@ import { useChatSocket } from '@/server/chatSocket';
 import { useServerBuddies } from '@/server/buddies';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Avatar } from './Avatar';
+import { openModeration, ReportButton } from './ModerationSheet';
 import { Chip, Icon, IconButton, Row, T } from './ui';
 import { fmtDate } from '@/lib/timeFormat';
 
@@ -61,20 +62,25 @@ export function LiveChat({ friendId }: { friendId: string }) {
           <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{name}</T>
           <T v="bodySm" color={online ? colors.emeraldBright : colors.textMuted}>{online ? 'Online' : 'Offline'}</T>
         </View>
+        <ReportButton target={{ type: 'user', id: friendId, person: { id: friendId, name } }} />
       </Row>
 
       <ScrollView ref={scroll} contentContainerStyle={{ padding: space.margin, gap: 10 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
         <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center', marginBottom: 8 }}>
-          Keep it kind and halal. Messages are between you and {name.split(' ')[0]}.
+          Keep it kind and halal. Messages are between you and {name.split(' ')[0]}. Hold a message to report it.
         </T>
         {error ? <T v="bodySm" color={colors.ember} style={{ textAlign: 'center' }}>{error}</T> : null}
         {list.map((m) => {
           const mine = m.from === 'me';
           return (
-            <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderBottomRightRadius: mine ? 4 : radius.lg, borderBottomLeftRadius: mine ? radius.lg : 4, backgroundColor: mine ? colors.gold : colors.glass2, borderWidth: mine ? 0 : 1, borderColor: colors.glassStroke }}>
+            <Pressable
+              key={m.id}
+              accessibilityHint={mine ? undefined : 'Hold to report this message'}
+              onLongPress={mine ? undefined : () => openModeration({ type: 'message', id: m.id, person: { id: friendId, name } })}
+              style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.lg, borderBottomRightRadius: mine ? 4 : radius.lg, borderBottomLeftRadius: mine ? radius.lg : 4, backgroundColor: mine ? colors.gold : colors.glass2, borderWidth: mine ? 0 : 1, borderColor: colors.glassStroke }}>
               <T v="bodyMd" color={mine ? colors.onGold : colors.text}>{m.text}</T>
               <T v="labelXs" color={mine ? 'rgba(7,11,20,0.6)' : colors.textFaint} style={{ alignSelf: 'flex-end', marginTop: 2 }}>{clock(m.createdAt)}</T>
-            </View>
+            </Pressable>
           );
         })}
         {seen ? <T v="labelXs" color={colors.textFaint} style={{ alignSelf: 'flex-end' }}>Seen</T> : null}

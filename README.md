@@ -21,9 +21,9 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/azkar`, `/azkar/[id]` | New: 8 azkar categories with daily progress, tap-to-count and favorites | Free |
 | `/akhirah` | New: Dunya & Akhirah reflections (ayah + meaning + reminder + prompt, audio), "Two lives" animation. Daily reflection card on Home | Free |
 | `/journey` (from Akhirah) | New: Journey of the Soul, an animated timeline of 11 stages (death, grave, Barzakh, resurrection, standing, shade, book, scales, pool, bridge, Jannah) with sources and "what makes it easier", plus a daily "Provisions for that Day" tracker | Stages 1–4 + 2 provisions free; the rest Tariq+ |
-| `/tahajjud` (from Prayer tab) | New: Tahajjud Station with a last-third countdown, up to 5 daily alarms with Quran wake-up ayat, a night streak, motivation and the Ummah awake (sample data) | Tariq+ (locked preview) |
+| `/tahajjud` (from Prayer tab) | New: Tahajjud Station with a last-third countdown, up to 5 daily alarms with Quran wake-up ayat, a night streak, motivation and the Ummah awake | Tariq+ (locked preview) |
 | `/member/[id]` (`/member/me` = preview) | New: member profile with shared streaks/stats, interests, buddy streak (send daily light, milestones 3/7/14/30/100 with Noor + celebration) | Free (3 buddy streaks; unlimited Tariq+) |
-| `/sakinah` | New: Sleep / Calm / Anxiety / Motivation / Naat listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
+| `/sakinah` | New: Sleep / Calm / Anxiety / Motivation listening, sleep timer, breathe-with-dhikr | 2 free tracks per mood; rest Tariq+ |
 | `/calendar` | New: Hijri month grid, sunnah fasts, upcoming Islamic events | Free |
 | `/prayer` | prayer_sacred_horizons, condensed. The five prayers lead by day; Tahajjud leads from Isha to Fajr (`src/lib/prayerClock.ts`) | Free |
 | `/qibla` (opened from Home) | Qibla bearing for a sample location | Free |
@@ -32,16 +32,16 @@ Bottom tabs: **Tariq · Prayer · Ummah · Messages · Me**. Tasbih, Jannah, Qur
 | `/profile` (Me tab) | profile_spiritual_ledger (Qada, Wasiyyah and analytics locked) | Free + Tariq+ |
 | `/deeds` | deeds_of_light_jannah_keys | Tariq+ |
 | `/garden` | rawdah_quest_the_garden_of_istighfar_light | Tariq+ |
-| `/suhbah` | suhbah_spiritual_companions | Tariq+ |
-| `/companion/[id]` | companion_profile_spiritual_ledger | Tariq+ |
 | `/paywall` (modal) | (new) | – |
 
 These were not converted: the iOS widget, StandBy and Dynamic Island galleries need native WidgetKit work. The Arabic RTL and Tahajjud-alerts variants of Home were also left out.
 
 ## Free / paid gating
 
-- `src/premium/features.ts` is the single map that marks each feature as `free` or `premium`. It also holds `TRIAL_DAYS`.
-- `src/premium/entitlement.ts` is a Zustand store that holds the `free | trial | premium` status and exposes `hasAccess(feature)`. It is a **local stub with no real payments**. To add billing (RevenueCat, StoreKit…), replace `startTrial`, `purchase` and `restore` here, and the screens don't change.
+- `src/premium/features.ts` is the single map that marks each feature as `free` or `premium`.
+- `src/premium/entitlement.ts` keeps who has Tariq+ (from our server and from the store) on the device and exposes `hasAccess(feature)`.
+- `src/premium/purchases.ts` sells Tariq+ through the App Store and Google Play with RevenueCat. Set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK keys). The entitlement must be called `plus`; plans, prices and the free trial come from the current offering. Without a key nothing can be bought or unlocked.
+- The paywall links to `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_TERMS_URL` (Apple's standard terms on iPhone if unset).
 - `src/premium/PremiumGate.tsx` provides three pieces:
   - `<PremiumGate feature>` wraps a whole paid screen.
   - `<LockedSection feature>` locks one section inside a free screen.
@@ -80,7 +80,7 @@ The hadith references were compiled for guidance and **should be checked by a qu
 
 ## Sakinah audio
 
-Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitation server as the reader. **Naats and nasheeds are placeholders.** Add a `url` to each one with licensed, voice-only audio (or your own recordings) before release. Until then they show a "Soon" badge. No instrumental music is used.
+Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitation server as the reader. No instrumental music is used.
 
 ## Journey of the Soul
 
@@ -91,11 +91,11 @@ Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitatio
 - The last third of the night is computed from Maghrib → Fajr (`src/data/tahajjud.ts`, currently mock times).
 - Alarms are scheduled as daily local notifications with `expo-notifications` (`src/data/TahajjudContext.tsx`). On web they are only saved.
 - **Notifications play the system sound.** To ring with a Quran ayah instead, bundle short audio files (under 30s on iOS) through the `expo-notifications` plugin `sounds` option and use a development build.
-- **Community numbers and sound popularity are SAMPLE data** until a backend exists.
+- Community numbers come from the server only; with no answer the app shows none.
 
 ## Streaks & community
 
-- Your streaks are in `src/data/useMyStreaks.ts`, shown as the streak bar on Home and Me. Tahajjud and buddy streaks are real. **Prayer, tasbih, Quran and azkar use sample baselines** until per-day history is stored.
+- Your streaks are in `src/data/useMyStreaks.ts`, shown as the streak bar on Home and Me. They only count what was really logged.
 - Buddy streaks, sharing settings and the members are in `src/data/social.tsx`. **Other members' stats and their daily light are simulated** until a backend exists.
 - Privacy: the "What I share" switches in Me decide which stats appear on your public profile.
 
@@ -105,4 +105,4 @@ Quran tracks (`src/data/sakinah.ts`) stream ayah by ayah from the same recitatio
 
 ## Live
 
-The indicator at the top of Home opens `/live`. The numbers and moments in `src/data/live.ts` are **sample data** and are labelled that way in the app. When a server provides real counts, replace them there and set `LIVE_IS_SAMPLE` to `false`, which turns "Live demo" into "Live". The person's own star is real: it lights after a prayer, azkar or tasbih that day.
+The indicator at the top of Home opens `/live`. Its numbers come from the server (`src/server/live.ts`). The person's own star lights after a prayer, azkar or tasbih that day.

@@ -2,8 +2,16 @@
 // EXPO_PUBLIC_QURAN_AUDIO_BASE_URL at your own server later (same path layout:
 // `<base>/<bitrate>/<reciterId>/<globalAyahNumber>.mp3`).
 
+import { Platform } from 'react-native';
+
 export const QURAN_AUDIO_BASE_URL =
   process.env.EXPO_PUBLIC_QURAN_AUDIO_BASE_URL ?? 'https://cdn.islamic.network/quran/audio';
+
+/** Both stores want these two on the subscription screen. Apple's standard terms are
+ *  used on iPhone until EXPO_PUBLIC_TERMS_URL is set; a link without an address is hidden. */
+export const TERMS_URL: string | undefined =
+  process.env.EXPO_PUBLIC_TERMS_URL ?? (Platform.OS === 'ios' ? 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' : undefined);
+export const PRIVACY_URL: string | undefined = process.env.EXPO_PUBLIC_PRIVACY_URL;
 
 export type Reciter = {
   id: string;

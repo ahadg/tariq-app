@@ -14,7 +14,8 @@ import { api, loadTokens, saveTokens, setOnSignedOut, type Tokens } from './api'
 export type SignInMethod = 'test' | 'apple' | 'google' | 'email';
 
 /** What every /auth/* sign-in answers. /auth/dev also says whether the user has Plus. */
-type SignInResult = Tokens & { plus?: { active: boolean } };
+type SignInResult = Tokens & { plus?: Plus };
+type Plus = { active: boolean; expiresAt?: string | null };
 
 type State = {
   userId: string | null;
@@ -90,6 +91,12 @@ export const useAccount = create<State & Actions>()(
         set({ userId: r.userId, name: name?.trim() || get().name, method, plus: r.plus ? r.plus.active : null });
         await get().hello();
         if (r.plus === undefined) await get().refreshPlus();
+        else keepPlus(r.plus);
+      };
+      /** What the server says about Tariq+, for this screen and for everything the app locks. */
+      const keepPlus = (p: Plus) => {
+        set({ plus: p.active });
+        useEntitlementStore.getState().setServer({ active: p.active, expiresAt: p.expiresAt ?? null });
       };
       const deviceName = Platform.OS;
       return {
@@ -104,9 +111,6 @@ export const useAccount = create<State & Actions>()(
           if (!subject) throw new Error('Type a name, for example Zayd.');
           const r = await api<SignInResult>('/auth/dev', { method: 'POST', auth: false, body: { subject, plus } });
           await finish(r, 'test', name);
-          // Keep the app's own Tariq+ switch in step with the test account, so screens match the server.
-          if (plus) useEntitlementStore.getState().purchase();
-          else useEntitlementStore.getState().reset();
         },
         appleSignIn: async (identityToken, name) => {
           await finish(await api<SignInResult>('/auth/apple', { method: 'POST', auth: false, body: { identityToken, deviceName } }), 'apple', name);
@@ -123,8 +127,10 @@ export const useAccount = create<State & Actions>()(
         },
         refreshPlus: async () => {
           if (!get().userId) return;
-          const me = await api<{ plus: { active: boolean }; avatarUrl?: string | null }>('/me').catch(() => null);
-          if (me) set({ plus: me.plus.active, avatarUrl: me.avatarUrl ?? null });
+          const me = await api<{ plus: Plus; avatarUrl?: string | null }>('/me').catch(() => null);
+          if (!me) return;
+          set({ avatarUrl: me.avatarUrl ?? null });
+          keepPlus(me.plus);
         },
         setAvatar: async (base64) => {
           const r = await api<{ avatarUrl: string }>('/me/avatar', { method: 'PUT', body: { image: base64 } });
@@ -154,9 +160,8 @@ export const useAccount = create<State & Actions>()(
           if (!get().userId) return;
           const name = get().name ?? undefined;
           await api('/me/profile', { method: 'PUT', body: { displayName: name, timezone: timeZone() } }).catch(() => {});
-          // Your picture may have changed on another phone.
-          const me = await api<{ avatarUrl?: string | null }>('/me').catch(() => null);
-          if (me) set({ avatarUrl: me.avatarUrl ?? null });
+          // Your picture or Tariq+ may have changed on another phone.
+          await get().refreshPlus();
           const token = await getPushToken(true);
           if (token) {
             await api('/me/devices', { method: 'POST', body: { token, platform: Platform.OS } }).catch(() => {});
@@ -173,4 +178,7 @@ export const useAccount = create<State & Actions>()(
   ),
 );
 
-setOnSignedOut(() => useAccount.setState({ userId: null, pushToken: null, method: null, plus: null, avatarUrl: null }));
+setOnSignedOut(() => {
+  useAccount.setState({ userId: null, pushToken: null, method: null, plus: null, avatarUrl: null });
+  onSignOut.forEach((fn) => fn());
+});

@@ -4,8 +4,8 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
-import { AppHeader, Card, IconButton, GhostButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, SectionHeader, Stat, T } from '@/components/ui';
-import { PRAYERS, USER } from '@/data/mock';
+import { AppHeader, Card, IconButton, GhostButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, Stat, T } from '@/components/ui';
+import { PRAYERS } from '@/data/mock';
 import { useAnalytics } from '@/data/useAnalytics';
 import { toHijri } from '@/lib/hijri';
 import { useSocial, type ShareKey } from '@/data/social';
@@ -15,9 +15,10 @@ import { ReciterRow } from '@/components/ReciterRow';
 import { MyAvatar } from '@/components/Avatar';
 import { pickAndUploadAvatar } from '@/lib/avatarPicker';
 import { Flame, StreakBar } from '@/components/Streaks';
-import { useEntitlement } from '@/premium/entitlement';
+import { useEntitlement, useEntitlementStore } from '@/premium/entitlement';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
 import { useAccount } from '@/server/account';
+import { publishProfile } from '@/server/people';
 import { colors, radius, space } from '@/theme/tokens';
 
 const SHARE_OPTIONS: { key: ShareKey; label: string; icon: IconName; color: string }[] = [
@@ -95,20 +96,18 @@ function AccountCard() {
   );
 }
 
-const SETTINGS: { icon: IconName; title: string; sub: string }[] = [
-  { icon: 'volume-high', title: 'Adhan audio callouts', sub: 'Melodic Azan at each prayer' },
-  { icon: 'cellphone-text', title: 'Live countdown', sub: 'Next prayer countdown on lock screen' },
-  { icon: 'weather-night', title: 'Bedside Tahajjud mode', sub: 'Low-light display for night prayer' },
-  { icon: 'vibrate', title: 'Haptic feedback', sub: 'Subtle click for each tasbih bead' },
-];
-
 export default function Profile() {
-  const { status, trialDaysLeft, purchase, reset } = useEntitlement();
+  const { status } = useEntitlement();
+  const setDevPlus = useEntitlementStore((e) => e.setDev);
   const streaks = useMyStreaks();
   const testMode = useTestMode();
   const { myShares, setShare } = useSocial();
-  const [toggles, setToggles] = useState<Record<string, boolean>>({});
   const { name } = useAccount();
+  /** Sent right away, so something you stop sharing is gone for others too. */
+  const share = (k: ShareKey, v: boolean) => {
+    setShare(k, v);
+    publishProfile({ shares: { ...myShares, [k]: v } });
+  };
   const stats = useAnalytics(30);
   const pct = (v: number | null) => (v == null ? '–' : `${Math.round(v * 1000) / 10}%`);
 
@@ -124,7 +123,7 @@ export default function Profile() {
             <T v="headlineSm">Tariq+ {status === 'free' ? 'off' : 'on'}</T>
             <T v="bodySm" color={colors.textMuted}>For testing only</T>
           </View>
-          <Switch accessibilityLabel="Tariq+ for testing" value={status !== 'free'} onValueChange={(on) => (on ? purchase() : reset())} trackColor={{ true: colors.gold, false: '#333' }} />
+          <Switch accessibilityLabel="Tariq+ for testing" value={status !== 'free'} onValueChange={setDevPlus} trackColor={{ true: colors.gold, false: '#333' }} />
         </Row>
       ) : null}
       {/* TEMPORARY: test mode shows buttons that trigger things on demand (e.g. the Tahajjud alarm). Remove before release. */}
@@ -146,7 +145,7 @@ export default function Profile() {
           <Pill label="Sojourn in progress" tone="gold" icon="circle-medium" />
           <Pill label={`${toHijri(new Date()).year} AH`} tone="neutral" />
         </Row>
-        <T v="headlineLg">{name ?? USER.name}</T>
+        <T v="headlineLg">{name ?? 'Traveler'}</T>
         <Row gap={10}>
           <Stat label="Prayers" value={stats.prayersTotal.toLocaleString()} caption={`${stats.prayersThisWeek} this week`} icon="clock-check-outline" tone="emerald" />
           <Stat label="Dhikr beads" value={stats.tasbihTotal.toLocaleString()} caption={`${Math.floor(stats.tasbihTotal / 33).toLocaleString()} rounds of 33`} icon="fingerprint" />
@@ -181,7 +180,7 @@ export default function Profile() {
           <Row key={o.key} gap={12} style={{ paddingVertical: 4 }}>
             <Icon name={o.icon} size={18} color={o.color} />
             <T v="bodyMd" style={{ flex: 1 }}>{o.label}</T>
-            <Switch value={myShares[o.key]} onValueChange={(v) => setShare(o.key, v)} trackColor={{ true: colors.emerald, false: '#333' }} />
+            <Switch value={myShares[o.key]} onValueChange={(v) => share(o.key, v)} trackColor={{ true: colors.emerald, false: '#333' }} />
           </Row>
         ))}
       </Card>
@@ -193,8 +192,8 @@ export default function Profile() {
       >
         <Icon name="star-four-points" size={22} color={status === 'free' ? colors.gold : colors.emeraldBright} />
         <View style={{ flex: 1 }}>
-          <T v="headlineSm">{status === 'free' ? 'Upgrade to Tariq+' : status === 'trial' ? `Tariq+ trial · ${trialDaysLeft}d left` : 'Tariq+ active'}</T>
-          <T v="bodySm" color={colors.textMuted}>Deeds, Jannah, more goals, Qada ledger & analytics</T>
+          <T v="headlineSm">{status === 'free' ? 'Upgrade to Tariq+' : status === 'trial' ? 'Tariq+ trial active' : 'Tariq+ active'}</T>
+          <T v="bodySm" color={colors.textMuted}>The Ummah, Tahajjud, Jannah, more goals, Qada & analytics</T>
         </View>
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
       </Card>
@@ -279,25 +278,8 @@ export default function Profile() {
         </Card>
       </LockedSection>
 
-      <SectionHeader title="Sensory & System Integrations" />
-      <Card>
-        {SETTINGS.map((s) => (
-          <Row key={s.title} gap={12} style={{ paddingVertical: 6 }}>
-            <Icon name={s.icon} size={20} color={colors.gold} />
-            <View style={{ flex: 1 }}>
-              <T v="bodyMd">{s.title}</T>
-              <T v="bodySm" color={colors.textMuted}>{s.sub}</T>
-            </View>
-            <Switch
-              value={toggles[s.title] ?? true}
-              onValueChange={(v) => setToggles((t) => ({ ...t, [s.title]: v }))}
-              trackColor={{ true: colors.emerald, false: '#333' }}
-            />
-          </Row>
-        ))}
-      </Card>
-
-      <GhostButton label="Open my companions (Suhbah)" icon="account-group-outline" onPress={() => router.push('/suhbah')} />
+      <GhostButton label="Find companions" icon="account-group-outline" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} />
+      <GhostButton label="Blocked members" icon="account-cancel-outline" onPress={() => router.push('/blocked')} />
       <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>Tariq v{Constants.expoConfig?.version ?? '1.0.0'} · Crafted for Sakinah</T>
     </Screen>
   );

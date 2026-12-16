@@ -27,6 +27,8 @@ type Actions = {
   received: (friendId: string, m: ChatMessage) => void;
   /** socket "read" event */
   seen: (friendId: string, at: string) => void;
+  /** Drops a chat from this phone (after blocking them). */
+  forget: (friendId: string) => void;
   clear: () => void;
 };
 
@@ -78,6 +80,10 @@ export const useChat = create<State & Actions>()((set, get) => ({
     if (m.from === 'them' && openFriendId === friendId) get().markRead(friendId);
   },
   seen: (friendId, at) => set({ seenAt: { ...get().seenAt, [friendId]: at } }),
+  forget: (friendId) => {
+    const { [friendId]: _gone, ...messages } = get().messages;
+    set({ messages, chats: get().chats.filter((c) => c.friend.id !== friendId) });
+  },
   clear: () => set({ chats: [], messages: {}, seenAt: {}, openFriendId: null, error: null }),
 }));
 

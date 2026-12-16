@@ -304,10 +304,7 @@ export default function SakinahScreen() {
     const locked = !t.free && !premium;
     if (locked) return openPaywall('sakinahFull');
     if (t.kind === 'naat') {
-      if (!t.url) {
-        setNotice(`“${t.title}” is coming soon. Voice-only naats will be added once licensed audio is in place.`);
-        return;
-      }
+      setNotice(null);
       setTrack(t);
       setQueue([]);
       player.replace({ uri: t.url });
@@ -402,7 +399,7 @@ export default function SakinahScreen() {
                     {saved.has(t.id) ? <Icon name="download-circle" size={14} color={colors.emeraldBright} /> : dl?.id === t.id ? <ActivityIndicator size="small" color={colors.gold} /> : null}
                     <T v="labelMd" color={colors.textFaint}>{t.minutes} min</T>
                   </Row>
-                  {t.kind === 'naat' && !t.url ? <Pill label="Soon" tone="neutral" /> : locked ? <Pill label="Tariq+" tone="gold" /> : t.free && !premium ? <Pill label="Free" tone="emerald" /> : null}
+                  {locked ? <Pill label="Tariq+" tone="gold" /> : t.free && !premium ? <Pill label="Free" tone="emerald" /> : null}
                 </View>
               </View>
             </Pressable>
@@ -412,7 +409,7 @@ export default function SakinahScreen() {
         <BreathExercise mood={mood} />
 
         <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>
-          Playing: {reciter}. Change it with the gear at the top. Voice-only naats will be added with licensed audio. No music is used.
+          Playing: {reciter}. Change it with the gear at the top. No music is used.
         </T>
         <View style={{ height: track ? 140 : 20 }} />
       </Screen>

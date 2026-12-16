@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { AppHeader, Card, GoldButton, Icon, Pill, Row, Screen, T } from '@/components/ui';
 import { colors, space } from '@/theme/tokens';
 import { useEntitlement } from './entitlement';
-import { FEATURES, TRIAL_DAYS, type FeatureId } from './features';
+import { FEATURES, type FeatureId } from './features';
 
 export const openPaywall = (feature?: FeatureId) =>
   router.push({ pathname: '/paywall', params: feature ? { feature } : {} });
@@ -14,7 +14,7 @@ export const openPaywall = (feature?: FeatureId) =>
  * instead of the screen content.
  */
 export function PremiumGate({ feature, subtitle, children }: { feature: FeatureId; subtitle: string; children: ReactNode }) {
-  const { hasAccess, ready, hasUsedTrial } = useEntitlement();
+  const { hasAccess, ready } = useEntitlement();
   if (!ready) return <Screen>{null}</Screen>;
   if (hasAccess(feature)) return <>{children}</>;
 
@@ -28,10 +28,10 @@ export function PremiumGate({ feature, subtitle, children }: { feature: FeatureI
         <Pill label="Tariq+" tone="gold" icon="star-four-points" center />
         <T v="headlineMd" style={{ textAlign: 'center' }}>{FEATURES[feature].title}</T>
         <T v="bodyMd" color={colors.textMuted} style={{ textAlign: 'center' }}>
-          This is part of Tariq+. {hasUsedTrial ? 'Upgrade to keep walking this path.' : `Try it free for ${TRIAL_DAYS} days.`}
+          This is part of Tariq+.
         </T>
         <GoldButton
-          label={hasUsedTrial ? 'See Tariq+' : `Start ${TRIAL_DAYS}-day free trial`}
+          label="See Tariq+"
           icon="star-four-points"
           onPress={() => openPaywall(feature)}
           style={{ alignSelf: 'stretch' }}
@@ -58,7 +58,7 @@ export function LockedSection({ feature, title, description, children }: { featu
         <Pill label="Tariq+" tone="gold" />
       </Row>
       <T v="bodySm" color={colors.textMuted}>{description}</T>
-      <T v="labelMd" color={colors.gold}>Unlock with free trial ›</T>
+      <T v="labelMd" color={colors.gold}>See Tariq+ ›</T>
     </Card>
   );
 }

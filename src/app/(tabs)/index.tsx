@@ -8,7 +8,7 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react
 import { RECITERS } from '@/config';
 import { SoulJourney } from '@/components/SoulJourney';
 import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, Inset, Pill, ProgressBar, Quote, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { PRAYERS, USER } from '@/data/mock';
+import { PRAYERS } from '@/data/mock';
 import { usePrayers } from '@/data/PrayerContext';
 import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
 import { AZKAR } from '@/data/azkar';
@@ -30,6 +30,7 @@ import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
 import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/entitlement';
+import { useAccount } from '@/server/account';
 import type { FeatureId } from '@/premium/features';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { fmtTime } from '@/lib/timeFormat';
@@ -49,7 +50,7 @@ const ACTIONS: Action[] = [
   { icon: 'compass-outline', label: 'Qibla', href: '/qibla', color: '#60A5FA' },
   { icon: 'heart-pulse', label: 'Anxiety', href: { pathname: '/sakinah', params: { mood: 'anxiety' } }, color: '#FB7185' },
   { icon: 'calendar-month-outline', label: 'Calendar', href: '/calendar', color: '#FB923C' },
-  { icon: 'handshake-outline', label: 'Suhbah', href: '/suhbah', color: '#4EDEA3', feature: 'suhbah' },
+  { icon: 'account-group-outline', label: 'Companions', href: { pathname: '/ummah', params: { section: 'nearby' } }, color: '#4EDEA3', feature: 'community' },
   { icon: 'history', label: 'Qada', href: '/qada', color: '#F5C869', feature: 'advancedLedger' },
 ];
 
@@ -196,7 +197,7 @@ function useNow(ms = 1000) {
   return now;
 }
 
-/** Next prayer by clock, using the (mock) prayer times. */
+/** Next prayer by clock, using today's calculated times. */
 function nextPrayer(now: Date) {
   for (const p of PRAYERS) {
     const [h, m] = p.time.split(':').map(Number);
@@ -212,6 +213,7 @@ function nextPrayer(now: Date) {
 }
 
 export default function Home() {
+  const name = useAccount((a) => a.name) ?? 'Traveler';
   const now = useNow();
   const { states, fulfilled, active, markPrayed } = usePrayers();
   const place = currentPlace(usePrayerSettings());
@@ -281,7 +283,7 @@ export default function Home() {
         <LinearGradient colors={['#2A2140', '#14213D', '#0B1528']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingHorizontal: space.md, paddingVertical: 14, gap: 12 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
-              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{greeting}, <T v="bodySm" style={{ fontFamily: fonts.semibold }}>{USER.name}</T></T>
+              <T v="bodySm" color={colors.textMuted} numberOfLines={1}>{greeting}, <T v="bodySm" style={{ fontFamily: fonts.semibold }}>{name}</T></T>
               <T v="labelMd" color={colors.gold} numberOfLines={1}>
                 {hijri.day} {HIJRI_MONTHS[hijri.month - 1].en} {hijri.year} · {now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · {place.name}
               </T>

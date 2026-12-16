@@ -119,5 +119,5 @@ export async function shareLocation(visible: boolean, withDistance: boolean): Pr
 }
 
 /** What other members see on your profile: share switches, shared stats and interests. */
-export const publishProfile = (body: { shares: Record<string, boolean>; stats: Record<string, number>; interests: string[]; status?: string }) =>
+export const publishProfile = (body: { shares: Record<string, boolean>; stats?: Record<string, number>; interests?: string[]; status?: string }) =>
   api('/me/public', { method: 'PUT', body }).catch(() => {});

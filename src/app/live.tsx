@@ -9,10 +9,10 @@ import Svg, { Circle } from 'react-native-svg';
 import { PulseDot } from '@/components/LivePill';
 import { AppHeader, Icon, Row, Screen, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
-import { LIVE_MOMENTS, liveActivities, type LiveActivity } from '@/data/live';
+import { liveActivities, type LiveActivity } from '@/data/live';
 import { useLiveCounts, type LiveSummary } from '@/server/live';
 import { usePrayers } from '@/data/PrayerContext';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius } from '@/theme/tokens';
 
 const SKY = { w: 320, h: 236 };
 const MOON = { x: 140, y: 118, r: 106 };
@@ -80,9 +80,7 @@ function Moments({ lights, real }: { lights: Light[]; real: LiveSummary | null }
     const t = setTimeout(() => setI((n) => n + 1), 4200);
     return () => clearTimeout(t);
   }, [i, v]);
-  // Real moments when the server has some, else the sample ones.
-  const source = real?.moments.length ? real.moments : LIVE_MOMENTS;
-  const shown = source.filter((m) => lights.some((l) => l.activity === m.activity));
+  const shown = (real?.moments ?? []).filter((m) => lights.some((l) => l.activity === m.activity));
   if (!shown.length) return null;
   const moment = shown[i % shown.length];
   const matching = lights.filter((l) => l.activity === moment.activity);
@@ -104,9 +102,9 @@ export default function LiveScreen() {
   const { azkarCounts, tasbihDay } = useDevotion();
   const real = useLiveCounts(); // polls once a minute while this screen is open
   const key = `${clock.current?.id}-${clock.isNight}-${real?.at}`;
-  const activities = useMemo(() => liveActivities(clock, real), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lights = useMemo(() => crescent(activities.filter((a) => !a.later)), [activities]);
-  const now = activities.filter((a) => !a.later).reduce((n, a) => n + a.count, 0);
+  const activities = useMemo(() => liveActivities(clock, real?.counts), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lights = useMemo(() => crescent(activities), [activities]);
+  const now = activities.reduce((n, a) => n + a.count, 0);
   const lit = fulfilled > 0 || Object.values(azkarCounts).some((n) => n > 0) || tasbihDay === new Date().toDateString();
 
   return (
@@ -122,8 +120,8 @@ export default function LiveScreen() {
           </View>
           <Row gap={10}>
             <PulseDot color="#EF4444" />
-            <T v="headlineLg">{now.toLocaleString()}</T>
-            <T v="bodyMd" color={colors.textMuted}>worshipping now{real ? '' : ' (sample)'}</T>
+            <T v="headlineLg">{real ? now.toLocaleString() : '–'}</T>
+            <T v="bodyMd" color={colors.textMuted}>worshipping now</T>
           </Row>
           <T v="bodyMd" color={lit ? colors.goldBright : colors.text} style={{ fontFamily: fonts.semibold, textAlign: 'center' }}>
             {lit ? 'Your star is shining with them today' : 'Join in below to light your star'}
@@ -136,7 +134,7 @@ export default function LiveScreen() {
           <Pressable
             key={a.id}
             accessibilityRole="button"
-            accessibilityLabel={`${a.title}, ${a.count.toLocaleString()} people. ${a.action}`}
+            accessibilityLabel={`${a.title}${real ? `, ${a.count.toLocaleString()} people` : ''}. ${a.action}`}
             onPress={() => router.push(a.href)}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg, borderWidth: 1, borderColor: `${a.color}55`, backgroundColor: `${a.color}14`, opacity: pressed ? 0.75 : 1 })}
           >
@@ -144,7 +142,7 @@ export default function LiveScreen() {
               <Icon name={a.icon} size={22} color={a.color} />
             </View>
             <View style={{ flex: 1 }}>
-              <T v="bodyMd" style={{ fontFamily: fonts.bold }}>{a.count.toLocaleString()}</T>
+              <T v="bodyMd" style={{ fontFamily: fonts.bold }}>{real ? a.count.toLocaleString() : '–'}</T>
               <T v="bodySm" color={colors.textMuted}>{a.title}</T>
             </View>
             <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: a.color }}>

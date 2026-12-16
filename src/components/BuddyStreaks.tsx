@@ -1,14 +1,13 @@
 // Friend streaks: the engine that counts your side automatically, the
 // after-prayers "tell your buddies" prompt, and the settings sheet with tests.
 import * as Notifications from 'expo-notifications';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, View } from 'react-native';
 import { useDevotion } from '@/data/DevotionContext';
 import { usePrayers } from '@/data/PrayerContext';
 import { useTahajjud } from '@/data/TahajjudContext';
-import { BUDDY_MILESTONES, buddyDeeds, useSocial } from '@/data/social';
+import { BUDDY_MILESTONES } from '@/data/social';
 import { RISK_PRESETS, STREAK_DEEDS, dayKey, friendDidText, morningText, riskText, shareText, useBuddySettings, type StreakDeed } from '@/data/buddyStreaks';
-import { canScheduleReminders } from '@/lib/dailyReminder';
 import { useAccount } from '@/server/account';
 import { saveNotificationSettings, sendTestPush, useServerBuddies } from '@/server/buddies';
 import { useChat } from '@/server/chat';
@@ -35,14 +34,11 @@ function useMyDoneToday(): Record<StreakDeed, boolean> {
 
 /** Mounted once inside the providers. */
 export function BuddyStreakEngine() {
-  const social = useSocial();
   const s = useBuddySettings();
   const done = useMyDoneToday();
   const today = dayKey();
   const [ask, setAsk] = useState(false);
   const [celebrate, setCelebrate] = useState<{ name: string; milestone: (typeof BUDDY_MILESTONES)[number] } | null>(null);
-  const withPrayer = social.buddies.filter((b) => b.deeds.prayer);
-
   const userId = useAccount((a) => a.userId);
   const server = useServerBuddies();
   const live = !!userId;
@@ -53,10 +49,9 @@ export function BuddyStreakEngine() {
     for (const { id } of STREAK_DEEDS) {
       if (!done[id]) continue;
       if (id === 'prayer' && s.shareMode === 'ask' && s.prayerSharedOn !== today) continue;
-      social.markMine(id);
       if (live) server.mark(id, today); // only "done" reaches the server, once a day
     }
-  }, [done.prayer, done.tahajjud, done.tasbih, done.quran, done.azkar, s.shareMode, s.prayerSharedOn, social.buddies.length, live, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [done.prayer, done.tahajjud, done.tasbih, done.quran, done.azkar, s.shareMode, s.prayerSharedOn, live, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Signed in: say hello (time zone, push token), load buddies, and keep them fresh.
   useEffect(() => {
@@ -93,46 +88,23 @@ export function BuddyStreakEngine() {
   useEffect(() => {
     if (!useBuddySettings.persist.hasHydrated()) return;
     const done = new Set(useBuddySettings.getState().celebrated);
-    for (const b of social.buddies)
-      for (const d of buddyDeeds(b)) {
-        const m = d.st.lastBoth === today ? BUDDY_MILESTONES.find((x) => x.days === d.st.days) : undefined;
-        const key = `${b.personId}:${d.deed}:${d.st.days}:${today}`;
+    for (const b of server.buddies)
+      for (const d of b.deeds) {
+        const m = d.meToday && d.friendToday ? BUDDY_MILESTONES.find((x) => x.days === d.current) : undefined;
+        const key = `${b.friend.id}:${d.deed}:${d.current}:${today}`;
         if (!m || done.has(key)) continue;
         s.set({ celebrated: [...useBuddySettings.getState().celebrated, key].slice(-50) });
-        setCelebrate({ name: social.person(b.personId)?.name.split(' ')[0] ?? 'your buddy', milestone: m });
+        setCelebrate({ name: b.friend.name.split(' ')[0], milestone: m });
         return;
       }
-  }, [social.buddies]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [server.buddies]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // After the fifth prayer: "Tell your buddies?" once a day.
   useEffect(() => {
-    if (done.prayer && s.shareMode === 'ask' && (withPrayer.length || serverHasPrayer) && s.prayerSharedOn !== today && s.prayerAskedOn !== today) setAsk(true);
-  }, [done.prayer, s.shareMode, withPrayer.length, serverHasPrayer, s.prayerSharedOn, s.prayerAskedOn, today]);
+    if (done.prayer && s.shareMode === 'ask' && serverHasPrayer && s.prayerSharedOn !== today && s.prayerAskedOn !== today) setAsk(true);
+  }, [done.prayer, s.shareMode, serverHasPrayer, s.prayerSharedOn, s.prayerAskedOn, today]);
 
-  // Tonight's "streak at risk" reminder, planned from your side.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const plan = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      // Signed in, the server sends "streak at risk", so the phone doesn't too.
-      if (useAccount.getState().userId) return useBuddySettings.getState().planRisk([]);
-      const risky = social.buddies.flatMap((b) =>
-        buddyDeeds(b)
-          .filter((d) => d.days > 0 && !d.mine)
-          .map((d) => ({ name: social.person(b.personId)?.name.split(' ')[0] ?? 'your buddy', deed: d.deed, days: d.days, theirs: d.theirs })),
-      );
-      useBuddySettings.getState().planRisk(risky);
-    }, 800);
-  };
-  useEffect(plan, [social.buddies, s.atRisk, s.sound, live]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && plan());
-    return () => sub.remove();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const names = live
-    ? server.buddies.filter((b) => b.deeds.some((d) => d.deed === 'prayer')).map((b) => b.friend.name.split(' ')[0])
-    : withPrayer.map((b) => social.person(b.personId)?.name.split(' ')[0] ?? 'your buddy');
+  const names = server.buddies.filter((b) => b.deeds.some((d) => d.deed === 'prayer')).map((b) => b.friend.name.split(' ')[0]);
   const text = shareText(names);
   return (
     <>
@@ -159,14 +131,13 @@ const TEST_SECONDS = 5;
 
 export function BuddySettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const s = useBuddySettings();
-  const social = useSocial();
+  const buddies = useServerBuddies((x) => x.buddies);
   const [msg, setMsg] = useState<string | null>(null);
-  // Sample names and streaks for the tests: your first buddy if you have one.
-  const b = social.buddies[0];
-  const name = (b && social.person(b.personId)?.name.split(' ')[0]) || 'Zayd';
-  const first = b ? buddyDeeds(b)[0] : undefined;
-  const deed: StreakDeed = first?.deed ?? 'tasbih';
-  const days = first?.days || 6;
+  // Example words for the development test buttons: your first buddy if you have one.
+  const b = buddies[0];
+  const name = b?.friend.name.split(' ')[0] ?? 'Zayd';
+  const deed: StreakDeed = b?.deeds[0]?.deed ?? 'tasbih';
+  const days = b?.deeds[0]?.current || 6;
 
   const live = !!useAccount((a) => a.userId);
   const send = async (label: string, text: { title: string; body: string }, kind?: 'friendDone' | 'atRisk' | 'morning') => {
@@ -220,14 +191,15 @@ export function BuddySettingsSheet({ visible, onClose }: { visible: boolean; onC
       </Row>
       <T v="bodySm" color={colors.textFaint}>Other deeds count by themselves. Buddies only ever see done or not done, never how much or when.</T>
 
-      <SheetLabel>Try it</SheetLabel>
-      {tests.map((t) => (
-        <GhostButton key={t.label} label={live && t.kind ? `Server push: “${t.label}”` : `Send “${t.label}” in ${TEST_SECONDS} s`} icon={t.icon} onPress={() => send(t.label, t.text, t.kind)} />
-      ))}
-      {msg ? <T v="bodySm" color={colors.text}>{msg}</T> : null}
-      <T v="bodySm" color={colors.textFaint}>
-        {live ? 'Signed in: “a buddy did it”, “streak at risk” and the morning update come from the Tariq server.' : 'Friends’ activity is sample data until you sign in; then the reminders come from the Tariq server.'}{canScheduleReminders ? '' : ' Notifications work in the phone app only.'}
-      </T>
+      {__DEV__ ? (
+        <>
+          <SheetLabel>Try it</SheetLabel>
+          {tests.map((t) => (
+            <GhostButton key={t.label} label={live && t.kind ? `Server push: “${t.label}”` : `Send “${t.label}” in ${TEST_SECONDS} s`} icon={t.icon} onPress={() => send(t.label, t.text, t.kind)} />
+          ))}
+          {msg ? <T v="bodySm" color={colors.text}>{msg}</T> : null}
+        </>
+      ) : null}
     </Sheet>
   );
 }

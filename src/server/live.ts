@@ -25,7 +25,7 @@ export const useLive = create<State>()((set, get) => ({
     if (!force && Date.now() - get().fetchedAt < LIVE_POLL_MS - 5_000) return Promise.resolve();
     inflight ??= api<LiveSummary>('/live', { auth: false })
       .then((data) => set({ data, fetchedAt: Date.now() }))
-      .catch(() => set({ fetchedAt: Date.now() })) // offline or no server: keep the last numbers (or the sample)
+      .catch(() => set({ fetchedAt: Date.now() })) // offline or no server: keep the last numbers
       .finally(() => (inflight = null));
     return inflight;
   },

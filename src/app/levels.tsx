@@ -61,7 +61,7 @@ export default function LevelsOfJannah() {
       </View>
       <Row gap={8} style={{ justifyContent: 'center', paddingBottom: space.lg }}>
         <Icon name="information-outline" size={14} color={colors.textFaint} />
-        <T v="bodySm" color={colors.textFaint}>Sample content: to be reviewed by a scholar.</T>
+        <T v="bodySm" color={colors.textFaint} style={{ flex: 1 }}>Gathered from the Qur’an and hadith cited here. Please ask a scholar about anything you’re unsure of.</T>
       </Row>
     </Screen>
   );

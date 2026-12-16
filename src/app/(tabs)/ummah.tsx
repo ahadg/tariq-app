@@ -2,18 +2,17 @@
 // comments, posting) and finding members (search by name, suggested
 // companions from your city or country, members nearby, salam requests).
 // Messages has its own tab. The server keeps all of this to Tariq+ members.
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
 import { Avatar, MyAvatar } from '@/components/Avatar';
+import { ReportButton } from '@/components/ModerationSheet';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
+import { useDiscovery } from '@/data/discovery';
 import { INTERESTS, useSocial } from '@/data/social';
-import { useMyStreaks } from '@/data/useMyStreaks';
+import { usePublicStats } from '@/data/usePublicStats';
 import { openPaywall } from '@/premium/PremiumGate';
 import { useAccount } from '@/server/account';
 import {
@@ -53,15 +52,6 @@ const REACTIONS: { id: ReactionKind; label: string; icon: Parameters<typeof Icon
 const openMember = (id: string) => router.push({ pathname: '/member/[id]', params: { id } });
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
-/** Your discovery choices, kept on the phone and sent to the server. */
-const useDiscovery = create<{ visible: boolean; interests: string[]; set: (p: Partial<{ visible: boolean; interests: string[] }>) => void }>()(
-  persist((set) => ({ visible: true, interests: [], set: (p) => set(p) }), {
-    name: 'tariq.discovery.v1',
-    storage: createJSONStorage(() => AsyncStorage),
-    partialize: ({ visible, interests }) => ({ visible, interests }),
-  }),
-);
-
 /** Shown when the server says this needs Tariq+. */
 function PlusWall({ what }: { what: string }) {
   return (
@@ -69,7 +59,7 @@ function PlusWall({ what }: { what: string }) {
       <Icon name="lock-outline" size={28} color={colors.gold} />
       <T v="headlineSm" style={{ textAlign: 'center' }}>{what} is part of Tariq+</T>
       <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Join Tariq+ to share with the Ummah, find companions near you and message friends.</T>
-      <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('nearbyUnlimited')} />
+      <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('community')} />
     </Card>
   );
 }
@@ -166,6 +156,7 @@ function Feed() {
             />
             {msg ? <T v="bodySm" color={colors.ember}>{msg}</T> : null}
             <GoldButton label={busy ? 'Sharing…' : 'Share with the Ummah'} icon="send" onPress={share} disabled={busy || !text.trim()} />
+            <T v="bodySm" color={colors.textFaint}>Keep it kind. Abusive posts are removed, and so are the accounts that keep posting them.</T>
           </>
         )}
       </Card>
@@ -209,7 +200,7 @@ function PostCard({ p }: { p: ServerPost }) {
           <T v="bodySm" color={colors.textMuted}>{ago(p.createdAt)}{ago(p.createdAt) === 'now' ? '' : ' ago'}</T>
         </View>
         <Pill label={k.label} tone={p.kind === 'dua' ? 'emerald' : p.kind === 'milestone' ? 'gold' : 'neutral'} icon={k.icon} />
-        {p.mine ? <IconButton icon="trash-can-outline" label="Delete post" color={colors.textFaint} onPress={del} /> : null}
+        {p.mine ? <IconButton icon="trash-can-outline" label="Delete post" color={colors.textFaint} onPress={del} /> : <ReportButton target={{ type: 'post', id: p.id, person: p.author }} />}
       </Row>
       <T v="bodyMd">{p.text}</T>
       <Row gap={6} style={{ flexWrap: 'wrap' }}>
@@ -275,6 +266,7 @@ function Comments({ postId, postMine }: { postId: string; postMine: boolean }) {
               <Icon name="close" size={16} color={colors.textFaint} />
             </Pressable>
           ) : null}
+          {c.mine ? null : <ReportButton size="small" target={{ type: 'comment', id: c.id, postId, person: c.author }} />}
         </Row>
       ))}
       <Row gap={8}>
@@ -299,16 +291,11 @@ function Comments({ postId, postMine }: { postId: string; postMine: boolean }) {
 /** Sends your share switches, shared stats and interests to the server. */
 function usePublishProfile() {
   const { myShares } = useSocial();
-  const { streaks } = useMyStreaks();
+  const stats = usePublicStats();
   const interests = useDiscovery((d) => d.interests);
-  const days = (id: string) => streaks.find((s) => s.id === id)?.days ?? 0;
-  const key = JSON.stringify([myShares, interests, streaks.map((s) => s.days)]);
+  const key = JSON.stringify([myShares, interests, stats]);
   useEffect(() => {
-    publishProfile({
-      shares: myShares,
-      interests,
-      stats: { tahajjudStreak: days('tahajjud'), tasbihStreak: days('tasbih'), quranStreak: days('quran') },
-    });
+    publishProfile({ shares: myShares, interests, stats });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }

@@ -35,6 +35,10 @@ type State = {
   loadComments: (postId: string) => Promise<void>;
   comment: (postId: string, text: string) => Promise<void>;
   removeComment: (postId: string, commentId: string) => Promise<void>;
+  /** Local only: after a report or a block. */
+  hidePost: (id: string) => void;
+  hideComment: (postId: string, commentId: string) => void;
+  hidePerson: (personId: string) => void;
   clear: () => void;
 };
 
@@ -106,6 +110,13 @@ export const usePosts = create<State>()((set, get) => ({
       posts: get().posts.map((p) => (p.id === postId ? { ...p, comments: Math.max(0, p.comments - 1) } : p)),
     });
   },
+  hidePost: (id) => set({ posts: get().posts.filter((p) => p.id !== id) }),
+  hideComment: (postId, commentId) => set({ comments: { ...get().comments, [postId]: (get().comments[postId] ?? []).filter((c) => c.id !== commentId) } }),
+  hidePerson: (personId) =>
+    set({
+      posts: get().posts.filter((p) => p.author.id !== personId),
+      comments: Object.fromEntries(Object.entries(get().comments).map(([k, list]) => [k, list.filter((c) => c.author.id !== personId)])),
+    }),
   clear: () => set({ posts: [], comments: {}, error: null }),
 }));
 onSignOut.push(() => usePosts.getState().clear());

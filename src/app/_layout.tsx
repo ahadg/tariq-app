@@ -25,8 +25,10 @@ import { TahajjudProvider } from '@/data/TahajjudContext';
 import { colors } from '@/theme/tokens';
 import { GoalReminderPlanner } from '@/components/GoalSettings';
 import { BuddyStreakEngine } from '@/components/BuddyStreaks';
+import { usePurchasesSync } from '@/premium/purchases';
 import { useAccount } from '@/server/account';
 import { useOnboarding } from '@/data/onboarding';
+import { ModerationSheet } from '@/components/ModerationSheet';
 import { WidgetUpdater } from '@/widgets/WidgetUpdater';
 
 // Keep the native splash up until the animated intro has drawn its first frame (it hides it then).
@@ -94,6 +96,12 @@ export default function RootLayout() {
   );
 }
 
+/** Keeps the store subscription tied to the signed-in account. */
+function PurchasesSync() {
+  usePurchasesSync();
+  return null;
+}
+
 function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboarding: boolean }) {
   return (
     <SafeAreaProvider>
@@ -108,6 +116,8 @@ function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboardi
             <GoalReminderPlanner />
             <BuddyStreakEngine />
             <WidgetUpdater />
+            <ModerationSheet />
+            <PurchasesSync />
           </>
         ) : null}
         <StatusBar style="light" />
@@ -126,9 +136,7 @@ function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboardi
             <Stack.Screen name="goals/[id]" />
             <Stack.Screen name="learn" />
             <Stack.Screen name="levels" />
-            <Stack.Screen name="suhbah" />
             <Stack.Screen name="qada" />
-            <Stack.Screen name="companion/[id]" />
             {/* Free stack screens (Tasbih and Jannah open from Home's quick actions) */}
             <Stack.Screen name="tasbih" />
             <Stack.Screen name="akhirah" />
@@ -139,6 +147,7 @@ function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboardi
             <Stack.Screen name="live" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="blocked" />
             <Stack.Screen name="quran/index" />
             <Stack.Screen name="quran/setup" />
             <Stack.Screen name="reciters" />
