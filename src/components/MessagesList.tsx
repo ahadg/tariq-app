@@ -3,6 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/tokens';
+import { useEntitlement } from '@/premium/entitlement';
+import { PlusWall } from '@/premium/PremiumGate';
 import { useServerBuddies } from '@/server/buddies';
 import { useChat } from '@/server/chat';
 import { useFriendRequests } from '@/server/people';
@@ -163,6 +165,8 @@ function LiveChats() {
 }
 
 export function MessagesList() {
+  const { hasAccess } = useEntitlement();
+  if (!hasAccess('community')) return <PlusWall what="Messages and friend streaks are" />;
   return (
     <>
       <BuddyStrip />

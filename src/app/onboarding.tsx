@@ -141,9 +141,9 @@ const PAGES: Page[] = [
   {
     key: 'sakina',
     accent: 'emerald',
-    kicker: 'Sakina & Dhikr',
+    kicker: 'Sakinah & Dhikr',
     title: 'Find your calm',
-    body: 'Soothing Sakina audio, morning and evening azkar, and a tasbih that counts with you.',
+    body: 'Soothing Sakinah audio, morning and evening azkar, and a tasbih that counts with you.',
     art: (
       <Stage>
         <BreathingOrb colors={['rgba(78,222,163,0.32)', 'rgba(16,185,129,0.04)']} size={170} period={5000}>
@@ -151,7 +151,7 @@ const PAGES: Page[] = [
           <Text style={{ fontFamily: fonts.serifItalic, fontSize: 14, color: colors.emeraldBright }}>SubhanAllah</Text>
         </BreathingOrb>
         <Float top={26} left={12} icon="weather-sunset" label="Evening azkar" accent="emerald" />
-        <Float bottom={26} right={8} icon="waveform" label="Sakina" accent="emerald" />
+        <Float bottom={26} right={8} icon="waveform" label="Sakinah" accent="emerald" />
       </Stage>
     ),
   },
@@ -166,7 +166,7 @@ const PAGES: Page[] = [
         <Halo accent="gold" icon="moon-waning-crescent" />
         <Float top={34} right={4} icon="alarm" label="Tahajjud 3:40" />
         <Float top={110} left={0} icon="target" label="Daily page" accent="emerald" />
-        <Float bottom={30} left={40} icon="stairs-up" label="Level 4" />
+        <Float bottom={30} left={40} icon="fire" label="7 day goal" />
       </Stage>
     ),
   },
@@ -201,14 +201,14 @@ const PAGES: Page[] = [
     accent: 'gold',
     kicker: 'Tariq+',
     title: 'Begin your\njourney',
-    body: 'Start free. When you’re ready, Tariq+ adds friend streaks, chat, goals, Tahajjud and sync across your devices.',
+    body: 'Start free. When you’re ready, Tariq+ adds friend streaks, chat, more goals, Tahajjud and the Gates of Jannah.',
     art: (
       <Stage>
         <Halo accent="gold" size={130}>
           <LogoMark size={70} />
         </Halo>
         <Float top={36} left={6} icon="crown-outline" label="Tariq+" />
-        <Float bottom={34} right={4} icon="cloud-check-outline" label="Synced" accent="emerald" />
+        <Float bottom={34} right={4} icon="account-group-outline" label="Friends" accent="emerald" />
       </Stage>
     ),
   },

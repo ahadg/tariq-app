@@ -314,6 +314,12 @@ export default function QuranSetup() {
   const back = () => (idx > 0 ? go(steps[idx - 1], -1) : router.canGoBack() ? router.back() : router.replace('/quran'));
 
   const slots = readingSlots();
+  // First time here: "After Fajr" means after today's real Fajr, not a fixed 05:30.
+  useEffect(() => {
+    const s = useQuranSetup.getState();
+    const slot = readingSlots().find((x) => x.id === s.slot);
+    if (!s.done && slot) s.set({ time: slot.time });
+  }, []);
   const slotLabel = q.slot === 'custom' ? 'Your own time' : slots.find((s) => s.id === q.slot)?.label ?? 'Your own time';
   const mins = minutesFor(q.dailyAyahs);
   const dial = Math.min(width - space.margin * 2, 320);

@@ -148,7 +148,7 @@ export default function Profile() {
         <T v="headlineLg">{name ?? 'Traveler'}</T>
         <Row gap={10}>
           <Stat label="Prayers" value={stats.prayersTotal.toLocaleString()} caption={`${stats.prayersThisWeek} this week`} icon="clock-check-outline" tone="emerald" />
-          <Stat label="Dhikr beads" value={stats.tasbihTotal.toLocaleString()} caption={`${Math.floor(stats.tasbihTotal / 33).toLocaleString()} rounds of 33`} icon="fingerprint" />
+          <Stat label="Dhikr beads" value={stats.tasbihTotal.toLocaleString()} caption={`${Math.floor(stats.tasbihTotal / 33).toLocaleString()} ${Math.floor(stats.tasbihTotal / 33) === 1 ? 'round' : 'rounds'} of 33`} icon="fingerprint" />
         </Row>
       </Card>
 
@@ -159,7 +159,7 @@ export default function Profile() {
             <Flame size={20} />
             <T v="headlineSm">My streaks</T>
           </Row>
-          <T v="labelMd" color={colors.textMuted}>{streaks.total} days of light</T>
+          <T v="labelMd" color={colors.textMuted}>{streaks.total} {streaks.total === 1 ? 'day' : 'days'} of light</T>
         </Row>
         <StreakBar />
       </Card>

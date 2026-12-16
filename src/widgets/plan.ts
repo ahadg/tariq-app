@@ -46,21 +46,17 @@ export function planWidgets(x: { place: string; history: Record<string, Ids>; /*
   const buddy: WidgetEntry[] = [];
   const ayah: WidgetEntry[] = [];
 
-  for (let i = -1; i < DAYS; i++) {
+  const events: { name: string | null; at: Date; items: WidgetEntry['items'] }[] = [];
+
+  for (let i = -1; i <= DAYS; i++) {
     const day = dayAt(now, i);
     const t = timesFor(day);
-    const fajrNext = at(dayAt(day, 1), timesFor(dayAt(day, 1)).fajr);
     const starts = PRAYERS.map((p) => at(day, t[p.id]));
     const done = x.history[key(day)] ?? [];
     const items = (current?: string) => PRAYERS.map((p, k) => ({ name: p.name, time: fmtDate(starts[k]), done: done.includes(p.id), now: p.id === current }));
 
-    // Each entry runs from one prayer to the next.
-    prayer.push({ at: +day, from: +day, until: +starts[0], label: 'Next prayer', title: 'Fajr', line: `${fmtDate(starts[0])} · ${x.place}`, items: items(), url: 'tariq://prayer' });
-    PRAYERS.forEach((p, k) => {
-      const next = PRAYERS[k + 1];
-      const end = starts[k + 1] ?? fajrNext;
-      prayer.push({ at: +starts[k], from: +starts[k], until: +end, label: 'Next prayer', title: next?.name ?? 'Fajr', line: `${fmtDate(end)} · ${x.place}`, items: items(p.id), url: 'tariq://prayer' });
-    });
+    events.push({ name: null, at: day, items: items() }); // midnight: the new day's five
+    PRAYERS.forEach((p, k) => events.push({ name: p.name, at: starts[k], items: items(p.id) }));
 
     // The prayer day runs Fajr to Fajr, as in the app.
     const streak = prayerStreak(x.history, day);
@@ -79,6 +75,14 @@ export function planWidgets(x: { place: string; history: Record<string, Ids>; /*
     const a = ayahOf(day);
     if (a) ayah.push({ at: +day, label: `Ayah of the day · ${a.name} ${a.surah}:${a.n}`, arabic: a.ar, body: a.en, url: `tariq://quran/${a.surah}?ayah=${a.n}` });
   }
+
+  // Each entry runs from one prayer to the next, in the order of their times: a corrected
+  // time can come after the next prayer, or past midnight.
+  const inOrder = events.filter((e) => Number.isFinite(+e.at)).sort((a, b) => +a.at - +b.at);
+  inOrder.forEach((e, k) => {
+    const next = inOrder.slice(k + 1).find((n) => n.name);
+    if (next?.name) prayer.push({ at: +e.at, from: +e.at, until: +next.at, label: 'Next prayer', title: next.name, line: `${fmtDate(next.at)} · ${x.place}`, items: e.items, url: 'tariq://prayer' });
+  });
 
   // Friends: what the server last said, good for today. Tomorrow nobody has done theirs yet.
   const start = +dayAt(now, 0);

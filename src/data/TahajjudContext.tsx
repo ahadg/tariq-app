@@ -210,7 +210,8 @@ export function inNightWindow(d = new Date()) {
   const m = d.getHours() * 60 + d.getMinutes();
   const isha = timeToMinutes(PRAYERS.find((p) => p.id === 'isha')!.time);
   const fajr = timeToMinutes(NIGHT.fajr);
-  return m >= isha || m < fajr;
+  // Isha can itself come after midnight (far north, or a corrected time).
+  return isha < fajr ? m >= isha && m < fajr : m >= isha || m < fajr;
 }
 /** Today's Isha time (PRAYERS follows the calculated times). */
 export const ishaTime = () => PRAYERS.find((p) => p.id === 'isha')!.time;

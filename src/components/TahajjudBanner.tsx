@@ -196,7 +196,7 @@ export function TahajjudBanner() {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(11,16,40,0.45)' }}>
                   <Icon name="fire" size={11} color="#FB923C" />
-                  <T v="labelXs" color="#fff" style={{ fontSize: 9 }}>{t.streak} nights</T>
+                  <T v="labelXs" color="#fff" style={{ fontSize: 9 }}>{t.streak} {t.streak === 1 ? 'night' : 'nights'}</T>
                 </View>
               </Row>
             </View>

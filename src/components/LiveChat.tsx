@@ -2,7 +2,7 @@
 // chat socket while this screen is open; otherwise as a push.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChat } from '@/server/chat';
 import { useChatSocket } from '@/server/chatSocket';
@@ -26,7 +26,8 @@ export function LiveChat({ friendId }: { friendId: string }) {
   const avatarUrl = chat?.friend.avatarUrl ?? buddy?.friend.avatarUrl ?? null;
   const online = !!chat?.friend.online;
   const list = messages[friendId] ?? [];
-  const lastMine = [...list].reverse().find((m) => m.from === 'me');
+  // "Seen" belongs under your own message, so only while yours is the last one.
+  const lastMine = list.at(-1)?.from === 'me' ? list.at(-1) : undefined;
   const seen = lastMine && seenAt[friendId] && seenAt[friendId] >= lastMine.createdAt;
   const [draft, setDraft] = useState('');
   const [sendErr, setSendErr] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function LiveChat({ friendId }: { friendId: string }) {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.void }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.void }} behavior="padding">
       <Row gap={12} style={{ paddingTop: insets.top + 8, paddingHorizontal: space.margin, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.glassStroke, backgroundColor: colors.surface }}>
         <IconButton icon="chevron-left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages'))} />
         <Avatar name={name} id={friendId} uri={avatarUrl} size={40} ring={online ? colors.emeraldBright : colors.gold} />
@@ -67,7 +68,7 @@ export function LiveChat({ friendId }: { friendId: string }) {
 
       <ScrollView ref={scroll} contentContainerStyle={{ padding: space.margin, gap: 10 }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
         <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center', marginBottom: 8 }}>
-          Keep it kind and halal. Messages are between you and {name.split(' ')[0]}. Hold a message to report it.
+          Keep it kind and halal. Messages are between the two of you. Hold a message to report it.
         </T>
         {error ? <T v="bodySm" color={colors.ember} style={{ textAlign: 'center' }}>{error}</T> : null}
         {list.map((m) => {

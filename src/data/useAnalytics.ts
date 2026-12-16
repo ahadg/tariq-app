@@ -1,34 +1,23 @@
 // The Me tab's analytics, built from what the app has actually saved on this device:
 // the prayer log, Quran reading days, Khatam pages, Tahajjud nights, tasbih count and
 // the Qada ledger. Nothing here is sample data.
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useDevotion } from './DevotionContext';
 import { usePrayers } from './PrayerContext';
 import { sumCounts, useQada } from './qada';
 import { useTahajjud } from './TahajjudContext';
+import { useTasbihCounts } from './useTasbih';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export type HeatDay = { key: string; date: Date; prayed: number; /** before the first day anything was logged */ before: boolean; today: boolean };
-
-/** Beads counted on the tasbih (kept by the tasbih screen under its own key). */
-function useTasbihTotal() {
-  const [total, setTotal] = useState(0);
-  useEffect(() => {
-    AsyncStorage.getItem('tariq.tasbih.v1')
-      .then((raw) => setTotal(raw ? Number(JSON.parse(raw).total) || 0 : 0))
-      .catch(() => {});
-  }, []);
-  return total;
-}
 
 export function useAnalytics(days = 30) {
   const { history, clock } = usePrayers();
   const devotion = useDevotion();
   const tahajjud = useTahajjud();
   const qada = useQada();
-  const tasbihTotal = useTasbihTotal();
+  const tasbihTotal = useTasbihCounts().lifetime;
   const todayKey = clock.dayKey;
 
   return useMemo(() => {

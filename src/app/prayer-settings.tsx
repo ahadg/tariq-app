@@ -5,6 +5,8 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
+import { AdjustTimes } from '@/components/AdjustTimes';
+import { OnTimeAlerts } from '@/components/OnTimeAlerts';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { Sheet } from '@/components/Sheet';
 import { SheetLabel } from '@/components/SettingsParts';
@@ -43,21 +45,6 @@ export function Segmented<K extends string>({ options, value, onChange }: { opti
         );
       })}
     </View>
-  );
-}
-
-export function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
-  const btn = (icon: IconName, delta: number, a11y: string) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${a11y}`} hitSlop={6} onPress={() => onChange(value + delta)} style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.goldSoft : colors.glassStroke })}>
-      <Icon name={icon} size={14} color={colors.text} />
-    </Pressable>
-  );
-  return (
-    <Row gap={6}>
-      {btn('minus', -1, 'one minute earlier')}
-      <T v="labelMd" color={value ? colors.gold : colors.textFaint} style={{ minWidth: 40, textAlign: 'center', fontVariant: ['tabular-nums'] }}>{value > 0 ? `+${value}` : value} min</T>
-      {btn('plus', 1, 'one minute later')}
-    </Row>
   );
 }
 
@@ -172,11 +159,6 @@ export default function PrayerSettingsScreen() {
   const style = styleById(s.style);
   const highLatitude = Math.abs(place.lat) > 48;
 
-  const rows: { id: PrayerId | 'sunrise'; name: string; icon: IconName }[] = [
-    ...PRAYERS.slice(0, 1).map((p) => ({ id: p.id, name: p.name, icon: PRAYER_ICONS[p.id] })),
-    { id: 'sunrise', name: 'Sunrise', icon: 'weather-sunny' },
-    ...PRAYERS.slice(1).map((p) => ({ id: p.id, name: p.name, icon: PRAYER_ICONS[p.id] })),
-  ];
 
   // In-app preview of a style's full recording.
   const player = useAudioPlayer(null);
@@ -244,21 +226,9 @@ export default function PrayerSettingsScreen() {
       </Card>
 
       {/* Times and corrections */}
-      <SectionHeader title="Today’s times" subtitle="Move a time by a minute or more to match your masjid" />
-      <Card style={{ gap: 4, paddingVertical: 8 }}>
-        {rows.map((r) => (
-          <Row key={r.id} gap={10} style={{ paddingVertical: 6 }}>
-            <Icon name={r.icon} size={18} color={r.id === 'sunrise' ? colors.textMuted : colors.gold} />
-            <T v="bodyMd" color={r.id === 'sunrise' ? colors.textMuted : colors.text} style={{ flex: 1 }}>{r.name}</T>
-            <ClockTime minutes={today[r.id]} v="headlineSm" style={{ fontSize: 16, minWidth: 70, textAlign: 'right' }} />
-            <Stepper label={r.name} value={s.offsets[r.id]} onChange={(v) => s.setOffset(r.id, v)} />
-          </Row>
-        ))}
-        {Object.values(s.offsets).some(Boolean) ? (
-          <Pressable accessibilityRole="button" onPress={() => s.set({ offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 } })} style={{ alignSelf: 'flex-end', paddingVertical: 6 }}>
-            <T v="labelMd" color={colors.gold}>Clear corrections</T>
-          </Pressable>
-        ) : null}
+      <SectionHeader title="Today’s times" subtitle="Use − and +, or tap a time to set any time you like" />
+      <Card style={{ paddingVertical: 8 }}>
+        <AdjustTimes />
       </Card>
 
       {/* Clock */}
@@ -307,6 +277,7 @@ export default function PrayerSettingsScreen() {
 
       {/* Adhan per prayer */}
       <SectionHeader title="Adhan at prayer time" subtitle="Choose for each prayer" />
+      <OnTimeAlerts />
       <Card style={{ gap: 10 }}>
         {PRAYERS.map((p) => (
           <Row key={p.id} gap={10}>

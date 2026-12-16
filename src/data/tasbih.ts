@@ -95,3 +95,6 @@ export const BEAD_TYPES: BeadType[] = [
     sounds: [require('../../assets/tasbih/onyx-1.wav'), require('../../assets/tasbih/onyx-2.wav'), require('../../assets/tasbih/onyx-3.wav')],
   },
 ];
+
+/** Beads a day the tasbih screen and Home measure today's count against. */
+export const DAILY_GOAL = 500;

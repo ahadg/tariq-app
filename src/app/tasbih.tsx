@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TasbihStrand } from '@/components/TasbihStrand';
 import { AppHeader, Card, Chip, GoldButton, Icon, IconButton, type IconName, Inset, ProgressBar, Ring, Row, Screen, SectionHeader, T } from '@/components/ui';
 import { useDevotion } from '@/data/DevotionContext';
-import { BEAD_TYPES } from '@/data/tasbih';
+import { BEAD_TYPES, DAILY_GOAL } from '@/data/tasbih';
 import { useTasbih, type Vibration } from '@/data/useTasbih';
 import { useEntitlement } from '@/premium/entitlement';
 import { FREE_BEADS } from '@/premium/features';
@@ -32,7 +32,6 @@ type Dhikr = (typeof DHIKR)[number];
 const NONE = 'none';
 const CHOICES = [{ id: NONE, title: 'None', sub: 'Your own dhikr' }, ...DHIKR];
 
-const DAILY_GOAL = 500;
 
 const MODES: { id: 'beads' | 'counter'; label: string; icon: IconName; colors: [string, string] }[] = [
   { id: 'beads', label: 'Beads', icon: 'dots-circle', colors: ['#BE185D', '#7C3AED'] },
@@ -203,7 +202,6 @@ export default function Tasbih() {
   usePresence('tasbih'); // counts you in the live numbers while this screen is open
   const t = useTasbih();
   const { markTasbih } = useDevotion();
-  const [today, setToday] = useState(340);
   const [settings, setSettings] = useState(false);
   const [editing, setEditing] = useState(false);
   const dhikr = t.dhikr === NONE ? null : DHIKR.find((d) => d.id === t.dhikr) ?? DHIKR[0];
@@ -221,7 +219,6 @@ export default function Tasbih() {
   const tap = () => {
     t.next();
     markTasbih();
-    setToday((n) => n + 1);
   };
 
   const top = (
@@ -362,10 +359,10 @@ export default function Tasbih() {
       <Card>
         <T v="labelXs" color={colors.textMuted}>Daily remembrance goal</T>
         <T v="headlineMd">
-          {today} <T v="bodyMd" color={colors.textMuted}>/ {DAILY_GOAL} daily remembrances</T>
+          {t.today} <T v="bodyMd" color={colors.textMuted}>/ {DAILY_GOAL} daily remembrances</T>
         </T>
-        <ProgressBar value={today / DAILY_GOAL} tone="mixed" />
-        <T v="bodySm" color={colors.textMuted}>{Math.round((today / DAILY_GOAL) * 100)}% of today’s goal</T>
+        <ProgressBar value={t.today / DAILY_GOAL} tone="mixed" />
+        <T v="bodySm" color={colors.textMuted}>{Math.min(100, Math.round((t.today / DAILY_GOAL) * 100))}% of today’s goal</T>
       </Card>
 
       <Card onPress={() => router.push('/goals')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

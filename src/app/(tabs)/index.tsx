@@ -11,7 +11,10 @@ import { Card, Chip, GhostButton, GoldButton, Icon, type IconName, IconButton, I
 import { PRAYERS } from '@/data/mock';
 import { usePrayers } from '@/data/PrayerContext';
 import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
-import { AZKAR } from '@/data/azkar';
+import { AZKAR, azkarForNow } from '@/data/azkar';
+import { DAILY_GOAL } from '@/data/tasbih';
+import { useAnalytics } from '@/data/useAnalytics';
+import { useTasbihCounts } from '@/data/useTasbih';
 import { useDevotion } from '@/data/DevotionContext';
 import { gateById } from '@/data/gates';
 import { useJannah } from '@/data/JannahContext';
@@ -199,23 +202,19 @@ function useNow(ms = 1000) {
 
 /** Next prayer by clock, using today's calculated times. */
 function nextPrayer(now: Date) {
-  for (const p of PRAYERS) {
-    const [h, m] = p.time.split(':').map(Number);
-    const t = new Date(now);
-    t.setHours(h, m, 0, 0);
-    if (t > now) return { prayer: p, at: t };
-  }
-  const [h, m] = PRAYERS[0].time.split(':').map(Number);
-  const t = new Date(now);
-  t.setDate(t.getDate() + 1);
-  t.setHours(h, m, 0, 0);
-  return { prayer: PRAYERS[0], at: t };
+  const times = [0, 1].flatMap((add) =>
+    PRAYERS.filter((p) => /^\d/.test(p.time)).map((prayer) => {
+      const [h, m] = prayer.time.split(':').map(Number);
+      return { prayer, at: new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, h, m) };
+    }),
+  );
+  return times.filter((x) => x.at > now).sort((a, b) => +a.at - +b.at)[0] ?? { prayer: PRAYERS[0], at: now };
 }
 
 export default function Home() {
   const name = useAccount((a) => a.name) ?? 'Traveler';
   const now = useNow();
-  const { states, fulfilled, active, markPrayed } = usePrayers();
+  const { clock, states, fulfilled, active, markPrayed } = usePrayers();
   const place = currentPlace(usePrayerSettings());
   const { hasAccess } = useEntitlement();
   const [mood, setMood] = useState<(typeof MOODS)[number]>('Neutral');
@@ -225,7 +224,9 @@ export default function Home() {
   const targetStats = targetGate ? jannah.stats(targetGate.id) : undefined;
   const lastSurah = devotion.lastRead ? surahByNumber(devotion.lastRead.surah) : null;
   const resumeVisible = useResumePillVisible();
-  const azkarNow = AZKAR.find((c) => c.id === (now.getHours() < 12 ? 'morning' : now.getHours() < 20 ? 'evening' : 'sleep'))!;
+  const azkarNow = AZKAR.find((c) => c.id === azkarForNow(clock))!;
+  const dhikrToday = useTasbihCounts().today;
+  const prayerStreak = useAnalytics(30).streak;
   const azkarNowProgress = devotion.categoryProgress(azkarNow.id);
 
   const today = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate()), [now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -513,8 +514,9 @@ export default function Home() {
       <Row gap={10}>
         {[
           { label: 'Prayers', value: fulfilled / 5, text: `${fulfilled}/5` },
-          { label: 'Dhikr', value: 340 / 500, text: '340' },
-          { label: 'Streak', value: 12 / 30, text: '12d' },
+          { label: 'Dhikr', value: Math.min(1, dhikrToday / DAILY_GOAL), text: dhikrToday.toLocaleString() },
+          // Days in a row with all five prayers logged.
+          { label: 'Prayer streak', value: Math.min(1, prayerStreak / 30), text: `${prayerStreak}d` },
         ].map((s) => (
           <Card key={s.label} style={{ flex: 1, alignItems: 'center', padding: 12 }}>
             <Ring value={s.value} size={74} stroke={7}>

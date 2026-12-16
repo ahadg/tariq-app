@@ -41,6 +41,18 @@ export function PremiumGate({ feature, subtitle, children }: { feature: FeatureI
   );
 }
 
+/** Shown in place of a community part (posts, members, messages) that needs Tariq+. */
+export function PlusWall({ what }: { what: string }) {
+  return (
+    <Card variant="gold" style={{ alignItems: 'center', gap: space.md, paddingVertical: space.lg }}>
+      <Icon name="lock-outline" size={28} color={colors.gold} />
+      <T v="headlineSm" style={{ textAlign: 'center' }}>{what} part of Tariq+</T>
+      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Join Tariq+ to share with the Ummah, find companions near you and message friends.</T>
+      <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('community')} />
+    </Card>
+  );
+}
+
 /**
  * Inline locked section for paid parts of an otherwise free screen.
  * With access, renders `children`; without, a compact teaser card.

@@ -132,6 +132,9 @@ type Actions = {
   replan: () => Promise<void>;
 };
 
+/** Any clock time can be reached: a correction past half a day comes round from the other side. */
+const wrapOffset = (m: number) => ((((Math.round(m) + 720) % 1440) + 1440) % 1440) - 720;
+
 const firstPlace: SavedPlace = { ...placeFromTimezone(), source: 'timezone' };
 
 export const usePrayerSettings = create<State & Actions>()(
@@ -154,7 +157,7 @@ export const usePrayerSettings = create<State & Actions>()(
         get().replan();
       },
       setOffset: (id, minutes) => {
-        set({ offsets: { ...get().offsets, [id]: Math.max(-30, Math.min(30, minutes)) } });
+        set({ offsets: { ...get().offsets, [id]: wrapOffset(minutes) } });
         get().replan();
       },
       setAlert: (id, kind) => {
@@ -189,16 +192,25 @@ export const currentPlace = (s: Pick<State, 'place'> = usePrayerSettings.getStat
 
 type Settings = Pick<State, 'place' | 'method' | 'asr' | 'highLat' | 'offsets'>;
 
-/** Today's times with the person's corrections, in minutes after midnight. */
+/**
+ * Today's times with the person's corrections, in minutes after midnight. They
+ * belong to this day even when they fall outside it: an Isha after midnight is
+ * more than 1440, and a Fajr moved to before midnight is below 0.
+ */
 export function timesFor(date: Date, s: Settings = usePrayerSettings.getState()): DayTimes {
   const p = currentPlace(s);
   const raw = computeTimes(date, p.lat, p.lng, { method: s.method, asr: s.asr, highLat: s.highLat, ramadan: toHijri(date).month === 9 });
+  // Far north in summer the calculated Isha itself can come after midnight.
+  if (raw.isha < raw.maghrib) raw.isha += 1440;
   const out = { ...raw };
   (Object.keys(out) as (keyof DayTimes)[]).forEach((k) => (out[k] = raw[k] + (s.offsets[k] ?? 0)));
   return out;
 }
 
 let sunrise = '06:18';
+let starts: DayTimes = { fajr: 288, sunrise: 378, dhuhr: 755, asr: 942, maghrib: 1104, isha: 1205 };
+/** Today's times in minutes, as from timesFor (see there for times outside the day). */
+export const dayStarts = () => starts;
 /** End of the Fajr window, today. */
 export const sunriseTime = () => sunrise;
 
@@ -211,7 +223,30 @@ export function applyTimes(date = new Date(), s: Settings = usePrayerSettings.ge
   const t = timesFor(date, s);
   for (const p of PRAYERS) p.time = minToHHMM(t[p.id]);
   sunrise = minToHHMM(t.sunrise);
+  starts = t;
   return t;
+}
+
+const ORDER: { id: PrayerId | 'sunrise'; name: string }[] = [
+  { id: 'fajr', name: 'Fajr' },
+  { id: 'sunrise', name: 'Sunrise' },
+  { id: 'dhuhr', name: 'Dhuhr' },
+  { id: 'asr', name: 'Asr' },
+  { id: 'maghrib', name: 'Maghrib' },
+  { id: 'isha', name: 'Isha' },
+];
+
+/** Pairs that corrections have put out of order, e.g. Asr at or after Maghrib. */
+export function crossedTimes(t: DayTimes): { early: string; earlyAt: number; late: string; lateAt: number }[] {
+  const out = [];
+  for (let i = 0; i < ORDER.length; i++) {
+    const a = ORDER[i];
+    const last = i === ORDER.length - 1;
+    const b = ORDER[(i + 1) % ORDER.length];
+    const bAt = t[b.id] + (last ? 1440 : 0);
+    if (t[a.id] >= bAt) out.push({ early: a.name, earlyAt: t[a.id], late: last ? 'the next Fajr' : b.name, lateAt: bAt });
+  }
+  return out;
 }
 
 /* ---------- Alerts ---------- */
@@ -232,18 +267,25 @@ async function ensureChannels(style: AdhanStyle) {
   await Notifications.setNotificationChannelAsync(adhanChannel(style.voice), {
     name: style.voice ? `Adhan · ${ADHAN_STYLES.find((x) => x.voice === style.voice)!.title}` : 'Adhan · gentle tone',
     importance: Notifications.AndroidImportance.MAX,
-    sound: style.voice ? `adhan_${style.voice}.m4a` : 'default',
+    ...(style.voice ? { sound: `adhan_${style.voice}.m4a` } : {}), // left out: the phone's own sound
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   }).catch(() => {});
-  await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, { name: 'Prayer time (no Adhan)', importance: Notifications.AndroidImportance.HIGH, sound: 'default' }).catch(() => {});
+  await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, { name: 'Prayer time (no Adhan)', importance: Notifications.AndroidImportance.HIGH }).catch(() => {});
 }
 
 export type PlannedAlert = { at: Date; prayer: Prayer; kind: Exclude<AlertKind, 'off'> };
 
+/**
+ * How many days of alerts to set ahead, so the Adhan keeps coming when Tariq isn't opened
+ * for a while. An iPhone keeps only the 64 soonest alerts of an app; Android has room for more.
+ */
+const DAYS_AHEAD = Platform.OS === 'ios' ? 7 : 14;
+
 /** Alerts for the next `days` days (pure, so it can be tested). */
-export function planPrayerAlerts(s: State, now = new Date(), days = 3): PlannedAlert[] {
+export function planPrayerAlerts(s: State, now = new Date(), days = DAYS_AHEAD): PlannedAlert[] {
   const out: PlannedAlert[] = [];
-  for (let d = 0; d < days; d++) {
+  // From yesterday, whose Isha can still be ahead just after midnight.
+  for (let d = -1; d < days; d++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
     const t = timesFor(day, s);
     for (const p of PRAYERS) {
@@ -269,10 +311,13 @@ export function alertContent(prayer: Prayer, kind: 'adhan' | 'notify', style: Ad
 }
 
 let planning = Promise.resolve();
+let asked = 0;
 
 function replan() {
+  const turn = ++asked;
   planning = planning
     .then(async () => {
+      if (turn !== asked) return; // more changes came in (e.g. tapping + quickly): the last one plans for all
       if (!canScheduleReminders) return;
       if (!usePrayerSettings.persist.hasHydrated()) await new Promise<void>((ok) => { const off = usePrayerSettings.persist.onFinishHydration(() => { off(); ok(); }); });
       const s = usePrayerSettings.getState();
@@ -313,6 +358,8 @@ export async function testAlert(prayer: PrayerId = 'fajr') {
   });
   return true;
 }
+
+export const replanPrayerAlerts = () => replan();
 
 export async function askPrayerAlertPermission() {
   if (!canScheduleReminders) return false;

@@ -25,7 +25,7 @@ export function useMyStreaks() {
   const t = useTahajjud();
   const d = useDevotion();
 
-  const quranToday = !!d.lastRead && new Date(d.lastRead.at).toDateString() === new Date().toDateString();
+  const quranToday = (d.quranDays ?? []).includes(dayKey());
   const tasbihToday = d.tasbihDay === new Date().toDateString();
   const azkarToday = Object.values(d.azkarCounts).some((n) => n > 0);
 

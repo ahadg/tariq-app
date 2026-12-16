@@ -71,8 +71,8 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
     const clock = prayerClock(now);
     const done = log[clock.dayKey] ?? [];
     const states = Object.fromEntries(
-      PRAYERS.map((p, i) => {
-        const state: PrayerState = done.includes(p.id) ? 'done' : p.id === clock.current?.id ? 'active' : i <= clock.startedIndex ? 'missed' : 'upcoming';
+      PRAYERS.map((p) => {
+        const state: PrayerState = done.includes(p.id) ? 'done' : p.id === clock.current?.id ? 'active' : clock.started.includes(p.id) ? 'missed' : 'upcoming';
         return [p.id, state];
       }),
     ) as Record<PrayerId, PrayerState>;

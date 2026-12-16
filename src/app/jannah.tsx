@@ -120,7 +120,7 @@ function GateDetail({ gate, locked, onOpenSettings }: { gate: JannahGate; locked
                   <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>{st.streak} day streak</T>
                 </Row>
               </Row>
-              <T v="bodySm" color={colors.textMuted}>{st.daysActive} days of striving · {st.totalDeeds} deeds logged</T>
+              <T v="bodySm" color={colors.textMuted}>{st.daysActive} {st.daysActive === 1 ? 'day' : 'days'} of striving · {st.totalDeeds} {st.totalDeeds === 1 ? 'deed' : 'deeds'} logged</T>
             </View>
           </Row>
 

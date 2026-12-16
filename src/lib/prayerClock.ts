@@ -1,18 +1,15 @@
 // Where "now" sits in the prayer day. Times come from PRAYERS, which
 // data/prayerSettings.ts fills with today's calculated times.
 import { PRAYERS, type Prayer } from '@/data/mock';
-import { sunriseTime } from '@/data/prayerSettings';
-
-const toMin = (t: string) => {
-  const [h, m] = t.split(':').map(Number);
-  return h * 60 + m;
-};
+import { dayStarts } from '@/data/prayerSettings';
 
 export type PrayerClock = {
   /** The prayer day runs Fajr to Fajr, so 2 AM still belongs to yesterday. */
   dayKey: string;
-  /** Index in PRAYERS of the latest prayer whose time has come. */
-  startedIndex: number;
+  /** The latest prayer whose time has come. */
+  latest: Prayer['id'];
+  /** Every prayer of this day whose time has come. */
+  started: Prayer['id'][];
   /** Prayer whose window is open now; none between sunrise and Dhuhr. */
   current?: Prayer;
   currentEndsIn: number;
@@ -24,27 +21,36 @@ export type PrayerClock = {
   isNight: boolean;
 };
 
+/**
+ * Prayers are taken in the order of their times, not of their names, so this still
+ * works when someone's corrections put one after another, or past midnight.
+ */
 export function prayerClock(now: Date): PrayerClock {
-  const starts = PRAYERS.map((p) => toMin(p.time));
-  const nextFajr = starts[0] + 1440;
+  const t = dayStarts();
   const clock = now.getHours() * 60 + now.getMinutes();
-  const beforeFajr = clock < starts[0];
-  const t = beforeFajr ? clock + 1440 : clock;
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (beforeFajr ? 1 : 0));
-
-  let i = 0;
-  while (i < starts.length - 1 && t >= starts[i + 1]) i++;
-  const end = i === 0 ? toMin(sunriseTime()) : (starts[i + 1] ?? nextFajr);
+  const events = [-1, 0, 1, 2]
+    .flatMap((day) => PRAYERS.map((prayer) => ({ day, prayer, at: t[prayer.id] + day * 1440 })))
+    .filter((e) => !Number.isNaN(e.at))
+    .sort((a, b) => a.at - b.at);
+  const past = events.filter((e) => e.at <= clock);
+  const day = past.length ? Math.max(...past.map((e) => e.day)) : 0;
+  const started = past.filter((e) => e.day === day);
+  const latest = started.at(-1) ?? events[0];
+  const next = events.find((e) => e.at > clock) ?? events[0];
+  // Fajr ends at sunrise; every other prayer when the next one begins.
+  const end = latest.prayer.id === 'fajr' && t.sunrise + day * 1440 > latest.at ? Math.min(t.sunrise + day * 1440, next.at) : next.at;
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day);
 
   return {
-    dayKey: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,
-    startedIndex: i,
-    current: t < end ? PRAYERS[i] : undefined,
-    currentEndsIn: Math.max(0, end - t),
-    elapsed: Math.min(1, (t - starts[i]) / (end - starts[i])),
-    next: PRAYERS[(i + 1) % PRAYERS.length],
-    nextIn: (starts[i + 1] ?? nextFajr) - t,
-    isNight: i === PRAYERS.length - 1,
+    dayKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    latest: latest.prayer.id,
+    started: started.map((e) => e.prayer.id),
+    current: clock < end ? latest.prayer : undefined,
+    currentEndsIn: Math.max(0, end - clock),
+    elapsed: Math.min(1, (clock - latest.at) / Math.max(1, end - latest.at)),
+    next: next.prayer,
+    nextIn: next.at - clock,
+    isNight: latest.prayer.id === 'isha',
   };
 }
 

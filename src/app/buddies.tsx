@@ -7,10 +7,11 @@ import { BuddySettingsSheet } from '@/components/BuddyStreaks';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Row, Screen, T } from '@/components/ui';
 import { STREAK_DEEDS, deedInfo, useBuddySettings, dayKey, type StreakDeed } from '@/data/buddyStreaks';
+import { PremiumGate } from '@/premium/PremiumGate';
 import { apiBase } from '@/server/api';
 import { useAccount } from '@/server/account';
 import { useServerBuddies, type ServerBuddy } from '@/server/buddies';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius } from '@/theme/tokens';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -210,7 +211,15 @@ function StartStreakCard({ preselect }: { preselect?: { id: string; name: string
   );
 }
 
-export default function Buddies() {
+export default function BuddiesScreen() {
+  return (
+    <PremiumGate feature="community" subtitle="Friend streaks">
+      <Buddies />
+    </PremiumGate>
+  );
+}
+
+function Buddies() {
   const { userId, name, signOut } = useAccount();
   const { buddies, loading, error, refresh, loadRequests } = useServerBuddies();
   // "Start a streak" on a member's page opens this screen with that friend picked.
@@ -249,7 +258,7 @@ export default function Buddies() {
           {error ? (
             <Card style={{ gap: 4, borderColor: colors.ember }}>
               <T v="bodySm" color={colors.ember}>{error}</T>
-              <T v="bodySm" color={colors.textFaint}>Server: {apiBase()}</T>
+              {__DEV__ ? <T v="bodySm" color={colors.textFaint}>Server: {apiBase()}</T> : null}
             </Card>
           ) : null}
           <StreakRequests />

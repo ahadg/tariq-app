@@ -34,10 +34,15 @@ type Stored = {
 const KEY = 'tariq.devotion.v1';
 const todayKey = () => new Date().toDateString();
 
+const withToday = (days: string[] = []) => {
+  const k = dayKey(new Date());
+  return days.includes(k) ? days : [...days, k].slice(-400);
+};
+
 const EMPTY: Stored = {
   lastRead: null, // no resume point until the reader actually opens an ayah
-  bookmarks: [{ surah: 18, ayah: 10, at: Date.now() }],
-  favoriteSurahs: [18, 36, 67],
+  bookmarks: [],
+  favoriteSurahs: [],
   plan: null,
   favoriteAzkar: [],
   reciter: DEFAULT_RECITER,
@@ -69,6 +74,8 @@ type Value = Stored & {
   categoryProgress: (categoryId: string) => { done: number; total: number };
   toggleFavoriteDhikr: (key: string) => void;
   markTasbih: () => void;
+  /** Today counts as a Quran day: some ayahs were read. */
+  markQuranDay: () => void;
   setReciter: (id: string) => void;
   markDownloaded: (reciter: string, surah: number, downloaded: boolean) => void;
 };
@@ -124,10 +131,7 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
       pagesPerDay,
       setLastRead: (surah, ayah) =>
         update((p) => {
-          const d = new Date();
-          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          const days = p.quranDays ?? [];
-          return { ...p, lastRead: { surah, ayah, at: Date.now() }, quranDays: days.includes(k) ? days : [...days, k].slice(-400) };
+          return { ...p, lastRead: { surah, ayah, at: Date.now() }, quranDays: withToday(p.quranDays) };
         }),
       toggleBookmark: (surah, ayah) =>
         update((p) => {
@@ -186,6 +190,9 @@ export function DevotionProvider({ children }: { children: ReactNode }) {
       },
       markTasbih: () => {
         if (s.tasbihDay !== todayKey()) update((p) => ({ ...p, tasbihDay: todayKey() }));
+      },
+      markQuranDay: () => {
+        if (!(s.quranDays ?? []).includes(dayKey(new Date()))) update((p) => ({ ...p, quranDays: withToday(p.quranDays) }));
       },
       setReciter: (id) => update((p) => ({ ...p, reciter: id })),
       markDownloaded: (r, n, on) =>

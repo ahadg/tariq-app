@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { AfterPrayerAzkar } from '@/components/AfterPrayerAzkar';
+import { OnTimeAlerts } from '@/components/OnTimeAlerts';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { TahajjudBanner } from '@/components/TahajjudBanner';
 import { AppHeader, Card, ClockTime, GoldButton, Icon, IconButton, ProgressBar, Row, Screen, T } from '@/components/ui';
@@ -120,6 +121,7 @@ export default function PrayerScreen() {
 
       {clock.isNight ? <TahajjudBanner /> : null}
       <FivePrayers />
+      <OnTimeAlerts />
 
       <AfterPrayerAzkar />
       {clock.isNight ? null : <TahajjudBanner />}

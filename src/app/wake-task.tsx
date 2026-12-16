@@ -415,7 +415,7 @@ export default function WakeTaskScreen() {
       <Stack.Screen options={{ gestureEnabled: preview }} />
       <LinearGradient colors={kind === 'fajr' ? ['#3B2A4F', '#141A33', '#05070F'] : ['#1E1B4B', '#0B1028', '#05070F']} style={{ position: 'absolute', inset: 0 }} />
       <Stars count={30} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24, paddingHorizontal: space.margin, gap: 18, flexGrow: 1 }}>
           <View style={{ alignItems: 'center', gap: 4 }}>
             <Icon name={kind === 'fajr' ? 'weather-sunset-up' : 'moon-waning-crescent'} size={34} color={GOLD} />

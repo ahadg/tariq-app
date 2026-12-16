@@ -2,7 +2,7 @@
 // header with an icon, title and close button. Children scroll.
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/tokens';
 import { Icon, type IconName, T } from './ui';
@@ -12,9 +12,10 @@ export function Sheet({ visible, onClose, icon, eyebrow, title, top, children }:
   const { height } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      {/* Keeps typing fields above the keyboard. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(3,6,12,0.6)' }]} />
-        <View style={{ maxHeight: height * 0.85, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: colors.goldStroke }}>
+        <View style={{ maxHeight: height * 0.85, flexShrink: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: colors.goldStroke }}>
           <LinearGradient colors={['#1A2A46', '#0E1729', colors.void]} locations={[0, 0.35, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ alignItems: 'center', paddingTop: 10 }}>
             <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: colors.glassStrokeStrong }} />
@@ -32,11 +33,11 @@ export function Sheet({ visible, onClose, icon, eyebrow, title, top, children }:
             </Pressable>
           </View>
           {top}
-          <ScrollView contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

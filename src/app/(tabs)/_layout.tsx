@@ -5,6 +5,7 @@ import { TabBarInset } from '@/components/tabBarInset';
 import { colors } from '@/theme/tokens';
 import { useAccount } from '@/server/account';
 import { useUnreadCount } from '@/server/unread';
+import { useEntitlement } from '@/premium/entitlement';
 import { useFriendRequests } from '@/server/people';
 import { useServerBuddies } from '@/server/buddies';
 import { useEffect } from 'react';
@@ -20,7 +21,9 @@ const TABS: { name: string; title: string; icon: TabIcon }[] = [
 const ICONS = Object.fromEntries(TABS.map((t) => [t.name, t.icon]));
 
 export default function TabsLayout() {
-  const signedIn = !!useAccount((a) => a.userId);
+  // Salam and streak requests are part of Tariq+.
+  const member = useEntitlement().hasAccess('community');
+  const signedIn = !!useAccount((a) => a.userId) && member;
   const unread = useUnreadCount();
   // Check for salam requests on launch and whenever the app comes back.
   useEffect(() => {

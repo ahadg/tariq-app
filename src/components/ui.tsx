@@ -3,7 +3,7 @@ import { useTabBarInset } from './tabBarInset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { fmtMinutes, fmtTime, useClockFormat } from '@/lib/timeFormat';
@@ -31,12 +31,18 @@ export function Screen({ children, scroll = true, padded = true, transparent = f
         />
       )}
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content, fill && { flexGrow: 1, paddingBottom: space.md + barInset }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
+        // Android draws behind the keyboard and does not shrink the screen by itself; iOS uses the insets below.
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={{ flex: 1 }}>
+          <ScrollView
+            // Typing fields stay above the keyboard, and buttons work on the first tap while it is open.
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[{ paddingTop: insets.top + 4, gap: space.md }, content, fill && { flexGrow: 1, paddingBottom: space.md + barInset }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <View style={[{ flex: 1, paddingTop: insets.top + 4 }, content]}>{children}</View>
       )}

@@ -6,9 +6,10 @@ import { AzkarSettingsSheet } from '@/components/AzkarSettings';
 import { ReminderTestCard } from '@/components/ReminderTestCard';
 import { REMINDER_SETS } from '@/data/azkarSettings';
 import { AppHeader, Card, Icon, IconButton, Pill, ProgressBar, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { AZKAR } from '@/data/azkar';
+import { AZKAR, azkarForNow } from '@/data/azkar';
 import { useAzkarSettings } from '@/data/azkarSettings';
 import { useDevotion } from '@/data/DevotionContext';
+import { usePrayers } from '@/data/PrayerContext';
 import { colors, fonts, radius } from '@/theme/tokens';
 import { fmtTime } from '@/lib/timeFormat';
 
@@ -16,8 +17,7 @@ export default function AzkarIndex() {
   const d = useDevotion();
   const settings = useAzkarSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const hour = new Date().getHours();
-  const suggested = hour < 12 ? 'morning' : hour < 20 ? 'evening' : 'sleep';
+  const suggested = azkarForNow(usePrayers().clock);
   const totals = AZKAR.reduce((a, c) => {
     const p = d.categoryProgress(c.id);
     return { done: a.done + p.done, total: a.total + p.total };

@@ -13,7 +13,7 @@ import { AppHeader, Card, Chip, GhostButton, GoldButton, Icon, IconButton, Pill,
 import { useDiscovery } from '@/data/discovery';
 import { INTERESTS, useSocial } from '@/data/social';
 import { usePublicStats } from '@/data/usePublicStats';
-import { openPaywall } from '@/premium/PremiumGate';
+import { PlusWall } from '@/premium/PremiumGate';
 import { useAccount } from '@/server/account';
 import {
   errText,
@@ -51,18 +51,6 @@ const REACTIONS: { id: ReactionKind; label: string; icon: Parameters<typeof Icon
 
 const openMember = (id: string) => router.push({ pathname: '/member/[id]', params: { id } });
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
-
-/** Shown when the server says this needs Tariq+. */
-function PlusWall({ what }: { what: string }) {
-  return (
-    <Card variant="gold" style={{ alignItems: 'center', gap: space.md, paddingVertical: space.lg }}>
-      <Icon name="lock-outline" size={28} color={colors.gold} />
-      <T v="headlineSm" style={{ textAlign: 'center' }}>{what} is part of Tariq+</T>
-      <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Join Tariq+ to share with the Ummah, find companions near you and message friends.</T>
-      <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('community')} />
-    </Card>
-  );
-}
 
 export default function Ummah() {
   const params = useLocalSearchParams<{ section?: Section }>();
@@ -113,7 +101,7 @@ function Feed() {
   useFocusEffect(useCallback(() => void load(), [load]));
   const postedToday = posts.some((p) => p.mine && isToday(p.createdAt));
 
-  if (needsPlus(error)) return <PlusWall what="Daily posts" />;
+  if (needsPlus(error)) return <PlusWall what="Daily posts are" />;
 
   const share = async () => {
     if (!text.trim()) return;
@@ -452,7 +440,7 @@ function Members() {
   const toggleMyInterest = (i: string) =>
     discovery.set({ interests: discovery.interests.includes(i) ? discovery.interests.filter((x) => x !== i) : [...discovery.interests, i].slice(0, 10) });
 
-  if (plusNeeded) return <PlusWall what="Finding members" />;
+  if (plusNeeded) return <PlusWall what="Finding members is" />;
 
   return (
     <>
@@ -562,7 +550,7 @@ function Members() {
                     {p.shares.tahajjud && p.stats.tahajjudStreak ? (
                       <Row gap={2}>
                         <Flame size={14} />
-                        <T v="labelMd">{p.stats.tahajjudStreak} nights</T>
+                        <T v="labelMd">{p.stats.tahajjudStreak} {p.stats.tahajjudStreak === 1 ? 'night' : 'nights'}</T>
                       </Row>
                     ) : null}
                     <SalamButton p={p} compact />

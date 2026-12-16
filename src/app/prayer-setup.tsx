@@ -9,13 +9,15 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdjustTimes, offsetLabel } from '@/components/AdjustTimes';
+import { OnTimeAlerts } from '@/components/OnTimeAlerts';
 import { PRAYER_ICONS } from '@/components/PrayerRow';
 import { Chip, ClockTime, GhostButton, GoldButton, Icon, type IconName, Row, T } from '@/components/ui';
 import { WakeTaskSettings } from '@/components/WakeTaskSettings';
 import { PRAYERS } from '@/data/mock';
 import { regionalDefaults } from '@/data/places';
 import { usePrayerSetup } from '@/data/prayerSetup';
-import { ADHAN_STYLES, ADHAN_VOICES, askPrayerAlertPermission, currentPlace, styleById, timesFor, usePrayerSettings, type AdhanStyleId, type PrayerId } from '@/data/prayerSettings';
+import { ADHAN_STYLES, ADHAN_VOICES, askPrayerAlertPermission, currentPlace, styleById, timesFor, usePrayerSettings, type AdhanStyleId } from '@/data/prayerSettings';
 import { taskOn, useTahajjud } from '@/data/TahajjudContext';
 import { lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { taskTitle, levelSummary } from '@/data/wakeTasks';
@@ -24,7 +26,7 @@ import { methodById } from '@/lib/prayerCalc';
 import { useEntitlement } from '@/premium/entitlement';
 import { openPaywall } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
-import { ALERT_OPTIONS, MethodSheet, PlaceSheet, Segmented, Stepper } from './prayer-settings';
+import { ALERT_OPTIONS, MethodSheet, PlaceSheet, Segmented } from './prayer-settings';
 import { fmtTime, useClockFormat } from '@/lib/timeFormat';
 
 type Step = 'welcome' | 'place' | 'method' | 'adjust' | 'adhan' | 'alarms' | 'wake' | 'done';
@@ -36,7 +38,7 @@ const HEADS: Record<Step, { eyebrow: string; title: string; sub: string }> = {
   welcome: { eyebrow: 'Prayer', title: 'Let’s set up your prayers', sub: 'A minute now, and your prayer times, Adhan and Fajr alarm are right for where you live.' },
   place: { eyebrow: 'Where you pray', title: 'Your location', sub: 'Prayer times follow the sun where you are. Your location stays on your phone.' },
   method: { eyebrow: 'Calculation', title: 'How times are worked out', sub: 'We picked what is usual where you live. Use what your local masjid follows.' },
-  adjust: { eyebrow: 'Match your masjid', title: 'Adjust the times', sub: 'If your masjid’s timetable is a minute or two different, move each time to match. Leave them at 0 if they already look right.' },
+  adjust: { eyebrow: 'Match your masjid', title: 'Adjust the times', sub: 'If your masjid’s timetable is different, move each time to match. Leave them at 0 if they already look right.' },
   adhan: { eyebrow: 'At prayer time', title: 'Adhan and alerts', sub: 'Choose the Adhan for each prayer, and the voice you’d like to hear.' },
   alarms: { eyebrow: 'Waking up', title: 'Fajr and Tahajjud alarms', sub: 'A real alarm, over the lock screen, so you don’t sleep through.' },
   wake: { eyebrow: 'Truly awake', title: 'A wake-up task', sub: 'Optional: the alarm only stops once you finish a small task, like typing a dua or shaking the phone.' },
@@ -302,36 +304,19 @@ export default function PrayerSetupScreen() {
             </Panel>
           </View>
         );
-      case 'adjust': {
-        const today = timesFor(new Date(), s);
-        const rows: { id: PrayerId | 'sunrise'; name: string; icon: IconName }[] = [
-          { id: 'fajr', name: 'Fajr', icon: PRAYER_ICONS.fajr },
-          { id: 'sunrise', name: 'Sunrise', icon: 'weather-sunny' },
-          ...PRAYERS.slice(1).map((p) => ({ id: p.id, name: p.name, icon: PRAYER_ICONS[p.id] })),
-        ];
-        const changed = Object.values(s.offsets).some(Boolean);
+      case 'adjust':
         return (
           <View style={{ gap: 12 }}>
             <Panel>
-              {rows.map((r) => (
-                <Row key={r.id} gap={10} style={{ paddingVertical: 4 }}>
-                  <Icon name={r.icon} size={18} color={r.id === 'sunrise' ? colors.textMuted : colors.gold} />
-                  <T v="bodyMd" color={r.id === 'sunrise' ? colors.textMuted : colors.text} style={{ flex: 1 }}>{r.name}</T>
-                  <ClockTime minutes={today[r.id]} v="headlineSm" style={{ fontSize: 16, minWidth: 70, textAlign: 'right' }} />
-                  <Stepper label={r.name} value={s.offsets[r.id]} onChange={(v) => s.setOffset(r.id, v)} />
-                </Row>
-              ))}
+              <AdjustTimes />
             </Panel>
-            {changed ? (
-              <GhostButton label="Clear adjustments" icon="restore" onPress={() => s.set({ offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 } })} />
-            ) : null}
-            <T v="bodySm" color={colors.textFaint}>Each tap moves a time by one minute, up to 30 either way. The Adhan, reminders and the Fajr alarm all follow the adjusted times.</T>
+            <T v="bodySm" color={colors.textFaint}>Each tap moves a time by one minute. Tap a time to set it exactly. The Adhan, reminders and the Fajr alarm all follow the adjusted times.</T>
           </View>
         );
-      }
       case 'adhan':
         return (
           <View style={{ gap: 12 }}>
+            <OnTimeAlerts />
             <Panel>
               {PRAYERS.map((p) => (
                 <Row key={p.id} gap={10}>
@@ -390,7 +375,7 @@ export default function PrayerSetupScreen() {
             </Panel>
             <Line icon="map-marker" label="Location" value={`${place.name}, ${place.country}`} onPress={() => go('place', -1)} />
             <Line icon="calculator-variant-outline" label="Method" value={`${method.name.split(/[,(]/)[0].trim()}${s.asr === 'hanafi' ? ' · Hanafi Asr' : ''}`} onPress={() => go('method', -1)} />
-            <Line icon="tune-vertical" label="Adjustments" value={Object.values(s.offsets).some(Boolean) ? (Object.entries(s.offsets) as [string, number][]).filter(([, v]) => v).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v > 0 ? '+' : ''}${v}`).join(' · ') : 'None, as calculated'} onPress={() => go('adjust', -1)} />
+            <Line icon="tune-vertical" label="Adjustments" value={Object.values(s.offsets).some(Boolean) ? (Object.entries(s.offsets) as [string, number][]).filter(([, v]) => v).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${offsetLabel(v)}`).join(' · ') : 'None, as calculated'} onPress={() => go('adjust', -1)} />
             <Line icon="bullhorn-outline" label="Adhan" value={`${styleById(s.style).title} · ${alerts ? `${alerts} of 5 prayers` : 'off'}`} onPress={() => go('adhan', -1)} />
             <Line icon="alarm" label="Alarms" value={alarms || 'Off'} onPress={() => go('alarms', -1)} />
             <Line icon="head-lightbulb-outline" label="Wake-up task" value={task === 'off' ? 'Off' : `${taskTitle(task)} · ${levelSummary(task, t.style.taskLevel ?? 1)}${withTask ? '' : ' (no alarm on)'}`} onPress={() => go('wake', -1)} />

@@ -8,6 +8,7 @@ import { usePrayers } from '@/data/PrayerContext';
 import { useTahajjud } from '@/data/TahajjudContext';
 import { BUDDY_MILESTONES } from '@/data/social';
 import { RISK_PRESETS, STREAK_DEEDS, dayKey, friendDidText, morningText, riskText, shareText, useBuddySettings, type StreakDeed } from '@/data/buddyStreaks';
+import { useEntitlement } from '@/premium/entitlement';
 import { useAccount } from '@/server/account';
 import { saveNotificationSettings, sendTestPush, useServerBuddies } from '@/server/buddies';
 import { useChat } from '@/server/chat';
@@ -41,7 +42,9 @@ export function BuddyStreakEngine() {
   const [celebrate, setCelebrate] = useState<{ name: string; milestone: (typeof BUDDY_MILESTONES)[number] } | null>(null);
   const userId = useAccount((a) => a.userId);
   const server = useServerBuddies();
-  const live = !!userId;
+  // The server keeps friends, streaks and chats to Tariq+, so a free account doesn't ask for them.
+  const plus = useEntitlement().hasAccess('community');
+  const live = !!userId && plus;
   const serverHasPrayer = server.buddies.some((b) => b.deeds.some((d) => d.deed === 'prayer'));
 
   // Your side counts by itself. Prayers wait for your OK when sharing is "ask first".
@@ -53,10 +56,14 @@ export function BuddyStreakEngine() {
     }
   }, [done.prayer, done.tahajjud, done.tasbih, done.quran, done.azkar, s.shareMode, s.prayerSharedOn, live, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Signed in: say hello (time zone, push token), load buddies, and keep them fresh.
+  // Signed in: say hello (time zone, Tariq+ status, push token).
+  useEffect(() => {
+    if (userId) useAccount.getState().hello();
+  }, [userId]);
+
+  // With Tariq+: load buddies and chats, and keep them fresh.
   useEffect(() => {
     if (!live) return server.clear();
-    useAccount.getState().hello();
     server.refresh();
     useChat.getState().loadChats(); // for the unread badge
     const app = AppState.addEventListener('change', (st) => {

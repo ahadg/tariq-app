@@ -142,3 +142,7 @@ export const AZKAR: AzkarCategory[] = [
 ];
 
 export const azkarCategory = (id: string) => AZKAR.find((c) => c.id === id);
+
+/** The set that fits the time of day, by the latest prayer that began. */
+const FOR_PRAYER: Record<string, string> = { fajr: 'morning', dhuhr: 'afterPrayer', asr: 'evening', maghrib: 'evening', isha: 'sleep' };
+export const azkarForNow = ({ latest }: { latest: string }) => FOR_PRAYER[latest] ?? 'morning';

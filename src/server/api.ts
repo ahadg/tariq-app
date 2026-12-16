@@ -48,7 +48,8 @@ let refreshing: Promise<Tokens | null> | null = null;
 async function refresh(t: Tokens): Promise<Tokens | null> {
   refreshing ??= (async () => {
     const res = await fetch(`${apiBase()}/v1/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: t.refreshToken }) }).catch(() => null);
-    if (!res) return t; // offline: keep the tokens and try later
+    // Offline, or the server is down or restarting: keep the tokens and try later.
+    if (!res || res.status === 429 || res.status >= 500) return t;
     if (!res.ok) {
       await saveTokens(null);
       onSignedOut?.();

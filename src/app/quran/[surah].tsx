@@ -121,7 +121,9 @@ export default function SurahReader() {
     if (prev == null) return;
     if (lastVisible > prev && lastVisible - prev <= 30) useQuranSetup.getState().markRead(n, prev, lastVisible);
     else if (lastVisible !== prev) useQuranSetup.getState().markRead(n, lastVisible);
-  }, [lastVisible, n]);
+    // Reading by scrolling keeps the Quran streak too, like tapping or listening does.
+    if (lastVisible !== prev) d.markQuranDay();
+  }, [lastVisible, n]); // eslint-disable-line react-hooks/exhaustive-deps
   // The last ayah that ends on screen above the khatam bar. Measured on screen after scrolling,
   // which is more reliable than FlatList's viewability (wrong on web for long Arabic rows).
   const rows = useRef(new Map<number, ComponentRef<typeof View>>());
