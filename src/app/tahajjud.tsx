@@ -575,7 +575,7 @@ function Community() {
             <T v="labelXs" color={colors.emeraldBright}>Awake now</T>
           </Row>
           <CountUp to={real.awakeNow} color={colors.emeraldBright} />
-          <T v="bodySm" color={colors.textMuted}>praying Tahajjud</T>
+          <T v="bodySm" color={colors.textMuted}>{real.awakeNow ? 'praying Tahajjud' : 'Be the first to rise'}</T>
         </Card>
         <Card style={{ flex: 1, gap: 4 }}>
           <Row gap={6}>
@@ -583,14 +583,14 @@ function Community() {
             <T v="labelXs" color="#FDE68A">Alarms tonight</T>
           </Row>
           <CountUp to={real.alarmsTonight} color="#FDE68A" />
-          <T v="bodySm" color={colors.textMuted}>set across the Ummah</T>
+          <T v="bodySm" color={colors.textMuted}>{real.alarmsTonight ? 'set across the Ummah' : 'None yet. Set yours'}</T>
         </Card>
       </Row>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="moon-waning-crescent" size={26} color="#FDE68A" />
         <View style={{ flex: 1 }}>
           <CountUp to={real.prayedLastNight} size={22} />
-          <T v="bodySm" color={colors.textMuted}>prayed Tahajjud last night</T>
+          <T v="bodySm" color={colors.textMuted}>{real.prayedLastNight ? 'prayed Tahajjud last night' : 'Nobody has logged Tahajjud for last night yet'}</T>
         </View>
       </Card>
 

@@ -31,7 +31,7 @@ const arc = (c: number, r: number, from: number, to: number) => {
 
 export const partOfDay = (min: number) => (min < 300 ? 'Night' : min < 420 ? 'Dawn' : min < 720 ? 'Morning' : min < 960 ? 'Afternoon' : min < 1140 ? 'Evening' : 'Night');
 
-export function TimeDial({ time, onChange, size = 300, minutes = 10, label }: { time: string; onChange: (t: string) => void; size?: number; /** reading length, drawn as an arc */ minutes?: number; label?: string }) {
+export function TimeDial({ time, onChange, size = 300, minutes, label }: { time: string; onChange: (t: string) => void; size?: number; /** reading length, drawn as an arc; left out, the dial only shows the time */ minutes?: number; label?: string }) {
   const c = size / 2;
   const R = c - 26; // ring radius
   const value = timeToMinutes(time);
@@ -66,16 +66,17 @@ export function TimeDial({ time, onChange, size = 300, minutes = 10, label }: { 
   }, [c]);
 
   const knob = polar(c, R, value);
+  const a11yStep = minutes == null ? SNAP : 15;
   const step = (d: number) => onChange(minutesToTime(value + d));
 
   return (
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={label ? `Reading time, ${label}` : 'Reading time'}
+      accessibilityLabel={minutes == null ? 'Time' : label ? `Reading time, ${label}` : 'Reading time'}
       accessibilityValue={{ text: fmtTime(time) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 15 : -15)}
+      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? a11yStep : -a11yStep)}
       style={{ width: size, height: size, alignSelf: 'center' }}
       {...pan.panHandlers}
     >
@@ -118,7 +119,7 @@ export function TimeDial({ time, onChange, size = 300, minutes = 10, label }: { 
           return <Circle key={p.id} cx={dot.x} cy={dot.y} r={3.5} fill={colors.emeraldBright} />;
         })}
         {/* The reading window */}
-        <Path d={arc(c, R, value, value + Math.max(10, minutes))} stroke={colors.goldBright} strokeWidth={22} strokeLinecap="round" fill="none" />
+        {minutes == null ? null : <Path d={arc(c, R, value, value + Math.max(10, minutes))} stroke={colors.goldBright} strokeWidth={22} strokeLinecap="round" fill="none" />}
         {/* Knob */}
         <Circle cx={knob.x} cy={knob.y} r={26} fill="url(#glow)" />
         <Circle cx={knob.x} cy={knob.y} r={15} fill={colors.goldBright} stroke="#FFFFFF" strokeWidth={3} />
@@ -129,7 +130,7 @@ export function TimeDial({ time, onChange, size = 300, minutes = 10, label }: { 
           <ClockTime v="displayHero" time={time} style={{ fontSize: 44, lineHeight: 52, textAlign: 'center' }} />
         </View>
         <T v="labelXs" color={colors.gold}>{label ?? partOfDay(value)}</T>
-        <T v="bodySm" color={colors.textMuted} style={{ marginTop: 2 }}>about {Math.max(1, minutes)} min</T>
+        {minutes == null ? null : <T v="bodySm" color={colors.textMuted} style={{ marginTop: 2 }}>about {Math.max(1, minutes)} min</T>}
       </View>
     </View>
   );

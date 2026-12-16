@@ -1,7 +1,7 @@
 // Tahajjud Station content: alarm sounds (Quran ayat about night prayer),
 // motivation from Quran & hadith.
 //
-// Community stats are placeholders until there is a backend. Hadith references
+// Community stats come from the server (server/tahajjud.ts). Hadith references
 // were compiled from well-known collections and should be reviewed by a scholar.
 import type { IconName } from '@/components/ui';
 import { PRAYERS } from './mock';

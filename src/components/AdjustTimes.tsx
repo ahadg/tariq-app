@@ -1,14 +1,14 @@
 // Corrections to today's prayer times, used in Prayer settings and in the setup:
 // a minute at a time with − and +, or any time at all by tapping the time itself.
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { PRAYERS } from '@/data/mock';
 import { crossedTimes, timesFor, usePrayerSettings, type PrayerId } from '@/data/prayerSettings';
 import { fmtMinutes, useClockFormat } from '@/lib/timeFormat';
-import { colors, fonts, radius } from '@/theme/tokens';
+import { colors, radius } from '@/theme/tokens';
 import { PRAYER_ICONS } from './PrayerRow';
-import { Sheet } from './Sheet';
-import { ClockTime, GhostButton, GoldButton, Icon, type IconName, Inset, Row, T } from './ui';
+import { TimeSheet } from './TimeSheet';
+import { ClockTime, GhostButton, Icon, type IconName, Inset, Row, T } from './ui';
 
 type TimeId = PrayerId | 'sunrise';
 const ROWS: { id: TimeId; name: string; icon: IconName }[] = [
@@ -17,7 +17,6 @@ const ROWS: { id: TimeId; name: string; icon: IconName }[] = [
   ...PRAYERS.slice(1).map((p) => ({ id: p.id, name: p.name, icon: PRAYER_ICONS[p.id] })),
 ];
 const NONE = { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "+45 min", "-1h 20m" */
 export function offsetLabel(m: number) {
@@ -44,61 +43,26 @@ function Stepper({ value, onChange, label }: { value: number; onChange: (v: numb
 /** Type the exact time for one prayer. */
 function ExactTime({ row, time, offset, onSave, onClose }: { row: (typeof ROWS)[number]; time: number; offset: number; onSave: (offset: number) => void; onClose: () => void }) {
   const h12 = useClockFormat((c) => c.h12);
-  const now = ((time % 1440) + 1440) % 1440;
-  const hour = Math.floor(now / 60);
-  const [h, setH] = useState(h12 ? String(hour % 12 || 12) : pad(hour));
-  const [m, setM] = useState(pad(now % 60));
-  const [pm, setPm] = useState(hour >= 12);
-
-  // Tapping a field clears it for typing, with the old value shown faintly. Left empty, the old value still counts.
-  const [before, setBefore] = useState({ hour: h, minutes: m });
-  const minutes = useRef<ComponentRef<typeof TextInput>>(null);
-  const hh = Number(h || before.hour);
-  const mm = Number(m || before.minutes);
-  const ok = mm < 60 && (h12 ? hh >= 1 && hh <= 12 : hh < 24);
-  const picked = h12 ? (hh % 12) * 60 + (pm ? 720 : 0) + mm : hh * 60 + mm;
-  const save = (next: number) => {
-    onSave(next);
-    onClose();
-  };
-  const field = (value: string, set: (v: string) => void, label: 'hour' | 'minutes') => (
-    <TextInput
-      ref={label === 'minutes' ? minutes : undefined}
-      accessibilityLabel={`${row.name} ${label}`}
-      value={value}
-      placeholder={before[label]}
-      placeholderTextColor={colors.textFaint}
-      onFocus={() => {
-        if (value) setBefore((x) => ({ ...x, [label]: value }));
-        set('');
-      }}
-      onBlur={() => {
-        if (!value) set(before[label]);
-      }}
-      onChangeText={(v) => {
-        const digits = v.replace(/\D/g, '').slice(0, 2);
-        set(digits);
-        if (label === 'hour' && digits.length === 2) minutes.current?.focus();
-      }}
-      keyboardType="number-pad"
-      maxLength={2}
-      style={{ width: 84, height: 72, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.goldStroke, backgroundColor: colors.recessed, color: colors.text, fontFamily: fonts.bold, fontSize: 34, textAlign: 'center', padding: 0 }}
-    />
-  );
   return (
-    <Sheet visible onClose={onClose} icon={row.icon} eyebrow="Set the time" title={row.name}>
-      <Row gap={10} style={{ justifyContent: 'center', paddingVertical: 12 }}>
-        {field(h, setH, 'hour')}
-        <T v="headlineLg">:</T>
-        {field(m, setM, 'minutes')}
-        {h12 ? <GhostButton label={pm ? 'PM' : 'AM'} tone="gold" onPress={() => setPm(!pm)} /> : null}
-      </Row>
-      <T v="bodySm" color={ok ? colors.textMuted : colors.sand} style={{ textAlign: 'center' }}>
-        {ok ? `Calculated: ${fmtMinutes(time - offset, h12)}. Your change is kept each day, so the time still moves with the sun.` : h12 ? 'Type an hour from 1 to 12 and minutes from 00 to 59.' : 'Type an hour from 0 to 23 and minutes from 00 to 59.'}
-      </T>
-      <GoldButton label={ok ? `Set ${row.name} to ${fmtMinutes(picked, h12)}` : 'Set time'} icon="check" disabled={!ok} onPress={() => save(offset + picked - time)} />
-      {offset ? <GhostButton label="Use the calculated time" icon="restore" onPress={() => save(0)} /> : null}
-    </Sheet>
+    <TimeSheet
+      title={row.name}
+      icon={row.icon}
+      time={((time % 1440) + 1440) % 1440}
+      note={`Calculated: ${fmtMinutes(time - offset, h12)}. Your change is kept each day, so the time still moves with the sun.`}
+      onSave={(picked) => onSave(offset + picked - time)}
+      onClose={onClose}
+    >
+      {offset ? (
+        <GhostButton
+          label="Use the calculated time"
+          icon="restore"
+          onPress={() => {
+            onSave(0);
+            onClose();
+          }}
+        />
+      ) : null}
+    </TimeSheet>
   );
 }
 

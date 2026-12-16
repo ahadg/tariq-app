@@ -1,8 +1,10 @@
 // Building blocks shared by the settings sheets (Azkar, Jannah).
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { colors, fonts, radius } from '@/theme/tokens';
+import { TimeSheet } from './TimeSheet';
 import { ClockTime, Icon, type IconName, T } from './ui';
 import { fmtTime } from '@/lib/timeFormat';
 
@@ -10,19 +12,11 @@ export function SheetLabel({ children }: { children: string }) {
   return <T v="labelXs" color={colors.gold} style={{ marginTop: 14, marginBottom: 2 }}>{children}</T>;
 }
 
-function StepButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.goldSoft : colors.glassStroke })}>
-      <Icon name={icon} size={14} color={colors.text} />
-    </Pressable>
-  );
-}
-
 export type TimePreset = { label: string; time: string };
 
-/** A reminder card: icon, title, switch, and when on, a compact − time + with quick picks. */
+/** A reminder card: icon, title, switch, and when on, the time (tap it for the clock) with quick picks. */
 export function ReminderCard({ title, icon, tint, enabled, time, presets, onToggle, onTime }: { title: string; icon: IconName; tint: [string, string]; enabled: boolean; time: string; presets: TimePreset[]; onToggle: (v: boolean) => void; onTime: (t: string) => void }) {
-  const shift = (delta: number) => onTime(minutesToTime(timeToMinutes(time) + delta));
+  const [picking, setPicking] = useState(false);
   return (
     <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: enabled ? `${tint[1]}88` : colors.glassStroke, backgroundColor: enabled ? 'rgba(16,27,49,0.85)' : colors.glass1, padding: 12, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -37,11 +31,10 @@ export function ReminderCard({ title, icon, tint, enabled, time, presets, onTogg
       </View>
       {enabled ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 3, borderRadius: radius.full, borderWidth: 1, borderColor: `${tint[1]}66`, backgroundColor: 'rgba(255,255,255,0.03)' }}>
-            <StepButton icon="minus" label="15 minutes earlier" onPress={() => shift(-15)} />
-            <ClockTime time={time} v="headlineSm" style={{ fontSize: 16, lineHeight: 20, minWidth: 64, textAlign: 'center' }} color={tint[0]} />
-            <StepButton icon="plus" label="15 minutes later" onPress={() => shift(15)} />
-          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${fmtTime(time)}, change the time`} hitSlop={6} onPress={() => setPicking(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, borderWidth: 1, borderColor: `${tint[1]}66`, backgroundColor: pressed ? colors.goldSoft : 'rgba(255,255,255,0.03)' })}>
+            <Icon name="clock-edit-outline" size={16} color={tint[0]} />
+            <ClockTime time={time} v="headlineSm" style={{ fontSize: 16, lineHeight: 20, textAlign: 'center' }} color={tint[0]} />
+          </Pressable>
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
             {presets.map((p) => {
               const on = p.time === time;
@@ -54,6 +47,7 @@ export function ReminderCard({ title, icon, tint, enabled, time, presets, onTogg
           </View>
         </View>
       ) : null}
+      {picking ? <TimeSheet dial title={title} icon={icon} time={timeToMinutes(time)} note="Drag the clock, or type the exact minute." onSave={(m) => onTime(minutesToTime(m))} onClose={() => setPicking(false)} /> : null}
     </View>
   );
 }

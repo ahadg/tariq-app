@@ -142,7 +142,7 @@ export default function Paywall() {
       <View style={{ alignItems: 'center', gap: space.sm }}>
         <LogoMark size={88} />
         <Pill label="Tariq+" tone="gold" icon="star-four-points" center />
-        <T v="headlineLg" style={{ textAlign: 'center' }}>Walk the full road to Jannah</T>
+        <T v="headlineLg" style={{ textAlign: 'center' }}>Go further with Tariq+</T>
         {feature && FEATURES[feature] ? (
           <T v="bodyMd" color={colors.textMuted} style={{ textAlign: 'center' }}>
             {FEATURES[feature].title} is part of Tariq+.
