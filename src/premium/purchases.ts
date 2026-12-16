@@ -6,7 +6,7 @@
 //   EXPO_PUBLIC_REVENUECAT_IOS_KEY, EXPO_PUBLIC_REVENUECAT_ANDROID_KEY
 // Without a key nothing can be bought, and nothing is unlocked either.
 import { useEffect } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 import { onSignOut, useAccount } from '@/server/account';
 import { api } from '@/server/api';
@@ -17,13 +17,17 @@ const KEY = Platform.select({
   android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
 });
 /** The entitlement's identifier in RevenueCat. The server's PLUS_ENTITLEMENT_ID must be the same. */
-const ENTITLEMENT = 'plus';
+const ENTITLEMENT = 'tariq_pro';
 
 // Loaded only when there is a key, so a build without the native module still runs.
 const sdk = () => require('react-native-purchases') as typeof import('react-native-purchases');
 const rc = () => sdk().default;
 
-export const purchasesReady = () => !!KEY;
+/** False in an app that was built before RevenueCat was added, or in another app running this code. */
+const inThisBuild = () => !!NativeModules.RNPurchases;
+
+/** Nothing below touches RevenueCat unless this is true. */
+export const purchasesReady = () => !!KEY && inThisBuild();
 
 export type Plan = {
   id: string;
@@ -42,8 +46,10 @@ export type Plan = {
 
 /* ---------- who is signed in ---------- */
 
-let started: Promise<void> | null = null;
+let started = false;
+/** The account RevenueCat really knows about; set only once configure or logIn worked. */
 let currentUser: string | null = null;
+let queue: Promise<unknown> = Promise.resolve();
 
 function take(info: CustomerInfo) {
   const e = info.entitlements.active[ENTITLEMENT];
@@ -51,21 +57,31 @@ function take(info: CustomerInfo) {
   return !!e;
 }
 
-/** Tells RevenueCat which Tariq account this is, so the server can match its purchases. */
-async function identify(userId: string) {
-  if (!started) {
+/** Tells RevenueCat which Tariq account this is, so the server can match its purchases. One at a time, in order. */
+function identify(userId: string) {
+  const run = queue.then(async () => {
+    if (currentUser === userId || useAccount.getState().userId !== userId) return;
+    if (!started) {
+      rc().configure({ apiKey: KEY!, appUserID: userId });
+      rc().addCustomerInfoUpdateListener((info) => {
+        if (currentUser) take(info);
+      });
+      started = true;
+    } else {
+      await rc().logIn(userId);
+    }
     currentUser = userId;
-    rc().configure({ apiKey: KEY!, appUserID: userId });
-    rc().addCustomerInfoUpdateListener((info) => {
-      if (currentUser) take(info);
-    });
-    started = Promise.resolve();
-  } else if (currentUser !== userId) {
-    currentUser = userId;
-    await rc().logIn(userId);
-  }
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function sync(userId: string) {
+  await identify(userId);
+  const info = await rc().getCustomerInfo();
+  if (currentUser !== userId) return; // signed out meanwhile
   // The store says yes but our server doesn't know yet (e.g. a missed webhook): have it look.
-  if (take(await rc().getCustomerInfo()) && !useEntitlementStore.getState().server?.active) await tellServer();
+  if (take(info) && !useEntitlementStore.getState().server?.active) await tellServer();
 }
 
 /** The server asks RevenueCat itself, so Tariq+ works at once and can't be faked from the app. */
@@ -80,21 +96,22 @@ async function tellServer() {
 export function usePurchasesSync() {
   const userId = useAccount((a) => a.userId);
   useEffect(() => {
-    if (userId && purchasesReady()) identify(userId).catch(() => {});
+    if (userId && purchasesReady()) sync(userId).catch((e) => __DEV__ && console.warn('Tariq+ purchases:', e));
   }, [userId]);
 }
 
 onSignOut.push(() => {
   currentUser = null;
   useEntitlementStore.getState().clear();
-  if (started) rc().logOut().catch(() => {});
+  queue = queue.then(() => (started ? rc().logOut() : undefined)).catch(() => {});
 });
 
 async function ensure() {
+  if (__DEV__ && KEY && !inThisBuild()) throw new Error('This app was built without RevenueCat. Close it, then run “npx expo run:ios” (or run:android) in tariq-app and open Tariq.');
   if (!purchasesReady()) throw new Error('Subscriptions aren’t available in this version of the app yet.');
   const userId = useAccount.getState().userId;
   if (!userId) throw new Error('Sign in first.');
-  if (currentUser !== userId) await identify(userId);
+  await identify(userId);
 }
 
 /* ---------- plans ---------- */

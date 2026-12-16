@@ -40,7 +40,7 @@ These were not converted: the iOS widget, StandBy and Dynamic Island galleries n
 
 - `src/premium/features.ts` is the single map that marks each feature as `free` or `premium`.
 - `src/premium/entitlement.ts` keeps who has Tariq+ (from our server and from the store) on the device and exposes `hasAccess(feature)`.
-- `src/premium/purchases.ts` sells Tariq+ through the App Store and Google Play with RevenueCat. Set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK keys). The entitlement must be called `plus`; plans, prices and the free trial come from the current offering. Without a key nothing can be bought or unlocked.
+- `src/premium/purchases.ts` sells Tariq+ through the App Store and Google Play with RevenueCat. Set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (public SDK keys). The entitlement in RevenueCat is `tariq_pro`; plans, prices and the free trial come from the current offering. Without a key nothing can be bought or unlocked.
 - The paywall links to `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_TERMS_URL` (Apple's standard terms on iPhone if unset).
 - `src/premium/PremiumGate.tsx` provides three pieces:
   - `<PremiumGate feature>` wraps a whole paid screen.

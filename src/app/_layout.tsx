@@ -1,4 +1,5 @@
 import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AlarmLaunch } from '@/components/AlarmLaunch';
 import { AnimatedSplash, SPLASH_BG } from '@/components/AnimatedSplash';
 import { NotoSerif_400Regular, NotoSerif_400Regular_Italic } from '@expo-google-fonts/noto-serif';
@@ -31,7 +32,7 @@ import { useOnboarding } from '@/data/onboarding';
 import { ModerationSheet } from '@/components/ModerationSheet';
 import { WidgetUpdater } from '@/widgets/WidgetUpdater';
 
-// Keep the native splash up until the animated intro has drawn its first frame (it hides it then).
+// Keep the native splash up until the app, or on the first launch the animated intro, can be shown.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Opening a reminder or alarm takes you to its screen (e.g. /azkar/morning, /tahajjud).
@@ -67,6 +68,40 @@ function useHydrated(store: { persist: { hasHydrated: () => boolean; onFinishHyd
   return ready;
 }
 
+/** The animated intro plays on the first launch only, ever. `null` while the phone is still being asked. */
+const INTRO_KEY = 'tariq.introSeen.v1';
+function useIntro() {
+  const [seen, setSeen] = useState<boolean | null>(null);
+  const [shown, setShown] = useState(false); // the first screen is drawn
+  useEffect(() => {
+    AsyncStorage.getItem(INTRO_KEY).then((v) => setSeen(v === '1')).catch(() => setSeen(true));
+    // Safety net: never leave the native splash stuck.
+    const id = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 4000);
+    return () => clearTimeout(id);
+  }, []);
+  // Later launches: the native splash opens straight into the app.
+  useEffect(() => {
+    if (seen && shown) SplashScreen.hideAsync().catch(() => {});
+  }, [seen, shown]);
+  const onShown = useCallback(() => setShown(true), []);
+  const finish = useCallback(() => {
+    AsyncStorage.setItem(INTRO_KEY, '1').catch(() => {});
+    setSeen(true);
+  }, []);
+  return { seen, finish, onShown };
+}
+
+/** Sits next to the navigator and reports once the first screen has been drawn, so the splash never opens onto an empty view. */
+function FirstFrame({ onShown }: { onShown: () => void }) {
+  useEffect(() => {
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(onShown);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [onShown]);
+  return null;
+}
+
 export default function RootLayout() {
   const [loaded] = useFonts({
     PlusJakartaSans_400Regular,
@@ -85,13 +120,12 @@ export default function RootLayout() {
   useNotificationRoutes(loaded && signedIn);
 
   const ready = loaded && accountReady && onboardingReady;
-  const [showIntro, setShowIntro] = useState(true);
-  const hideIntro = useCallback(() => setShowIntro(false), []);
+  const intro = useIntro();
 
   return (
-    <View style={{ flex: 1, backgroundColor: showIntro ? SPLASH_BG : colors.void }}>
-      {ready ? <AppTree signedIn={signedIn} seenOnboarding={seenOnboarding} /> : null}
-      {showIntro ? <AnimatedSplash ready={ready} onDone={hideIntro} /> : null}
+    <View style={{ flex: 1, backgroundColor: intro.seen && ready ? colors.void : SPLASH_BG }}>
+      {ready ? <AppTree signedIn={signedIn} seenOnboarding={seenOnboarding} onShown={intro.onShown} /> : null}
+      {intro.seen === false ? <AnimatedSplash ready={ready} onDone={intro.finish} /> : null}
     </View>
   );
 }
@@ -102,7 +136,7 @@ function PurchasesSync() {
   return null;
 }
 
-function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboarding: boolean }) {
+function AppTree({ signedIn, seenOnboarding, onShown }: { signedIn: boolean; seenOnboarding: boolean; onShown: () => void }) {
   return (
     <SafeAreaProvider>
        <PrayerProvider>
@@ -166,6 +200,7 @@ function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboardi
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
         </Stack>
+        <FirstFrame onShown={onShown} />
        </TahajjudProvider>
        </JannahProvider>
        </DevotionProvider>
