@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp" android:background="@drawable/home_widget_bg">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ayah of the day · Ash-Sharh 94:6" android:textSize="11sp" android:textColor="@color/home_widget_accent" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Lo! with hardship goeth ease;" android:textSize="11sp" android:textColor="@color/home_widget_soft" />
+</LinearLayout>

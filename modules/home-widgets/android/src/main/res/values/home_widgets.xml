@@ -1,0 +1,17 @@
+<resources>
+  <string name="prayer_widget_title">Next prayer</string>
+  <string name="prayer_widget_about">Time left to the next prayer, and today’s five.</string>
+  <string name="today_widget_title">Today’s prayers</string>
+  <string name="today_widget_about">The prayers you have logged today and your days in a row.</string>
+  <string name="buddy_widget_title">Buddy streaks</string>
+  <string name="buddy_widget_about">The streaks you keep with friends, and whose part is open.</string>
+  <string name="ayah_widget_title">Ayah of the day</string>
+  <string name="ayah_widget_about">A short ayah each day, in Arabic and English.</string>
+  <color name="home_widget_accent">#F5C869</color>
+  <color name="home_widget_text">#F8FAFC</color>
+  <color name="home_widget_soft">#A7B0C4</color>
+  <color name="home_widget_done">#4EDEA3</color>
+  <color name="home_widget_track">#33FFFFFF</color>
+  <color name="home_widget_top">#16294D</color>
+  <color name="home_widget_bottom">#070B16</color>
+</resources>

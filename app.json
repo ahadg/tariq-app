@@ -9,6 +9,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tariq.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSAlarmKitUsageDescription": "Tariq uses alarms to wake you gently for Tahajjud at the time you choose.",
         "NSLocationWhenInUseUsageDescription": "Tariq uses your location to calculate prayer times and the Qibla direction for where you are."
@@ -24,10 +27,14 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.tariq.app",
       "permissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -37,7 +44,13 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Tariq only plays audio, such as recitations and the Adhan. It does not record you.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -47,17 +60,13 @@
         }
       ],
       [
-        "expo-notifications",
+        "./plugins/with-adhan-sounds",
         {
-          "sounds": [
-            "./assets/adhan/adhan_madinah.caf",
-            "./assets/adhan/adhan_classic.caf",
-            "./assets/adhan/adhan_short.caf",
-            "./assets/adhan/adhan_shia.caf",
-            "./assets/adhan/adhan_madinah.m4a",
-            "./assets/adhan/adhan_classic.m4a",
-            "./assets/adhan/adhan_short.m4a",
-            "./assets/adhan/adhan_shia.m4a"
+          "voices": [
+            "madinah",
+            "classic",
+            "short",
+            "shia"
           ]
         }
       ],
@@ -71,7 +80,18 @@
         }
       ],
       "expo-asset",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Tariq keeps your sign-in in this phone’s secure storage, which Face ID can protect."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Tariq uses motion for the shake-to-wake task that turns off your Tahajjud alarm."
+        }
+      ],
       [
         "expo-location",
         {
@@ -80,6 +100,66 @@
           "locationAlwaysPermission": false,
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.tariq.app",
+          "widgets": [
+            {
+              "name": "PrayerWidget",
+              "displayName": "Next prayer",
+              "description": "Time left to the next prayer, and today’s five.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ]
+              },
+              "android": null
+            },
+            {
+              "name": "TodayWidget",
+              "displayName": "Today’s prayers",
+              "description": "The prayers you have logged today and your days in a row.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryCircular"
+                ]
+              },
+              "android": null
+            },
+            {
+              "name": "BuddyWidget",
+              "displayName": "Buddy streaks",
+              "description": "The streaks you keep with friends, and whose part is open.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ]
+              },
+              "android": null
+            },
+            {
+              "name": "AyahWidget",
+              "displayName": "Ayah of the day",
+              "description": "A short ayah each day, in Arabic and English.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "android": null
+            }
+          ]
         }
       ]
     ],

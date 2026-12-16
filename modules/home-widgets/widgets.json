@@ -1,0 +1,73 @@
+{
+  "colors": {
+    "accent": "#F5C869",
+    "text": "#F8FAFC",
+    "soft": "#A7B0C4",
+    "done": "#4EDEA3",
+    "track": "#33FFFFFF",
+    "top": "#16294D",
+    "bottom": "#070B16"
+  },
+  "widgets": [
+    {
+      "name": "PrayerWidget",
+      "title": "Next prayer",
+      "about": "Time left to the next prayer, and today’s five.",
+      "cells": [
+        4,
+        2
+      ],
+      "preview": [
+        "Next prayer",
+        "Asr",
+        "1:12:45",
+        "Fajr · Dhuhr · Asr · Maghrib · Isha"
+      ]
+    },
+    {
+      "name": "TodayWidget",
+      "title": "Today’s prayers",
+      "about": "The prayers you have logged today and your days in a row.",
+      "cells": [
+        2,
+        2
+      ],
+      "preview": [
+        "Today’s prayers",
+        "2 still to log",
+        "3 of 5",
+        "6 days in a row"
+      ]
+    },
+    {
+      "name": "BuddyWidget",
+      "title": "Buddy streaks",
+      "about": "The streaks you keep with friends, and whose part is open.",
+      "cells": [
+        4,
+        2
+      ],
+      "preview": [
+        "Buddy streaks",
+        "You and a friend",
+        "12 days",
+        "Your part is done today"
+      ]
+    },
+    {
+      "name": "AyahWidget",
+      "title": "Ayah of the day",
+      "about": "A short ayah each day, in Arabic and English.",
+      "cells": [
+        4,
+        2
+      ],
+      "preview": [
+        "Ayah of the day · Ash-Sharh 94:6",
+        "",
+        "",
+        "Lo! with hardship goeth ease;"
+      ]
+    }
+  ]
+}

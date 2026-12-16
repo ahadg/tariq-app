@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp" android:background="@drawable/home_widget_bg">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Buddy streaks" android:textSize="11sp" android:textColor="@color/home_widget_accent" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="You and a friend" android:textSize="16sp" android:textColor="@color/home_widget_text" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="12 days" android:textSize="24sp" android:textColor="@color/home_widget_text" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Your part is done today" android:textSize="11sp" android:textColor="@color/home_widget_soft" />
+</LinearLayout>

@@ -27,6 +27,7 @@ import { GoalReminderPlanner } from '@/components/GoalSettings';
 import { BuddyStreakEngine } from '@/components/BuddyStreaks';
 import { useAccount } from '@/server/account';
 import { useOnboarding } from '@/data/onboarding';
+import { WidgetUpdater } from '@/widgets/WidgetUpdater';
 
 // Keep the native splash up until the animated intro has drawn its first frame (it hides it then).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -106,6 +107,7 @@ function AppTree({ signedIn, seenOnboarding }: { signedIn: boolean; seenOnboardi
             <AlarmLaunch />
             <GoalReminderPlanner />
             <BuddyStreakEngine />
+            <WidgetUpdater />
           </>
         ) : null}
         <StatusBar style="light" />

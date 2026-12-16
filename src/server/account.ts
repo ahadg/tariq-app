@@ -46,6 +46,8 @@ type Actions = {
   /** Back to the default avatar. */
   removeAvatar: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Deletes the account and everything the server keeps for it, then signs out. */
+  deleteAccount: () => Promise<void>;
   /** On every launch: time zone (and name) to the server, and this phone's push token. */
   hello: () => Promise<void>;
 };
@@ -137,6 +139,13 @@ export const useAccount = create<State & Actions>()(
           const push = get().pushToken;
           if (push) await api(`/me/devices/${encodeURIComponent(push)}`, { method: 'DELETE' }).catch(() => {});
           if (t) await api('/auth/logout', { method: 'POST', auth: false, body: { refreshToken: t.refreshToken } }).catch(() => {});
+          await saveTokens(null);
+          set({ userId: null, name: null, pushToken: null, method: null, plus: null, avatarUrl: null });
+          onSignOut.forEach((fn) => fn());
+        },
+        deleteAccount: async () => {
+          await api('/me', { method: 'DELETE' });
+          // The account, its sessions and push tokens are already gone on the server.
           await saveTokens(null);
           set({ userId: null, name: null, pushToken: null, method: null, plus: null, avatarUrl: null });
           onSignOut.forEach((fn) => fn());

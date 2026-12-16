@@ -161,13 +161,18 @@ export default function SignIn() {
         <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Sign in or create your account to begin. Once you’re in, the app keeps working offline.</T>
       </View>
       <EmailForm startMode={mode === 'signup' ? 'signup' : 'signin'} />
-      <Row gap={10} style={{ paddingVertical: 4 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: colors.glassStroke }} />
-        <T v="labelMd" color={colors.textFaint}>or</T>
-        <View style={{ flex: 1, height: 1, backgroundColor: colors.glassStroke }} />
-      </Row>
-      {Platform.OS === 'ios' ? <ProviderButton icon="apple" label="Continue with Apple" soon /> : null}
-      <ProviderButton icon="google" label="Continue with Google" soon />
+      {/* Apple and Google aren't switched on yet. Store reviewers reject "coming soon" buttons, so only development builds show them. */}
+      {__DEV__ ? (
+        <>
+          <Row gap={10} style={{ paddingVertical: 4 }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.glassStroke }} />
+            <T v="labelMd" color={colors.textFaint}>or</T>
+            <View style={{ flex: 1, height: 1, backgroundColor: colors.glassStroke }} />
+          </Row>
+          {Platform.OS === 'ios' ? <ProviderButton icon="apple" label="Continue with Apple" soon /> : null}
+          <ProviderButton icon="google" label="Continue with Google" soon />
+        </>
+      ) : null}
       {__DEV__ ? <TestLogin /> : null}
     </Screen>
   );

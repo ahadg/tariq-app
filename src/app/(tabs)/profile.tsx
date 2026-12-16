@@ -1,5 +1,6 @@
 // Profile · "Spiritual Ledger" (basic stats & settings free; analytics are Tariq+).
 // The Qada ledger moved to its own screen, opened from Home's quick actions.
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
@@ -30,7 +31,7 @@ const SHARE_OPTIONS: { key: ShareKey; label: string; icon: IconName; color: stri
 
 /** Who is signed in, with their picture. Signing out goes back to the sign-in screen. */
 function AccountCard() {
-  const { userId, name, method, plus, avatarUrl, signOut, removeAvatar } = useAccount();
+  const { userId, name, method, plus, avatarUrl, signOut, deleteAccount, removeAvatar } = useAccount();
   const [busy, setBusy] = useState(false);
   const fail = (e: unknown) => Alert.alert('Could not update your picture', e instanceof Error ? e.message : String(e));
   const changePhoto = async () => {
@@ -42,6 +43,23 @@ function AccountCard() {
     } finally {
       setBusy(false);
     }
+  };
+  const [deleting, setDeleting] = useState(false);
+  const deleteNow = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+    } catch (e) {
+      setDeleting(false);
+      Alert.alert('Could not delete your account', e instanceof Error ? e.message : String(e));
+    }
+  };
+  const confirmDelete = () => {
+    if (deleting) return;
+    Alert.alert('Delete your account?', 'Your account, friends, posts, messages and cloud data are deleted for good. This can’t be undone. A store subscription has to be cancelled in the App Store or Google Play. What is saved on this phone stays until you remove the app.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete account', style: 'destructive', onPress: deleteNow },
+    ]);
   };
   const resetPhoto = () =>
     Alert.alert('Remove your picture?', 'You will get your default Tariq pattern back.', [
@@ -72,6 +90,7 @@ function AccountCard() {
         </Row>
       ) : null}
       <GhostButton label="Sign out" icon="logout" onPress={() => signOut()} />
+      <GhostButton label={deleting ? 'Deleting…' : 'Delete account'} icon="trash-can-outline" tone="ember" onPress={confirmDelete} />
     </Card>
   );
 }
@@ -279,7 +298,7 @@ export default function Profile() {
       </Card>
 
       <GhostButton label="Open my companions (Suhbah)" icon="account-group-outline" onPress={() => router.push('/suhbah')} />
-      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>Tariq v0.1 · Crafted for Sakinah</T>
+      <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>Tariq v{Constants.expoConfig?.version ?? '1.0.0'} · Crafted for Sakinah</T>
     </Screen>
   );
 }

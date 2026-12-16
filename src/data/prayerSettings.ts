@@ -41,15 +41,16 @@ export type AdhanStyle = {
 
 /**
  * Recordings, all freely licensed on Wikimedia Commons (credits in assets/adhan/CREDITS.md).
- * `full` plays in the app (HE-AAC, about 4 KB a second); `short` is the first
- * phrases as an iPhone notification sound, which iOS caps at 30 seconds. On
- * Android the full recording is the notification sound (res/raw/adhan_*.m4a).
+ * `full` plays in the app (HE-AAC, about 4 KB a second). The notification sounds
+ * are added by plugins/with-adhan-sounds: on iPhone the first phrases (adhan_*.caf,
+ * as iOS caps them at 30 seconds), on Android the full recording in res/raw. Don't
+ * require() the .caf files here: next to the .m4a ones they stop Android release builds.
  */
-export const ADHAN_VOICES: Record<AdhanVoice, { full: number; short: number; credit: string }> = {
-  madinah: { full: require('../../assets/adhan/adhan_madinah.m4a'), short: require('../../assets/adhan/adhan_madinah.caf'), credit: 'Recorded at Al-Masjid an-Nabawi by ejaz215 (Freesound), CC BY 3.0' },
-  classic: { full: require('../../assets/adhan/adhan_classic.m4a'), short: require('../../assets/adhan/adhan_classic.caf'), credit: '“Beautiful adhan” by Adam-synagda, CC0 (public domain)' },
-  short: { full: require('../../assets/adhan/adhan_short.m4a'), short: require('../../assets/adhan/adhan_short.caf'), credit: 'Aaqib Azeez, shared by Atcovi, CC0 (public domain)' },
-  shia: { full: require('../../assets/adhan/adhan_shia.m4a'), short: require('../../assets/adhan/adhan_shia.caf'), credit: 'Saeed Hatamzadeh-Varmazyar, in dastgah Mahur, CC BY-SA 4.0' },
+export const ADHAN_VOICES: Record<AdhanVoice, { full: number; credit: string }> = {
+  madinah: { full: require('../../assets/adhan/adhan_madinah.m4a'), credit: 'Recorded at Al-Masjid an-Nabawi by ejaz215 (Freesound), CC BY 3.0' },
+  classic: { full: require('../../assets/adhan/adhan_classic.m4a'), credit: '“Beautiful adhan” by Adam-synagda, CC0 (public domain)' },
+  short: { full: require('../../assets/adhan/adhan_short.m4a'), credit: 'Aaqib Azeez, shared by Atcovi, CC0 (public domain)' },
+  shia: { full: require('../../assets/adhan/adhan_shia.m4a'), credit: 'Saeed Hatamzadeh-Varmazyar, in dastgah Mahur, CC BY-SA 4.0' },
 };
 
 export const ADHAN_STYLES: AdhanStyle[] = [
