@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AppState } from 'react-native';
 import { dueDeeds } from './gateSchedule';
 import { GATES_OF_JANNAH, gateById } from './gates';
+import { useHijriSetting } from './hijriSetting';
 import { useJannahSettings } from './jannahSettings';
 
 const buzz = (fn: () => Promise<void>) => {
@@ -54,7 +55,7 @@ export function JannahProvider({ children }: { children: ReactNode }) {
   // Reminders follow what is due and already done: re-plan when either changes.
   const rem = useJannahSettings((x) => x.reminders);
   const sound = useJannahSettings((x) => x.reminderSound);
-  const offset = useJannahSettings((x) => x.hijriOffset);
+  const offset = useHijriSetting((x) => x.offset);
   const remKey = JSON.stringify(Object.entries(rem).map(([k, v]) => [k, v.enabled, v.time]));
   useEffect(() => {
     if (!loaded) return;

@@ -14,9 +14,12 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { contentSound, soundChannel } from '@/lib/reminderSound';
+import { useNotificationSound } from '@/data/notificationSound';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
 import { computeTimes, minToHHMM, type AsrSchool, type DayTimes, type HighLatRule, type MethodId } from '@/lib/prayerCalc';
-import { toHijri } from '@/lib/hijri';
+import { hijriCalendar } from '@/lib/hijri';
+import { useHijriSetting } from './hijriSetting';
 import { PRAYERS, type Prayer } from './mock';
 import { placeFromTimezone, regionalDefaults, type Place } from './places';
 
@@ -42,7 +45,7 @@ export type AdhanStyle = {
 /**
  * Recordings, all freely licensed on Wikimedia Commons (credits in assets/adhan/CREDITS.md).
  * `full` plays in the app (HE-AAC, about 4 KB a second). The notification sounds
- * are added by plugins/with-adhan-sounds: on iPhone the first phrases (adhan_*.caf,
+ * are added by plugins/with-notification-sounds: on iPhone the first phrases (adhan_*.caf,
  * as iOS caps them at 30 seconds), on Android the full recording in res/raw. Don't
  * require() the .caf files here: next to the .m4a ones they stop Android release builds.
  */
@@ -59,7 +62,7 @@ export const ADHAN_STYLES: AdhanStyle[] = [
   { id: 'short', school: 'Sunni', title: 'Short and clear', note: 'A brisk Adhan, under a minute and a half', voice: 'short' },
   { id: 'barelvi', school: 'Barelvi', title: 'With Salat-o-Salam', note: 'Durood and salam on the Prophet, peace be upon him, then the Adhan (Classic voice)', voice: 'classic' },
   { id: 'shia', school: 'Shia', title: 'Ja’fari', note: 'With Hayya ‘ala khayr al-‘amal and its own ending, in Persian maqam', voice: 'shia' },
-  { id: 'tone', school: 'Tone', title: 'Gentle tone', note: 'The phone’s own sound, no voice' },
+  { id: 'tone', school: 'Tone', title: 'Gentle tone', note: 'Your notification sound from Me, no voice' },
 ];
 
 /** Unknown ids (from an older version) fall back to the first style. */
@@ -199,7 +202,7 @@ type Settings = Pick<State, 'place' | 'method' | 'asr' | 'highLat' | 'offsets'>;
  */
 export function timesFor(date: Date, s: Settings = usePrayerSettings.getState()): DayTimes {
   const p = currentPlace(s);
-  const raw = computeTimes(date, p.lat, p.lng, { method: s.method, asr: s.asr, highLat: s.highLat, ramadan: toHijri(date).month === 9 });
+  const raw = computeTimes(date, p.lat, p.lng, { method: s.method, asr: s.asr, highLat: s.highLat, ramadan: hijriCalendar(useHijriSetting.getState().offset).toHijri(date).month === 9 });
   // Far north in summer the calculated Isha itself can come after midnight.
   if (raw.isha < raw.maghrib) raw.isha += 1440;
   const out = { ...raw };
@@ -251,26 +254,28 @@ export function crossedTimes(t: DayTimes): { early: string; earlyAt: number; lat
 
 /* ---------- Alerts ---------- */
 
-export const PRAYER_CHANNEL = 'prayer';
-/** Android fixes a channel's sound when it's made, so each voice has its own channel. */
-const adhanChannel = (voice?: AdhanVoice) => (voice ? `adhan_${voice}` : 'adhan_tone');
+type Sounding = { sound: string | true; channelId?: string };
 
-/** The notification sound for a style (bundled by the expo-notifications plugin); true = the phone's own sound. */
-function soundFor(style: AdhanStyle): string | true {
-  if (!style.voice) return true;
-  // iPhone: the short .caf (iOS plays at most 30 s). Android: the full recording in res/raw.
-  return Platform.OS === 'ios' ? `adhan_${style.voice}.caf` : `adhan_${style.voice}.m4a`;
-}
-
-async function ensureChannels(style: AdhanStyle) {
-  if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(adhanChannel(style.voice), {
-    name: style.voice ? `Adhan · ${ADHAN_STYLES.find((x) => x.voice === style.voice)!.title}` : 'Adhan · gentle tone',
+/**
+ * How alerts sound now: `adhan` for the Adhan, `notify` for an alert without it (and for the
+ * voiceless style), which is the notification sound chosen in Me. Makes Android's channels.
+ */
+async function alertSounds(style: AdhanStyle): Promise<{ adhan: Sounding; notify: Sounding }> {
+  const notify = { sound: await contentSound(), channelId: await soundChannel('prayer', 'Prayer time (no Adhan)') };
+  if (Platform.OS === 'android') await Promise.all(['prayer', 'adhan_tone'].map((id) => Notifications.deleteNotificationChannelAsync(id).catch(() => {}))); // from before sounds could be chosen
+  if (!style.voice) return { adhan: notify, notify };
+  // Both are bundled by plugins/with-notification-sounds. iPhone: the short .caf (iOS plays at most 30 s).
+  if (Platform.OS !== 'android') return { adhan: { sound: `adhan_${style.voice}.caf` }, notify };
+  // Android: the full recording in res/raw. It fixes a channel's sound when it's made, so each voice has its own.
+  const channelId = `adhan_${style.voice}`;
+  const sound = `adhan_${style.voice}.m4a`;
+  await Notifications.setNotificationChannelAsync(channelId, {
+    name: `Adhan · ${ADHAN_STYLES.find((x) => x.voice === style.voice)!.title}`,
     importance: Notifications.AndroidImportance.MAX,
-    ...(style.voice ? { sound: `adhan_${style.voice}.m4a` } : {}), // left out: the phone's own sound
+    sound,
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   }).catch(() => {});
-  await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, { name: 'Prayer time (no Adhan)', importance: Notifications.AndroidImportance.HIGH }).catch(() => {});
+  return { adhan: { sound, channelId }, notify };
 }
 
 export type PlannedAlert = { at: Date; prayer: Prayer; kind: Exclude<AlertKind, 'off'> };
@@ -298,15 +303,12 @@ export function planPrayerAlerts(s: State, now = new Date(), days = DAYS_AHEAD):
   return out;
 }
 
-export function alertContent(prayer: Prayer, kind: 'adhan' | 'notify', style: AdhanStyle, sound: string | true) {
+function alertContent(prayer: Prayer, kind: 'adhan' | 'notify', style: AdhanStyle, sound: string | true) {
   return {
-    content: {
-      title: `${prayer.name} · ${prayer.arabic}`,
-      body: kind === 'adhan' ? `It’s time for ${prayer.name}. Hayya ‘ala-ṣ-ṣalāh, come to prayer.` : `It’s time for ${prayer.name}.`,
-      sound: kind === 'adhan' ? sound : true,
-      data: { route: '/prayer', ...(kind === 'adhan' && style.voice ? { adhan: style.voice } : {}) },
-    },
-    channelId: Platform.OS === 'android' ? (kind === 'adhan' ? adhanChannel(style.voice) : PRAYER_CHANNEL) : undefined,
+    title: `${prayer.name} · ${prayer.arabic}`,
+    body: kind === 'adhan' ? `It’s time for ${prayer.name}. Hayya ‘ala-ṣ-ṣalāh, come to prayer.` : `It’s time for ${prayer.name}.`,
+    sound,
+    data: { route: '/prayer', ...(kind === 'adhan' && style.voice ? { adhan: style.voice } : {}) },
   };
 }
 
@@ -326,13 +328,12 @@ function replan() {
       const perm = await Notifications.getPermissionsAsync().catch(() => null);
       if (!perm?.granted) return;
       const style = styleById(s.style);
-      await ensureChannels(style);
-      const sound = soundFor(style);
+      const sounds = await alertSounds(style);
       const ids: string[] = [];
       for (const a of planPrayerAlerts(s)) {
-        const { channelId, content } = alertContent(a.prayer, a.kind, style, sound);
+        const { channelId, sound } = sounds[a.kind];
         const id = await Notifications.scheduleNotificationAsync({
-          content,
+          content: alertContent(a.prayer, a.kind, style, sound),
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.at, ...(channelId ? { channelId } : {}) },
         }).catch(() => undefined);
         if (id) ids.push(id);
@@ -349,9 +350,9 @@ export async function testAlert(prayer: PrayerId = 'fajr') {
   const perm = await Notifications.requestPermissionsAsync().catch(() => null);
   if (!perm?.granted) return false;
   const style = styleById(usePrayerSettings.getState().style);
-  await ensureChannels(style);
+  const { channelId, sound } = (await alertSounds(style)).adhan;
   const p = PRAYERS.find((x) => x.id === prayer)!;
-  const { channelId, content } = alertContent(p, 'adhan', style, soundFor(style));
+  const content = alertContent(p, 'adhan', style, sound);
   await Notifications.scheduleNotificationAsync({
     content: { ...content, title: `Test · ${content.title}` },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, ...(channelId ? { channelId } : {}) },
@@ -360,6 +361,16 @@ export async function testAlert(prayer: PrayerId = 'fajr') {
 }
 
 export const replanPrayerAlerts = () => replan();
+
+// Alerts without the Adhan use the notification sound chosen in Me.
+useNotificationSound.subscribe((now, before) => {
+  if (now.sound !== before.sound) replan();
+});
+
+// Some methods move Isha in Ramadan, so its start matters here too.
+useHijriSetting.subscribe((now, before) => {
+  if (now.offset !== before.offset) replan();
+});
 
 export async function askPrayerAlertPermission() {
   if (!canScheduleReminders) return false;

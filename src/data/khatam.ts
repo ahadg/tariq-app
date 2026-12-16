@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
 import { pageOf, pageStart } from '@/lib/quranText';
 import { JUZ, TOTAL_PAGES } from './quran';
@@ -223,10 +224,7 @@ export const useKhatamSettings = create<State & Actions>()(
             const { daily, catchUp, sound } = get();
             const ids: string[] = [];
             for (const r of planKhatamReminders(plan, { daily: daily.enabled ? daily.time : undefined, catchUp: catchUp.enabled ? catchUp.time : undefined })) {
-              const id = await Notifications.scheduleNotificationAsync({
-                content: { title: r.title, body: r.body, sound, data: { route: '/quran/khatam' } },
-                trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
-              }).catch(() => undefined);
+              const id = await scheduleReminder({ title: r.title, body: r.body, sound, route: '/quran/khatam' }, { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at }).catch(() => undefined);
               if (id) ids.push(id);
             }
             set({ plannedIds: ids });

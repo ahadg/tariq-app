@@ -3,6 +3,7 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, View } from 'react-native';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { useDevotion } from '@/data/DevotionContext';
 import { usePrayers } from '@/data/PrayerContext';
 import { useTahajjud } from '@/data/TahajjudContext';
@@ -162,10 +163,7 @@ export function BuddySettingsSheet({ visible, onClose }: { visible: boolean; onC
     if (Platform.OS === 'web') return setMsg(`On the phone, “${label}” arrives as: ${text.title}. ${text.body}`);
     const perm = await Notifications.requestPermissionsAsync().catch(() => null);
     if (!perm?.granted) return setMsg('Notifications are off for Tariq. Turn them on in your phone’s settings.');
-    await Notifications.scheduleNotificationAsync({
-      content: { title: text.title, body: text.body, sound: s.sound, data: { route: '/messages' } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: TEST_SECONDS },
-    });
+    await scheduleReminder({ title: text.title, body: text.body, sound: s.sound, route: '/messages' }, { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: TEST_SECONDS });
     setMsg(`“${label}” arrives in ${TEST_SECONDS} seconds. Lock your phone now.`);
   };
   const tests: { label: string; icon: Parameters<typeof GhostButton>[0]['icon']; text: { title: string; body: string }; kind?: 'friendDone' | 'atRisk' | 'morning' }[] = [

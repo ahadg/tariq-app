@@ -3,6 +3,7 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { useGoalAuto } from './GoalBits';
 import { useGoals } from '@/data/goals';
 import { DAILY_PRESETS, NUDGE_PRESETS, askGoalReminderPermission, planGoalReminders, reminderText, useGoalSettings } from '@/data/goalSettings';
@@ -56,10 +57,7 @@ export function GoalSettingsSheet({ visible, onClose }: { visible: boolean; onCl
     };
     if (Platform.OS === 'web') return setMsg(`On the phone this arrives as: “${text.title}”, ${text.body}`);
     if (!(await askGoalReminderPermission())) return setMsg('Notifications are off for Tariq. Turn them on in your phone’s settings.');
-    await Notifications.scheduleNotificationAsync({
-      content: { title: text.title, body: text.body, sound: s.sound, data: { route: text.route } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: TEST_SECONDS },
-    });
+    await scheduleReminder({ title: text.title, body: text.body, sound: s.sound, route: text.route }, { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: TEST_SECONDS });
     setMsg(`Sent. It arrives in ${TEST_SECONDS} seconds: lock your phone now, then tap it.${goals.length ? '' : ' (Sample text: start a goal to see your own.)'}`);
   };
 

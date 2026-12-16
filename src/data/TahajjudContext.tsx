@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { NATIVE_PREFIX, nativeAlarm, nativeAlarmReady } from '@/lib/nativeAlarm';
 import { PRAYERS } from './mock';
 import { AYAH_TONE, ayahAlarmSound } from '@/lib/alarmSound';
@@ -217,10 +218,7 @@ export function inNightWindow(d = new Date()) {
 export const ishaTime = () => PRAYERS.find((p) => p.id === 'isha')!.time;
 
 async function scheduleAt(date: Date, title: string, body: string, route: string) {
-  return Notifications.scheduleNotificationAsync({
-    content: { title, body, sound: true, data: { route } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
-  }).catch(() => undefined);
+  return scheduleReminder({ title, body, sound: true, route }, { type: Notifications.SchedulableTriggerInputTypes.DATE, date }).catch(() => undefined);
 }
 
 /** Plans "Are you up?" nudges after each enabled alarm for the next few nights. */

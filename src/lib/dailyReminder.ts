@@ -3,6 +3,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { timeToMinutes } from '@/data/tahajjud';
+import { scheduleReminder } from './reminderSound';
 
 export const canScheduleReminders = Platform.OS !== 'web';
 
@@ -12,10 +13,7 @@ export async function scheduleDaily(time: string, content: { title: string; body
   const perm = await Notifications.requestPermissionsAsync();
   if (!perm.granted) return undefined;
   const mins = timeToMinutes(time);
-  return Notifications.scheduleNotificationAsync({
-    content: { title: content.title, body: content.body, sound: content.sound, data: { route: content.route } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(mins / 60), minute: mins % 60 },
-  });
+  return scheduleReminder(content, { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(mins / 60), minute: mins % 60 });
 }
 
 export async function cancelReminder(id?: string) {

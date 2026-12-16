@@ -2,15 +2,18 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppHeader, Card, Icon, IconButton, Inset, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { HIJRI_MONTHS, eventsInMonth, fromHijri, monthLength, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
+import { HijriDateSetting } from '@/components/HijriDateSetting';
+import { useHijri } from '@/data/hijriSetting';
+import { HIJRI_MONTHS, noFasting } from '@/lib/hijri';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const fmtG = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', opts);
 
 export default function CalendarScreen() {
+  const { eventsInMonth, fromHijri, monthLength, sunnahFast, toHijri, upcomingEvents } = useHijri();
   const today = useMemo(() => new Date(), []);
-  const todayH = useMemo(() => toHijri(today), [today]);
+  const todayH = toHijri(today);
   const [view, setView] = useState({ year: todayH.year, month: todayH.month });
   const [selected, setSelected] = useState(today);
 
@@ -64,7 +67,7 @@ export default function CalendarScreen() {
             const isToday = g.toDateString() === today.toDateString();
             const isSel = g.toDateString() === selected.toDateString();
             const ev = events.find((e) => e.day === day);
-            const white = day >= 13 && day <= 15;
+            const white = day >= 13 && day <= 15 && !noFasting({ year: view.year, month: view.month, day });
             return (
               <Pressable key={day} onPress={() => setSelected(g)} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>
                 <View
@@ -107,6 +110,8 @@ export default function CalendarScreen() {
           <T v="bodySm" color={colors.textMuted}>No special fast on this day.</T>
         )}
       </Inset>
+
+      <HijriDateSetting />
 
       <SectionHeader title="Upcoming Islamic events" subtitle="Dates are calculated and may shift by a day with moon sighting" />
       {upcomingEvents(today).map((e) => (

@@ -60,7 +60,7 @@
         }
       ],
       [
-        "./plugins/with-adhan-sounds",
+        "./plugins/with-notification-sounds",
         {
           "voices": [
             "madinah",

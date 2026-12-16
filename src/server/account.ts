@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { ensureFriendsChannel } from '@/lib/reminderSound';
 import { useEntitlementStore } from '@/premium/entitlement';
 import { api, loadTokens, saveTokens, setOnSignedOut, type Tokens } from './api';
 
@@ -64,10 +65,7 @@ export const timeZone = () => {
 /** Expo push token for this phone, or null (web, simulator or no permission). */
 export async function getPushToken(ask: boolean): Promise<string | null> {
   if (Platform.OS === 'web') return null;
-  if (Platform.OS === 'android') {
-    // Friend streak pushes from the server use this channel.
-    await Notifications.setNotificationChannelAsync('buddies', { name: 'Friend streaks', importance: Notifications.AndroidImportance.HIGH }).catch(() => {});
-  }
+  await ensureFriendsChannel(); // friend streak pushes from the server use it
   let perm = await Notifications.getPermissionsAsync().catch(() => null);
   if (!perm?.granted && ask) perm = await Notifications.requestPermissionsAsync().catch(() => null);
   if (!perm?.granted) return null;

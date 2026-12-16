@@ -7,12 +7,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { scheduleReminder } from '@/lib/reminderSound';
 import type { IconName } from '@/components/ui';
 import type { TimePreset } from '@/components/SettingsParts';
 import * as Notifications from 'expo-notifications';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
 import { planGateReminders, type DeedLog } from './gateSchedule';
 import { gateById } from './gates';
+import { useHijriSetting } from './hijriSetting';
 import { PRAYERS } from './mock';
 import { minutesToTime, timeToMinutes } from './tahajjud';
 
@@ -52,8 +54,6 @@ export type GateReminder = { enabled: boolean; time: string; touched: boolean; n
 
 type State = {
   gateId: string | null;
-  /** Shift the Hijri date by a day to match local moon sighting (-1, 0 or +1). */
-  hijriOffset: number;
   /** One-off reminders planned for the coming days (see gateSchedule.ts). */
   plannedIds: string[];
   reminders: Partial<Record<GateReminderId, GateReminder>>;
@@ -70,7 +70,7 @@ type Actions = {
   onTargetChanged: (gateId: string | null) => Promise<void>;
   /** Makes sure reminders name the gate that is targeted now (e.g. one chosen before settings existed). */
   syncGate: (gateId: string | null) => void;
-  setPref: <K extends 'autoReminders' | 'reminderSound' | 'dailyOnly' | 'haptics' | 'hijriOffset'>(key: K, value: State[K]) => void;
+  setPref: <K extends 'autoReminders' | 'reminderSound' | 'dailyOnly' | 'haptics'>(key: K, value: State[K]) => void;
   /** Re-plan the next 14 days of reminders from what is due and already done. */
   replan: (gateId: string | null, log: DeedLog) => Promise<void>;
 };
@@ -105,7 +105,6 @@ export const useJannahSettings = create<State & Actions>()(
 
       return {
         gateId: null,
-        hijriOffset: 0,
         plannedIds: [],
         reminders: {},
         autoReminders: true,
@@ -140,13 +139,10 @@ export const useJannahSettings = create<State & Actions>()(
             const perm = await Notifications.getPermissionsAsync().catch(() => null);
             if (!perm?.granted) return;
             const r = (id: GateReminderId) => (get().reminder(id).enabled ? get().reminder(id).time : undefined);
-            const plan = planGateReminders(gate, { log, offset: get().hijriOffset }, { intention: r('intention'), checkin: r('checkin') });
+            const plan = planGateReminders(gate, { log, offset: useHijriSetting.getState().offset }, { intention: r('intention'), checkin: r('checkin') });
             const ids: string[] = [];
             for (const p of plan) {
-              const id = await Notifications.scheduleNotificationAsync({
-                content: { title: p.title, body: p.body, sound: get().reminderSound, data: { route: p.route } },
-                trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
-              }).catch(() => undefined);
+              const id = await scheduleReminder({ title: p.title, body: p.body, sound: get().reminderSound, route: p.route }, { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at }).catch(() => undefined);
               if (id) ids.push(id);
             }
             set({ plannedIds: ids });
@@ -158,7 +154,7 @@ export const useJannahSettings = create<State & Actions>()(
     {
       name: 'tariq.jannahSettings.v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, hijriOffset, plannedIds }) => ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, hijriOffset, plannedIds }),
+      partialize: ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, plannedIds }) => ({ gateId, reminders, autoReminders, reminderSound, dailyOnly, haptics, plannedIds }),
     },
   ),
 );

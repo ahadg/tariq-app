@@ -13,7 +13,8 @@ import { currentPlace, usePrayerSettings } from '@/data/prayerSettings';
 import { sumCounts, useQada } from '@/data/qada';
 import { usePrayerSetup } from '@/data/prayerSetup';
 import { usePrayers } from '@/data/PrayerContext';
-import { formatHijri, toHijri } from '@/lib/hijri';
+import { useHijri } from '@/data/hijriSetting';
+import { formatHijri } from '@/lib/hijri';
 import { formatMinutes } from '@/lib/prayerClock';
 import { colors, radius, space } from '@/theme/tokens';
 import { fmtTime } from '@/lib/timeFormat';
@@ -86,6 +87,7 @@ function FivePrayers() {
 
 export default function PrayerScreen() {
   const { clock } = usePrayers();
+  const { toHijri } = useHijri();
   const place = currentPlace(usePrayerSettings());
   const qadaOwed = useQada((q) => sumCounts(q.owed));
   // The first time Prayer opens, walk through the setup (location, method, Adhan, alarms).

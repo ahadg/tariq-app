@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
 import { timeToMinutes } from './tahajjud';
 import { dayKey, deedDone, goalProgress, type AutoSource, type Goal } from './goals';
@@ -127,10 +128,7 @@ export const useGoalSettings = create<State & Actions>()(
           if (!perm?.granted) return;
           const ids: string[] = [];
           for (const r of planGoalReminders(goals, auto, get())) {
-            const id = await Notifications.scheduleNotificationAsync({
-              content: { title: r.title, body: r.body, sound: get().sound, data: { route: r.route } },
-              trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
-            }).catch(() => undefined);
+            const id = await scheduleReminder({ title: r.title, body: r.body, sound: get().sound, route: r.route }, { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at }).catch(() => undefined);
             if (id) ids.push(id);
           }
           set({ plannedIds: ids });

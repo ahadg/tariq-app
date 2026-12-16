@@ -291,7 +291,7 @@ export default function PrayerSettingsScreen() {
             </View>
           </Row>
         ))}
-        <T v="bodySm" color={colors.textFaint}>Alert plays a short sound with no Adhan. On iPhone, an Adhan from a notification plays its first 30 seconds unless Tariq is open.</T>
+        <T v="bodySm" color={colors.textFaint}>Alert plays your notification sound (in Me) with no Adhan. On iPhone, an Adhan from a notification plays its first 30 seconds unless Tariq is open.</T>
       </Card>
 
       {/* Style */}

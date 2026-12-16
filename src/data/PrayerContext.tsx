@@ -7,6 +7,7 @@ import { AdhanWhenOpen } from '@/components/AdhanWhenOpen';
 import { detectPlace } from '@/lib/locate';
 import { prayerClock, type PrayerClock } from '@/lib/prayerClock';
 import { PRAYERS, type Prayer, type PrayerState } from './mock';
+import { useHijriSetting } from './hijriSetting';
 import { applyTimes, usePrayerSettings } from './prayerSettings';
 import { useQada } from './qada';
 
@@ -32,13 +33,14 @@ export function PrayerProvider({ children }: { children: ReactNode }) {
   const [log, setLog] = useState<Record<string, PrayerId[]>>({});
   const [logLoaded, setLogLoaded] = useState(false);
   const { place, method, asr, highLat, offsets } = usePrayerSettings();
+  const hijriOffset = useHijriSetting((s) => s.offset); // Isha is later in Ramadan with the Makkah method
   const today = now.toDateString();
 
   // Today's real times go into PRAYERS before anything reads them.
   const timesKey = useMemo(() => {
     applyTimes(new Date(), { place, method, asr, highLat, offsets });
-    return `${today}|${place?.lat},${place?.lng}|${method}|${asr}|${highLat}|${JSON.stringify(offsets)}`;
-  }, [today, place, method, asr, highLat, offsets]);
+    return `${today}|${place?.lat},${place?.lng}|${method}|${asr}|${highLat}|${JSON.stringify(offsets)}|${hijriOffset}`;
+  }, [today, place, method, asr, highLat, offsets, hijriOffset]);
 
   // First launch: find the place (and with it the regional method). Then plan
   // the prayer alerts again on each new day.

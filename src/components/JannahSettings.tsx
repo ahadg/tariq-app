@@ -9,9 +9,8 @@ import { GATE_REMINDERS, useJannahSettings } from '@/data/jannahSettings';
 import { lastThird, minutesToTime, timeToMinutes } from '@/data/tahajjud';
 import { PRAYERS } from '@/data/mock';
 import { canScheduleReminders } from '@/lib/dailyReminder';
-import { hijriOn } from '@/data/gateSchedule';
-import { HIJRI_MONTHS } from '@/lib/hijri';
 import { colors, fonts, radius } from '@/theme/tokens';
+import { HijriDateSetting } from './HijriDateSetting';
 import { ReminderCard, SheetLabel, ToggleRow } from './SettingsParts';
 import { Sheet } from './Sheet';
 import { Icon, T } from './ui';
@@ -80,24 +79,7 @@ export function JannahSettingsSheet({ visible, onClose }: { visible: boolean; on
 
       <SheetLabel>Tracking</SheetLabel>
       <ToggleRow icon="calendar-today" title="Daily deeds only" sub="Hide weekly and occasional deeds from the list" value={s.dailyOnly} onChange={(v) => s.setPref('dailyOnly', v)} />
-      <View style={{ gap: 8, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassStroke, backgroundColor: colors.glass1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="moon-waxing-crescent" size={20} color={colors.gold} />
-          <View style={{ flex: 1 }}>
-            <T v="bodyMd" style={{ fontFamily: fonts.semibold }}>Hijri date</T>
-            <T v="bodySm" color={colors.textMuted}>
-              Today is {(() => { const h = hijriOn(new Date(), s.hijriOffset); return `${h.day} ${HIJRI_MONTHS[h.month - 1].en} ${h.year}`; })()}. Adjust it if your local moon sighting differs, so White Days and Arafah land on the right day.
-            </T>
-          </View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[-1, 0, 1].map((o) => (
-            <Pressable key={o} accessibilityRole="radio" accessibilityState={{ selected: s.hijriOffset === o }} onPress={() => s.setPref('hijriOffset', o)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.full, borderWidth: 1, borderColor: s.hijriOffset === o ? colors.gold : colors.glassStrokeStrong, backgroundColor: s.hijriOffset === o ? colors.goldSoft : 'transparent' }}>
-              <T v="labelMd" color={s.hijriOffset === o ? colors.gold : colors.textMuted}>{o === 0 ? 'As shown' : o < 0 ? '−1 day' : '+1 day'}</T>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      <HijriDateSetting />
       <ToggleRow icon="vibrate" title="Vibrate when I tick a deed" sub="A light tap for each deed, a stronger one when you target a gate" value={s.haptics} onChange={(v) => s.setPref('haptics', v)} />
     </Sheet>
   );

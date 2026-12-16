@@ -7,10 +7,12 @@ import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native'
 import { AppHeader, Card, IconButton, GhostButton, Icon, type IconName, Inset, Pill, ProgressBar, Row, Screen, Stat, T } from '@/components/ui';
 import { PRAYERS } from '@/data/mock';
 import { useAnalytics } from '@/data/useAnalytics';
-import { toHijri } from '@/lib/hijri';
+import { HijriDateRow } from '@/components/HijriDateSetting';
+import { useHijri } from '@/data/hijriSetting';
 import { useSocial, type ShareKey } from '@/data/social';
 import { useMyStreaks } from '@/data/useMyStreaks';
 import { useTestMode } from '@/data/testMode';
+import { NotificationSoundRow } from '@/components/NotificationSoundRow';
 import { ReciterRow } from '@/components/ReciterRow';
 import { MyAvatar } from '@/components/Avatar';
 import { pickAndUploadAvatar } from '@/lib/avatarPicker';
@@ -97,6 +99,7 @@ function AccountCard() {
 }
 
 export default function Profile() {
+  const { toHijri } = useHijri();
   const { status } = useEntitlement();
   const setDevPlus = useEntitlementStore((e) => e.setDev);
   const streaks = useMyStreaks();
@@ -165,6 +168,8 @@ export default function Profile() {
       </Card>
 
       <ReciterRow />
+      <NotificationSoundRow />
+      <HijriDateRow />
 
       {/* Privacy: what others can see */}
       <Card style={{ gap: 6 }}>

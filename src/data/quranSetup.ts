@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { scheduleReminder } from '@/lib/reminderSound';
 import { cancelReminder, canScheduleReminders } from '@/lib/dailyReminder';
 import { minutesToTime, timeToMinutes } from './tahajjud';
 import { dayKey } from './buddyStreaks';
@@ -108,14 +109,14 @@ export const useQuranSetup = create<State & Actions>()(
             const perm = await Notifications.getPermissionsAsync().catch(() => null);
             if (!perm?.granted) return;
             const { reminder, nudge, kahf, sound, time, dailyAyahs, today } = get();
-            const content = (title: string, body: string) => ({ title, body, sound, data: { route: '/quran' } });
+            const content = (title: string, body: string) => ({ title, body, sound, route: '/quran' });
             const daily = (t: string) => {
               const m = timeToMinutes(t);
               return { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(m / 60), minute: m % 60 } as const;
             };
             const ids: (string | undefined)[] = [];
             if (reminder)
-              ids.push(await Notifications.scheduleNotificationAsync({ content: content('Time for your Quran 📖', `${dailyAyahs} ayahs today, about ${minutesFor(dailyAyahs)} minutes. Your heart’s daily light.`), trigger: daily(time) }).catch(() => undefined));
+              ids.push(await scheduleReminder(content('Time for your Quran 📖', `${dailyAyahs} ayahs today, about ${minutesFor(dailyAyahs)} minutes. Your heart’s daily light.`), daily(time)).catch(() => undefined));
             if (nudge.enabled) {
               // One-off nudges for the next week, skipping today once the goal is met.
               const metToday = today.day === dayKey() && today.ayahs.length >= dailyAyahs;
@@ -124,11 +125,11 @@ export const useQuranSetup = create<State & Actions>()(
               for (let i = 0; i < 7; i++) {
                 const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, Math.floor(m / 60), m % 60);
                 if (at <= now || (i === 0 && metToday)) continue;
-                ids.push(await Notifications.scheduleNotificationAsync({ content: content('Still time for today’s Quran', `Even a few ayahs before sleep keep your streak alive.`), trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at } }).catch(() => undefined));
+                ids.push(await scheduleReminder(content('Still time for today’s Quran', `Even a few ayahs before sleep keep your streak alive.`), { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at }).catch(() => undefined));
               }
             }
             if (kahf)
-              ids.push(await Notifications.scheduleNotificationAsync({ content: { ...content('It’s Friday: Surah Al-Kahf ✨', 'Whoever reads Al-Kahf on Friday, a light shines for them until the next Friday.'), data: { route: '/quran/18' } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 6, hour: 9, minute: 0 } }).catch(() => undefined));
+              ids.push(await scheduleReminder({ ...content('It’s Friday: Surah Al-Kahf ✨', 'Whoever reads Al-Kahf on Friday, a light shines for them until the next Friday.'), route: '/quran/18' }, { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 6, hour: 9, minute: 0 }).catch(() => undefined));
             set({ plannedIds: ids.filter((x): x is string => !!x) });
           });
           return planning;

@@ -18,7 +18,7 @@
 // Reminders are planned for the next 14 days as one-off notifications and re-planned
 // whenever a deed is ticked, the target or a setting changes, or the app opens, so
 // they always reflect what is already done.
-import { toHijri, type HijriDate, HIJRI_MONTHS } from '@/lib/hijri';
+import { hijriCalendar, noFasting, type HijriDate, HIJRI_MONTHS } from '@/lib/hijri';
 import type { GateDeed, JannahGate } from './gates';
 
 export type DeedRule =
@@ -59,10 +59,10 @@ export const addDays = (d: Date, n: number) => {
   return x;
 };
 /** Hijri date with the person's ±1 day adjustment for their local moon sighting. */
-export const hijriOn = (d: Date, offset = 0) => toHijri(addDays(d, offset));
+export const hijriOn = (d: Date, offset = 0) => hijriCalendar(offset).toHijri(d);
 
 /** No voluntary fast: Ramadan (already fasting), Eid al-Fitr, Eid al-Adha and the days of Tashreeq. */
-const noSunnahFast = (h: HijriDate) => h.month === 9 || (h.month === 10 && h.day === 1) || (h.month === 12 && h.day >= 10 && h.day <= 13);
+const noSunnahFast = (h: HijriDate) => h.month === 9 || noFasting(h);
 
 const doneOn = (log: DeedLog, key: string, d: Date) => (log[dayKey(d)] ?? []).includes(key);
 /** Done on any day from `from` up to, not including, `until`. */

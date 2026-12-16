@@ -31,7 +31,8 @@ import { RESUME_PILL_HEIGHT, ResumeReadingPill, useResumePillVisible } from '@/c
 import { useUnreadCount } from '@/server/unread';
 import { LogoBadge } from '@/components/Logo';
 import { StreakBar } from '@/components/Streaks';
-import { HIJRI_MONTHS, fromHijri, sunnahFast, toHijri, upcomingEvents } from '@/lib/hijri';
+import { useHijri } from '@/data/hijriSetting';
+import { HIJRI_MONTHS } from '@/lib/hijri';
 import { useEntitlement } from '@/premium/entitlement';
 import { useAccount } from '@/server/account';
 import type { FeatureId } from '@/premium/features';
@@ -230,8 +231,9 @@ export default function Home() {
   const azkarNowProgress = devotion.categoryProgress(azkarNow.id);
 
   const today = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate()), [now.toDateString()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hijri = useMemo(() => toHijri(today), [today]);
-  const events = useMemo(() => upcomingEvents(today, 8), [today]);
+  const { fromHijri, sunnahFast, toHijri, upcomingEvents } = useHijri();
+  const hijri = useMemo(() => toHijri(today), [today, toHijri]);
+  const events = useMemo(() => upcomingEvents(today, 8), [today, upcomingEvents]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3 + i)), [today]);
   // Reflection of the day, browsable with prev/next. Resets to today's pick when the day changes.
   const dayIndex = useMemo(() => reflectionIndexOfDay(today), [today]);
