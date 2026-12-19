@@ -9,7 +9,7 @@ import { ActivityIndicator, Alert, Animated, Easing, Modal, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BreathingOrb, GlowOrbs, Stars } from '@/components/Ambient';
 import { AppHeader, Card, Chip, Icon, IconButton, Pill, Row, Screen, SectionHeader, T } from '@/components/ui';
-import { reciterById, reciterLabel } from '@/config';
+import { PLUS_ON_SALE, reciterById, reciterLabel } from '@/config';
 import { useDevotion } from '@/data/DevotionContext';
 import { BREATH, MOODS, type Mood, type Track } from '@/data/sakinah';
 import { ayahSource, countDownloaded, deleteAyahs, downloadAyahs, offlineSupported } from '@/lib/recitation';
@@ -63,7 +63,7 @@ function BreathExercise({ mood }: { mood: Mood }) {
           <T v="headlineSm">Breathe with dhikr</T>
           <T v="bodySm" color={colors.textMuted}>4 in · 4 hold · 6 out</T>
         </View>
-        <Pill label="Free" tone="emerald" />
+        {PLUS_ON_SALE ? <Pill label="Free" tone="emerald" /> : null}
       </Row>
       <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{ transform: [{ scale }] }}>

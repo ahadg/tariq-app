@@ -2,6 +2,7 @@
 // comments, posting) and finding members (search by name, suggested
 // companions from your city or country, members nearby, salam requests).
 // Messages has its own tab. The server keeps all of this to Tariq+ members.
+import { SignInCard } from '@/components/SignInCard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -56,6 +57,7 @@ export default function Ummah() {
   const params = useLocalSearchParams<{ section?: Section }>();
   const [section, setSection] = useState<Section>(params.section ?? 'feed');
   const name = useAccount((a) => a.name) ?? 'You';
+  const signedIn = !!useAccount((a) => a.userId);
   useEffect(() => {
     if (params.section) setSection(params.section);
   }, [params.section]);
@@ -85,7 +87,9 @@ export default function Ummah() {
         })}
       </Row>
 
-      {section === 'feed' ? <Feed /> : <Members />}
+      {!signedIn ? (
+        <SignInCard title="Join the Ummah" body="With an account you can share a reflection, ask for du’a and find companions. Everything else in Tariq works without one." />
+      ) : section === 'feed' ? <Feed /> : <Members />}
     </Screen>
   );
 }

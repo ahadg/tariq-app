@@ -7,8 +7,9 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.tariq.app",
+      "supportsTablet": false,
+      "bundleIdentifier": "shop.mydeenapps.tariq",
+      "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -29,7 +30,8 @@
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.HIGH_SAMPLING_RATE_SENSORS"
       ],
       "blockedPermissions": [
         "android.permission.ACTIVITY_RECOGNITION",
@@ -42,6 +44,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-apple-authentication",
       "expo-status-bar",
       "expo-font",
       [
@@ -105,7 +108,7 @@
       [
         "expo-widgets",
         {
-          "groupIdentifier": "group.com.tariq.app",
+          "groupIdentifier": "group.shop.mydeenapps.tariq",
           "widgets": [
             {
               "name": "PrayerWidget",

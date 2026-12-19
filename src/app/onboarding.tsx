@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, type ScrollViewInstance, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { PLUS_ON_SALE } from '@/config';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BreathingOrb, Stars } from '@/components/Ambient';
 import { LogoMark } from '@/components/Logo';
@@ -199,15 +200,17 @@ const PAGES: Page[] = [
   {
     key: 'begin',
     accent: 'gold',
-    kicker: 'Tariq+',
+    kicker: PLUS_ON_SALE ? 'Tariq+' : 'Welcome',
     title: 'Begin your\njourney',
-    body: 'Start free. When you’re ready, Tariq+ adds friend streaks, chat, more goals, Tahajjud and the Gates of Jannah.',
+    body: PLUS_ON_SALE
+      ? 'Start free. When you’re ready, Tariq+ adds friend streaks, chat, more goals, Tahajjud and the Gates of Jannah.'
+      : 'Friend streaks, chat, goals, Tahajjud and the Gates of Jannah are all here. Create your account to start.',
     art: (
       <Stage>
         <Halo accent="gold" size={130}>
           <LogoMark size={70} />
         </Halo>
-        <Float top={36} left={6} icon="crown-outline" label="Tariq+" />
+        <Float top={36} left={6} icon={PLUS_ON_SALE ? 'crown-outline' : 'moon-waning-crescent'} label={PLUS_ON_SALE ? 'Tariq+' : 'Tahajjud'} />
         <Float bottom={34} right={4} icon="account-group-outline" label="Friends" accent="emerald" />
       </Stage>
     ),
@@ -230,6 +233,7 @@ export default function Onboarding() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const finish = useOnboarding((o) => o.finish);
+  const continueAsGuest = useOnboarding((o) => o.continueAsGuest);
   const scrollX = useRef(new Animated.Value(0)).current;
   const scroller = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
@@ -335,6 +339,11 @@ export default function Onboarding() {
           ) : (
             <GoldButton label={index === 0 ? 'Show me' : 'Continue'} icon="arrow-right" onPress={() => goTo(index + 1)} />
           )}
+          {last ? (
+            <Pressable accessibilityRole="button" onPress={continueAsGuest} style={({ pressed }) => ({ alignSelf: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
+              <T v="bodyMd" color={colors.text} style={{ fontFamily: fonts.semibold }}>Continue without an account</T>
+            </Pressable>
+          ) : null}
           {/* Always here, so someone setting up a new phone can go straight to sign-in. */}
           <Pressable accessibilityRole="button" onPress={() => done('signin')} style={({ pressed }) => ({ alignSelf: 'center', paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
               <T v="bodyMd" color={colors.textMuted}>

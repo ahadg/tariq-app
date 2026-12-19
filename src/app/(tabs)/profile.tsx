@@ -1,5 +1,6 @@
 // Profile · "Spiritual Ledger" (basic stats & settings free; analytics are Tariq+).
 // The Qada ledger moved to its own screen, opened from Home's quick actions.
+import { SignInCard } from '@/components/SignInCard';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import { ReciterRow } from '@/components/ReciterRow';
 import { MyAvatar } from '@/components/Avatar';
 import { pickAndUploadAvatar } from '@/lib/avatarPicker';
 import { Flame, StreakBar } from '@/components/Streaks';
+import { PLUS_ON_SALE } from '@/config';
 import { useEntitlement, useEntitlementStore } from '@/premium/entitlement';
 import { LockedSection, openPaywall } from '@/premium/PremiumGate';
 import { useAccount } from '@/server/account';
@@ -59,7 +61,7 @@ function AccountCard() {
   };
   const confirmDelete = () => {
     if (deleting) return;
-    Alert.alert('Delete your account?', 'Your account, friends, posts, messages and cloud data are deleted for good. This can’t be undone. A store subscription has to be cancelled in the App Store or Google Play. What is saved on this phone stays until you remove the app.', [
+    Alert.alert('Delete your account?', `Your account, friends, posts, messages and cloud data are deleted for good. This can’t be undone. ${PLUS_ON_SALE ? 'A store subscription has to be cancelled in the App Store or Google Play. ' : ''}What is saved on this phone stays until you remove the app.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete account', style: 'destructive', onPress: deleteNow },
     ]);
@@ -82,7 +84,7 @@ function AccountCard() {
           <T v="headlineSm" numberOfLines={1}>{name ?? 'Signed in'}</T>
           <Row gap={6}>
             {method === 'test' ? <Pill label="Test account" tone="emerald" icon="flask-outline" /> : null}
-            {plus === null ? null : <Pill label={plus ? 'Tariq+' : 'Free'} tone={plus ? 'gold' : 'neutral'} />}
+            {plus === null || !PLUS_ON_SALE ? null : <Pill label={plus ? 'Tariq+' : 'Free'} tone={plus ? 'gold' : 'neutral'} />}
           </Row>
         </View>
       </Row>
@@ -105,7 +107,7 @@ export default function Profile() {
   const streaks = useMyStreaks();
   const testMode = useTestMode();
   const { myShares, setShare } = useSocial();
-  const { name } = useAccount();
+  const { userId, name } = useAccount();
   /** Sent right away, so something you stop sharing is gone for others too. */
   const share = (k: ShareKey, v: boolean) => {
     setShare(k, v);
@@ -116,10 +118,10 @@ export default function Profile() {
 
   return (
     <Screen>
-      <AppHeader subtitle="Me" right={<IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} />} />
+      <AppHeader subtitle="Me" right={PLUS_ON_SALE ? <IconButton icon="star-four-points-outline" color={colors.gold} onPress={() => openPaywall()} /> : <View />} />
 
       {/* TEMPORARY: switch Tariq+ on and off while building paid features. Never in a release build. */}
-      {__DEV__ ? (
+      {__DEV__ && PLUS_ON_SALE ? (
         <Row gap={12} style={{ padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: status === 'free' ? colors.glassStrokeStrong : colors.gold, backgroundColor: status === 'free' ? colors.glass1 : colors.goldSoft }}>
           <Icon name={status === 'free' ? 'lock' : 'lock-open-variant'} size={22} color={status === 'free' ? colors.textMuted : colors.gold} />
           <View style={{ flex: 1 }}>
@@ -141,7 +143,7 @@ export default function Profile() {
         </Row>
       ) : null}
 
-      <AccountCard />
+      {userId ? <AccountCard /> : <SignInCard title="You’re using Tariq without an account" body="Your prayers, Quran and dhikr are saved on this phone. Sign in to add friends, posts and messages." />}
 
       <Card variant="raised" style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -172,7 +174,7 @@ export default function Profile() {
       <HijriDateRow />
 
       {/* Privacy: what others can see */}
-      <Card style={{ gap: 6 }}>
+      {userId ? <Card style={{ gap: 6 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={8}>
             <Icon name="eye-settings-outline" size={20} color={colors.gold} />
@@ -188,9 +190,9 @@ export default function Profile() {
             <Switch value={myShares[o.key]} onValueChange={(v) => share(o.key, v)} trackColor={{ true: colors.emerald, false: '#333' }} />
           </Row>
         ))}
-      </Card>
+      </Card> : null}
 
-      <Card
+      {PLUS_ON_SALE ? <Card
         variant={status === 'free' ? 'gold' : 'emerald'}
         onPress={() => openPaywall()}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
@@ -201,7 +203,7 @@ export default function Profile() {
           <T v="bodySm" color={colors.textMuted}>The Ummah, Tahajjud, Jannah, more goals, Qada & analytics</T>
         </View>
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
-      </Card>
+      </Card> : null}
 
       <LockedSection feature="advancedLedger" title="Fortification Analytics" description="30-day prayer heatmap, streaks, Quran, Tahajjud and Qada progress from your own log.">
         <Card style={{ gap: space.md }}>
@@ -284,7 +286,7 @@ export default function Profile() {
       </LockedSection>
 
       <GhostButton label="Find companions" icon="account-group-outline" onPress={() => router.navigate({ pathname: '/ummah', params: { section: 'nearby' } })} />
-      <GhostButton label="Blocked members" icon="account-cancel-outline" onPress={() => router.push('/blocked')} />
+      {userId ? <GhostButton label="Blocked members" icon="account-cancel-outline" onPress={() => router.push('/blocked')} /> : null}
       <T v="bodySm" color={colors.textFaint} style={{ textAlign: 'center' }}>Tariq v{Constants.expoConfig?.version ?? '1.0.0'} · Crafted for Sakinah</T>
     </Screen>
   );

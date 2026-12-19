@@ -8,6 +8,7 @@
 import { useEffect } from 'react';
 import { Linking, NativeModules, Platform } from 'react-native';
 import type { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
+import { PLUS_ON_SALE } from '@/config';
 import { onSignOut, useAccount } from '@/server/account';
 import { api } from '@/server/api';
 import { useEntitlementStore, type Grant } from './entitlement';
@@ -27,7 +28,7 @@ const rc = () => sdk().default;
 const inThisBuild = () => !!NativeModules.RNPurchases;
 
 /** Nothing below touches RevenueCat unless this is true. */
-export const purchasesReady = () => !!KEY && inThisBuild();
+export const purchasesReady = () => PLUS_ON_SALE && !!KEY && inThisBuild();
 
 export type Plan = {
   id: string;

@@ -43,3 +43,8 @@ yarn-error.*
 modules/*/android/build/
 modules/*/android/.gradle/
 modules/*/android/.cxx/
+
+# Firebase. google-services.json stays out of this public repo; the service account key is secret and only Expo needs it.
+google-services.json
+*firebase-adminsdk*.json
+*service-account*.json

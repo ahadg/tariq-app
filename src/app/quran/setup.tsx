@@ -7,6 +7,7 @@
 // shared Quran streak, through Friend streak requests.
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { PLUS_ON_SALE } from '@/config';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -252,7 +253,7 @@ function ReadTogether() {
             );
           })}
           <GoldButton label={busy === 'send' ? 'Sending…' : picked.length ? `Ask ${picked.length === 1 ? friends.find((f) => f.id === picked[0])?.name.split(' ')[0] : `${picked.length} friends`} to read with you` : 'Pick friends to read with'} icon="send" onPress={send} disabled={!!busy || !picked.length} />
-          <T v="bodySm" color={colors.textFaint}>They get a request and start the streak with one tap. Both of you need Tariq+.</T>
+          <T v="bodySm" color={colors.textFaint}>They get a request and start the streak with one tap.{PLUS_ON_SALE ? ' Both of you need Tariq+.' : ''}</T>
         </View>
       )}
       {msg ? <T v="bodySm" color={msg.bad ? colors.ember : colors.emeraldBright}>{msg.text}</T> : null}

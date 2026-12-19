@@ -8,8 +8,8 @@ import { Stars } from '@/components/Ambient';
 import { Avatar } from '@/components/Avatar';
 import { ReportButton } from '@/components/ModerationSheet';
 import { PublicStats } from '@/components/PublicStats';
-import { AppHeader, Card, GhostButton, GoldButton, Pill, Row, Screen, T } from '@/components/ui';
-import { openPaywall } from '@/premium/PremiumGate';
+import { AppHeader, Card, GhostButton, Pill, Row, Screen, T } from '@/components/ui';
+import { PlusWall } from '@/premium/PremiumGate';
 import { errText, getPerson, needsPlus, placeOf, unfriend, useFriendRequests, type ServerPerson } from '@/server/people';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -28,10 +28,7 @@ export function ServerMember({ id }: { id: string }) {
       <Screen>
         <AppHeader back subtitle="Member" />
         {needsPlus(err) ? (
-          <Card variant="gold" style={{ gap: 10, alignItems: 'center' }}>
-            <T v="headlineSm">Member profiles are part of Tariq+</T>
-            <GoldButton label="See Tariq+" icon="star-four-points" onPress={() => openPaywall('community')} />
-          </Card>
+          <PlusWall what="Member profiles are" />
         ) : (
           <T v="bodySm" color={colors.textMuted}>This member isn’t available. They may have hidden their profile.</T>
         )}

@@ -1,13 +1,19 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { PLUS_ON_SALE } from '@/config';
 import { AppHeader, Card, GoldButton, Icon, Pill, Row, Screen, T } from '@/components/ui';
 import { colors, space } from '@/theme/tokens';
 import { useEntitlement } from './entitlement';
 import { FEATURES, type FeatureId } from './features';
 
-export const openPaywall = (feature?: FeatureId) =>
-  router.push({ pathname: '/paywall', params: feature ? { feature } : {} });
+export const openPaywall = (feature?: FeatureId) => {
+  if (PLUS_ON_SALE) router.push({ pathname: '/paywall', params: feature ? { feature } : {} });
+};
+
+/** "Tariq+" label for the corner of a paid screen; nothing while Tariq+ isn't sold. */
+export const PlusPill = ({ locked }: { locked?: boolean }) =>
+  PLUS_ON_SALE ? <Pill label="Tariq+" tone="gold" icon={locked ? 'lock' : 'star-four-points'} /> : <View />;
 
 /**
  * Wraps a whole paid screen. Without access, it shows a locked teaser
@@ -43,6 +49,16 @@ export function PremiumGate({ feature, subtitle, children }: { feature: FeatureI
 
 /** Shown in place of a community part (posts, members, messages) that needs Tariq+. */
 export function PlusWall({ what }: { what: string }) {
+  // Only if the server still asks for Tariq+ (PLUS_FOR_EVERYONE is off there).
+  if (!PLUS_ON_SALE) {
+    return (
+      <Card style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.lg }}>
+        <Icon name="update" size={26} color={colors.gold} />
+        <T v="headlineSm" style={{ textAlign: 'center' }}>Not available right now</T>
+        <T v="bodySm" color={colors.textMuted} style={{ textAlign: 'center' }}>Please update Tariq, or try again later.</T>
+      </Card>
+    );
+  }
   return (
     <Card variant="gold" style={{ alignItems: 'center', gap: space.md, paddingVertical: space.lg }}>
       <Icon name="lock-outline" size={28} color={colors.gold} />
@@ -78,6 +94,6 @@ export function LockedSection({ feature, title, description, children }: { featu
 /** Small badge to mark entry points that lead to paid screens. */
 export function PremiumBadge({ feature }: { feature: FeatureId }) {
   const { hasAccess } = useEntitlement();
-  if (FEATURES[feature].tier === 'free') return null;
+  if (!PLUS_ON_SALE || FEATURES[feature].tier === 'free') return null;
   return hasAccess(feature) ? <Pill label="Tariq+" tone="gold" /> : <Pill label="Tariq+" tone="gold" icon="lock-outline" />;
 }

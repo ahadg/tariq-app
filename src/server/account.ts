@@ -6,12 +6,13 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { forgetGoogle, type AppleResult } from '@/lib/providerSignIn';
 import { ensureFriendsChannel } from '@/lib/reminderSound';
 import { useEntitlementStore } from '@/premium/entitlement';
 import { api, loadTokens, saveTokens, setOnSignedOut, type Tokens } from './api';
 
 /** How this account signed in. Each one ends in the same `finish` below, so a
- *  new way to sign in (email code, ...) only needs its own server call. */
+ *  new way to sign in only needs its own server call. */
 export type SignInMethod = 'test' | 'apple' | 'google' | 'email';
 
 /** What every /auth/* sign-in answers. /auth/dev also says whether the user has Plus. */
@@ -33,14 +34,17 @@ type Actions = {
    *  test user named `name`, as a free user or with Tariq+. The same name is
    *  always the same test account. */
   testSignIn: (name: string, plus: boolean) => Promise<void>;
-  /** identityToken from expo-apple-authentication. Apple gives the name only on the first sign-in. */
-  appleSignIn: (identityToken: string, name?: string) => Promise<void>;
+  /** What lib/providerSignIn's askApple gave. */
+  appleSignIn: (r: AppleResult) => Promise<void>;
   /** idToken from Google Sign-In. */
   googleSignIn: (idToken: string, name?: string) => Promise<void>;
-  /** New account with email and password (8+ characters). */
-  emailSignUp: (email: string, password: string, name: string) => Promise<void>;
+  /** Emails a 6-digit code: to prove the address of a new account, or to choose a new password. */
+  sendCode: (kind: 'signup' | 'reset', email: string) => Promise<void>;
+  /** New account with email and password (8+ characters) and the emailed code. */
+  emailSignUp: (email: string, code: string, password: string, name: string) => Promise<void>;
+  /** New password with the emailed code; signs in here and out everywhere else. */
+  resetPassword: (email: string, code: string, password: string) => Promise<void>;
   emailSignIn: (email: string, password: string) => Promise<void>;
-  // Email code (OTP) sign-in can go here later, as its own method that ends in `finish`.
   /** Asks the server whether this account has Tariq+. */
   refreshPlus: () => Promise<void>;
   /** Uploads a profile picture (base64 JPEG, already cropped and resized; see lib/avatarPicker). */
@@ -86,7 +90,9 @@ export const useAccount = create<State & Actions>()(
       /** Every sign-in method ends here: keep the tokens, then say hello to the server. */
       const finish = async (r: SignInResult, method: SignInMethod, name?: string) => {
         await saveTokens({ accessToken: r.accessToken, refreshToken: r.refreshToken, userId: r.userId });
-        set({ userId: r.userId, name: name?.trim() || get().name, method, plus: r.plus ? r.plus.active : null });
+        // The name on the account wins over the one Apple or Google gives.
+        const me = await api<{ displayName: string | null }>('/me').catch(() => null);
+        set({ userId: r.userId, name: me?.displayName || name?.trim() || null, method, plus: r.plus ? r.plus.active : null });
         await get().hello();
         if (r.plus === undefined) await get().refreshPlus();
         else keepPlus(r.plus);
@@ -110,14 +116,20 @@ export const useAccount = create<State & Actions>()(
           const r = await api<SignInResult>('/auth/dev', { method: 'POST', auth: false, body: { subject, plus } });
           await finish(r, 'test', name);
         },
-        appleSignIn: async (identityToken, name) => {
-          await finish(await api<SignInResult>('/auth/apple', { method: 'POST', auth: false, body: { identityToken, deviceName } }), 'apple', name);
+        appleSignIn: async ({ name, ...token }) => {
+          await finish(await api<SignInResult>('/auth/apple', { method: 'POST', auth: false, body: { ...token, deviceName } }), 'apple', name);
         },
         googleSignIn: async (idToken, name) => {
           await finish(await api<SignInResult>('/auth/google', { method: 'POST', auth: false, body: { idToken, deviceName } }), 'google', name);
         },
-        emailSignUp: async (email, password, name) => {
-          const r = await api<SignInResult>('/auth/email/signup', { method: 'POST', auth: false, body: { email: email.trim(), password, name: name.trim() || undefined, deviceName } });
+        sendCode: async (kind, email) => {
+          await api(`/auth/email/${kind}/code`, { method: 'POST', auth: false, body: { email: email.trim() } });
+        },
+        resetPassword: async (email, code, password) => {
+          await finish(await api<SignInResult>('/auth/email/reset', { method: 'POST', auth: false, body: { email: email.trim(), code, password, deviceName } }), 'email');
+        },
+        emailSignUp: async (email, code, password, name) => {
+          const r = await api<SignInResult>('/auth/email/signup', { method: 'POST', auth: false, body: { email: email.trim(), code, password, name: name.trim() || undefined, deviceName } });
           await finish(r, 'email', name);
         },
         emailSignIn: async (email, password) => {
@@ -144,6 +156,7 @@ export const useAccount = create<State & Actions>()(
           if (push) await api(`/me/devices/${encodeURIComponent(push)}`, { method: 'DELETE' }).catch(() => {});
           if (t) await api('/auth/logout', { method: 'POST', auth: false, body: { refreshToken: t.refreshToken } }).catch(() => {});
           await saveTokens(null);
+          forgetGoogle();
           set({ userId: null, name: null, pushToken: null, method: null, plus: null, avatarUrl: null });
           onSignOut.forEach((fn) => fn());
         },
@@ -151,6 +164,7 @@ export const useAccount = create<State & Actions>()(
           await api('/me', { method: 'DELETE' });
           // The account, its sessions and push tokens are already gone on the server.
           await saveTokens(null);
+          forgetGoogle();
           set({ userId: null, name: null, pushToken: null, method: null, plus: null, avatarUrl: null });
           onSignOut.forEach((fn) => fn());
         },

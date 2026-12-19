@@ -1,9 +1,9 @@
 // Surah reader (free). Full text is bundled in the app; recitation streams
 // from the configured audio server, or plays from an offline download.
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Alert, Dimensions, FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeader, Card, GhostButton, Icon, IconButton, type IconName, Pill, Row, Screen, T } from '@/components/ui';
@@ -30,6 +30,11 @@ import { usePresence } from '@/server/live';
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 /** A list row: one ayah (ayah layout) or a whole mushaf page (mushaf layout). */
 type Item = { key: string; page: number; ayahs: Ayah[] };
+/** One track of the recitation queue: an ayah, and which of its voices (0 = reciter). */
+type QItem = { a: number; step: number };
+/** Ayat queued at a time, and how few may be left before the next batch is queued. */
+const QUEUE_CHUNK = 10;
+const QUEUE_REFILL = 3;
 const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 export default function SurahReader() {
@@ -183,9 +188,18 @@ export default function SurahReader() {
   };
 
   // ---- audio ----
-  // Two players take turns: while one recites an ayah, the other already holds the
-  // next one, so the recitation runs on without a pause between ayat. Downloaded
-  // surahs play from the phone, so there is no waiting on the internet either.
+  // Listening plays from one native queue (ExoPlayer on Android, AVQueuePlayer on iOS).
+  // The phone buffers the coming ayat while one is recited and moves on to the next
+  // with no pause. Ayat are queued 10 at a time, and the next 10 are added well before
+  // the queue runs out. Downloaded surahs play from the phone, so there is no waiting
+  // on the internet either.
+  const pl = useAudioPlaylist({ updateInterval: 250 });
+  const plSt = useAudioPlaylistStatus(pl);
+  const queue = useRef<QItem[]>([]); // mirrors the playlist, one entry per track
+  const queueStarted = useRef(0); // when the queue was last rebuilt (ignore a stale "finished")
+  const [queueOn, setQueueOn] = useState(false); // the playlist (not the Hifz players) is playing
+  // Hifz repeats ayat with a pause to recite back, so it keeps two plain players
+  // that take turns, loading one ayah at a time.
   const pA = useAudioPlayer(null);
   const pB = useAudioPlayer(null);
   const stA = useAudioPlayerStatus(pA);
@@ -194,7 +208,17 @@ export default function SurahReader() {
   const [active, setActive] = useState<0 | 1>(0);
   const activeRef = useRef<0 | 1>(0);
   const player = players[active];
-  const status = active === 0 ? stA : stB;
+  const single = active === 0 ? stA : stB;
+  const plError = (plSt as { error?: unknown }).error;
+  const status = queueOn
+    ? {
+        playing: plSt.playing,
+        isBuffering: plSt.isBuffering,
+        currentTime: plSt.currentTime,
+        duration: plSt.duration,
+        error: typeof plError === 'string' ? plError : (plError as { message?: string } | undefined)?.message,
+      }
+    : single;
   const queued = useRef<string | null>(null); // the uri waiting in the other player
   const [full, setFull] = useState(false); // full-screen player
   const [timer, setTimer] = useState(0); // sleep timer, minutes
@@ -234,55 +258,128 @@ export default function SurahReader() {
   }, []);
   useEffect(() => setDownloaded(voices.every((v) => isSurahDownloaded(v, n))), [voices.join(), n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const playAyah = useCallback(
-    (a: number, step = 0, voice?: string) => {
-      setReciting(false);
-      const uri = ayahSource(voice ?? voices[step] ?? voices[0], n, a);
-      let p = players[activeRef.current];
-      if (queued.current === uri) {
-        // The next ayah is already loaded in the other player: switch to it.
-        p.pause();
-        const other = (1 - activeRef.current) as 0 | 1;
-        activeRef.current = other;
-        setActive(other);
-        p = players[other];
-        queued.current = null;
-      } else {
-        players[1 - activeRef.current].pause();
-        p.replace({ uri });
-      }
-      p.shouldCorrectPitch = true;
-      p.setPlaybackRate(useReaderSettings.getState().rate || 1);
-      p.play();
-      useQuranSetup.getState().markRead(n, a);
-      setPlaying(a);
-      setVoiceStep(step);
-      if (step > 0) return; // same ayah, next voice: no scroll
-      d.setLastRead(n, a);
-      if (useReaderSettings.getState().follow) list.current?.scrollToIndex({ index: indexOfAyah(a), viewPosition: 0.3, animated: true });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pA, pB, voices.join(), n, items],
-  );
+  /** Shows an ayah as the one being recited: highlight, progress, scroll. */
+  const showAyah = (a: number, step: number) => {
+    setReciting(false);
+    useQuranSetup.getState().markRead(n, a);
+    setPlaying(a);
+    setVoiceStep(step);
+    if (step > 0) return; // same ayah, next voice: no scroll
+    d.setLastRead(n, a);
+    if (useReaderSettings.getState().follow) list.current?.scrollToIndex({ index: indexOfAyah(a), viewPosition: 0.3, animated: true });
+  };
+
+  // ---- the queue (normal listening) ----
+  const itemAfter = (it: QItem): QItem | null =>
+    it.step + 1 < voices.length ? { a: it.a, step: it.step + 1 } : continuous && it.a < s.ayahs ? { a: it.a + 1, step: 0 } : null;
+  const addTrack = (it: QItem) => {
+    queue.current.push(it);
+    pl.add({ uri: ayahSource(voices[it.step] ?? voices[0], n, it.a) });
+  };
+  /** Queues the next QUEUE_CHUNK ayat after the last queued track. */
+  const extendQueue = () => {
+    const q = queue.current;
+    let it = q.length ? itemAfter(q[q.length - 1]) : null;
+    const until = it ? it.a + QUEUE_CHUNK : 0;
+    while (it && it.a < until) {
+      addTrack(it);
+      it = itemAfter(it);
+    }
+  };
+  /** Starts a fresh queue at this ayah. */
+  const startQueue = (a: number, step = 0) => {
+    if (pauseTimer.current) clearTimeout(pauseTimer.current);
+    pA.pause();
+    pB.pause();
+    queued.current = null;
+    pl.pause();
+    pl.clear();
+    queue.current = [];
+    queueStarted.current = Date.now();
+    addTrack({ a, step });
+    extendQueue();
+    pl.skipTo(0); // also wakes the player if the last queue had ended
+    pl.playbackRate = useReaderSettings.getState().rate || 1;
+    pl.play();
+    setQueueOn(true);
+    showAyah(a, step);
+  };
+  /** Plays this ayah: jumps within the queue when it's already there (no reload), else starts a new one. */
+  const jumpTo = (a: number) => {
+    const i = queueOn ? queue.current.findIndex((x) => x.a === a && x.step === 0) : -1;
+    if (i < 0) return startQueue(a);
+    pl.skipTo(i);
+    if (queue.current.length - i <= QUEUE_REFILL * voices.length) extendQueue();
+    pl.play();
+    showAyah(a, 0);
+  };
+
+  // The queue moved on to the next track: follow it, and top it up before it runs out.
+  useEffect(() => {
+    if (!queueOn) return;
+    const q = queue.current;
+    if (plSt.trackCount !== q.length) return; // a status from before the queue changed
+    const i = plSt.currentIndex;
+    if (q.length - i <= QUEUE_REFILL * voices.length) extendQueue();
+    const it = q[i];
+    if (it && (it.a !== playing || it.step !== voiceStep)) showAyah(it.a, it.step);
+  }, [plSt.currentIndex, plSt.trackCount]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The last queued ayah finished: the recitation is over.
+  useEffect(() => {
+    if (!queueOn || !plSt.didJustFinish || Date.now() - queueStarted.current < 1000) return;
+    const q = queue.current;
+    if (!q.length || plSt.currentIndex < q.length - 1) return;
+    setQueueOn(false);
+    setPlaying(null);
+  }, [plSt.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Continuous play" or the voices changed mid-recitation: redo what comes after this track.
+  useEffect(() => {
+    if (!queueOn) return;
+    const q = queue.current;
+    const i = pl.currentIndex;
+    for (let k = q.length - 1; k > i; k--) pl.remove(k);
+    q.length = Math.min(q.length, i + 1);
+    extendQueue();
+  }, [continuous, voices.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- Hifz (two players taking turns) ----
+  const playSingle = (a: number, step = 0, voice?: string) => {
+    if (queueOn) {
+      pl.pause();
+      pl.clear();
+      queue.current = [];
+      setQueueOn(false);
+    }
+    const uri = ayahSource(voice ?? voices[step] ?? voices[0], n, a);
+    let p = players[activeRef.current];
+    if (queued.current === uri) {
+      // The next ayah is already loaded in the other player: switch to it.
+      p.pause();
+      const other = (1 - activeRef.current) as 0 | 1;
+      activeRef.current = other;
+      setActive(other);
+      p = players[other];
+      queued.current = null;
+    } else {
+      players[1 - activeRef.current].pause();
+      p.replace({ uri });
+    }
+    p.shouldCorrectPitch = true;
+    p.setPlaybackRate(useReaderSettings.getState().rate || 1);
+    p.play();
+    showAyah(a, step);
+  };
+  /** Plays an ayah: in Hifz one at a time, otherwise from the gapless queue. */
+  const playAyah = (a: number, step = 0, voice?: string) => (voice !== undefined || hifz ? playSingle(a, step, voice) : step > 0 ? startQueue(a, step) : jumpTo(a));
 
   // A new speed from the settings applies to the ayah that is playing.
   useEffect(() => {
     pA.setPlaybackRate(rs.rate || 1);
     pB.setPlaybackRate(rs.rate || 1);
+    pl.playbackRate = rs.rate || 1;
   }, [rs.rate]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Load what comes next into the other player, ready to start the moment this ayah ends.
-  useEffect(() => {
-    if (playing == null || hifz) return;
-    const next = voiceStep + 1 < voices.length ? { a: playing, step: voiceStep + 1 } : continuous && playing < s.ayahs ? { a: playing + 1, step: 0 } : null;
-    if (!next) return;
-    const uri = ayahSource(voices[next.step] ?? voices[0], n, next.a);
-    if (queued.current === uri) return;
-    const other = players[1 - activeRef.current];
-    other.pause();
-    other.replace({ uri });
-    queued.current = uri;
-  }, [playing, voiceStep, continuous, hifz == null, voices.join(), n, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sleep timer: stop the recitation when it runs out.
   useEffect(() => {
@@ -294,40 +391,38 @@ export default function SurahReader() {
     return () => clearTimeout(t);
   }, [timer]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-advance to the next ayah when one finishes.
+  // Hifz: when an ayah finishes, repeat it, pause, or go on.
   useEffect(() => {
-    if (!status.didJustFinish || playing == null) return;
-    if (hifz) {
-      const { each, rounds, pause } = rs.hifz;
-      const next =
-        hifz.rep + 1 < each ? { ...hifz, rep: hifz.rep + 1 }
-        : playing < hifz.to ? { ...hifz, rep: 0 }
-        : !rounds || hifz.round + 1 < rounds ? { ...hifz, rep: 0, round: hifz.round + 1 }
-        : null;
-      if (!next) {
-        stop();
-        return finishHifz(hifz);
-      }
-      const ayah = next.rep > 0 ? playing : playing < hifz.to && next.round === hifz.round ? playing + 1 : hifz.from;
-      const go = () => {
-        setHifz(next);
-        playAyah(ayah);
-      };
-      if (pause) {
-        setReciting(true);
-        pauseTimer.current = setTimeout(go, pause * 1000);
-      } else go();
-      return;
+    if (!single.didJustFinish || playing == null || !hifz || queueOn) return;
+    const { each, rounds, pause } = rs.hifz;
+    const next =
+      hifz.rep + 1 < each ? { ...hifz, rep: hifz.rep + 1 }
+      : playing < hifz.to ? { ...hifz, rep: 0 }
+      : !rounds || hifz.round + 1 < rounds ? { ...hifz, rep: 0, round: hifz.round + 1 }
+      : null;
+    if (!next) {
+      stop();
+      return finishHifz(hifz);
     }
-    if (voiceStep + 1 < voices.length) playAyah(playing, voiceStep + 1); // e.g. the Urdu meaning after the Arabic
-    else if (continuous && playing < s.ayahs) playAyah(playing + 1);
-    else setPlaying(null);
-  }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
+    const ayah = next.rep > 0 ? playing : playing < hifz.to && next.round === hifz.round ? playing + 1 : hifz.from;
+    const go = () => {
+      setHifz(next);
+      playSingle(ayah);
+    };
+    if (pause) {
+      setReciting(true);
+      pauseTimer.current = setTimeout(go, pause * 1000);
+    } else go();
+  }, [single.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stop = () => {
     if (pauseTimer.current) clearTimeout(pauseTimer.current);
     pA.pause();
     pB.pause();
+    pl.pause();
+    pl.clear();
+    queue.current = [];
+    setQueueOn(false);
     setPlaying(null);
     setHifz(null);
     setReciting(false);
@@ -337,7 +432,7 @@ export default function SurahReader() {
     setHifzOpen(false);
     setRevealed(new Set());
     setHifz({ ...r, rep: 0, round: 0 });
-    playAyah(r.from, 0, hifzVoice);
+    playSingle(r.from, 0, hifzVoice);
   };
   const skipNext = () => {
     if (playing == null) return;
@@ -345,20 +440,23 @@ export default function SurahReader() {
     if (hifz) {
       if (playing < hifz.to) {
         setHifz({ ...hifz, rep: 0 });
-        playAyah(playing + 1);
+        playSingle(playing + 1);
       } else stop();
-    } else if (playing < s.ayahs) playAyah(playing + 1);
+    } else if (playing < s.ayahs) jumpTo(playing + 1);
   };
   const skipPrev = () => {
     if (playing == null) return;
     if (pauseTimer.current) clearTimeout(pauseTimer.current);
-    const first = hifz ? hifz.from : 1;
-    if (hifz) setHifz({ ...hifz, rep: 0 });
-    playAyah(Math.max(first, playing - 1));
+    if (hifz) {
+      setHifz({ ...hifz, rep: 0 });
+      playSingle(Math.max(hifz.from, playing - 1));
+    } else jumpTo(Math.max(1, playing - 1));
   };
+  const pauseNow = () => (queueOn ? pl.pause() : player.pause());
   const toggle = () => {
     if (playing == null) return playAyah(params.ayah ? Number(params.ayah) : 1);
-    if (status.playing) player.pause();
+    if (status.playing) pauseNow();
+    else if (queueOn) pl.play();
     else player.play();
   };
 
@@ -366,6 +464,7 @@ export default function SurahReader() {
   useEffect(() => () => {
     pA.pause();
     pB.pause();
+    pl.pause();
     if (pauseTimer.current) clearTimeout(pauseTimer.current);
   }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -588,7 +687,7 @@ export default function SurahReader() {
                       <Pressable hitSlop={8} onPress={() => d.toggleBookmark(n, a.n)}>
                         <Icon name={marked ? 'bookmark' : 'bookmark-outline'} size={20} color={marked ? colors.emeraldBright : colors.textMuted} />
                       </Pressable>
-                      <Pressable hitSlop={8} onPress={() => (current && status.playing ? player.pause() : playAyah(a.n))}>
+                      <Pressable hitSlop={8} onPress={() => (current && status.playing ? pauseNow() : playAyah(a.n))}>
                         <Icon name={current && status.playing ? 'pause-circle' : 'play-circle-outline'} size={22} color={current ? colors.gold : colors.textMuted} />
                       </Pressable>
                     </Row>

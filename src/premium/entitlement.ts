@@ -6,6 +6,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { PLUS_ON_SALE } from '@/config';
 import { FEATURES, type FeatureId } from './features';
 
 export type EntitlementStatus = 'free' | 'trial' | 'premium';
@@ -73,6 +74,7 @@ export function useEntitlement() {
     endsAt: status !== 'free' && ends ? new Date(ends) : null,
     /** False once the subscription was cancelled; null when only the server knows. */
     willRenew: s.store?.active ? s.store.willRenew : null,
-    hasAccess: (feature: FeatureId) => FEATURES[feature].tier === 'free' || status !== 'free',
+    /** Everything is open while Tariq+ isn't sold. */
+    hasAccess: (feature: FeatureId) => !PLUS_ON_SALE || FEATURES[feature].tier === 'free' || status !== 'free',
   };
 }

@@ -12,7 +12,7 @@ import { AppHeader, GoldButton, Icon, IconButton, Pill, Row, Screen, T } from '@
 import { PROVISIONS, STAGES, type Stage } from '@/data/journey';
 import { useJannah } from '@/data/JannahContext';
 import { useEntitlement } from '@/premium/entitlement';
-import { openPaywall } from '@/premium/PremiumGate';
+import { openPaywall, PlusPill } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 const NODE = 40;
@@ -219,7 +219,7 @@ export default function JourneyScreen() {
       <GlowOrbs colors={['#312E81', '#0F3B30']} />
       <Stars count={30} />
       <Screen transparent>
-        <AppHeader back subtitle="Journey of the Soul" right={premium ? <Pill label="Tariq+" tone="gold" icon="star-four-points" /> : <View />} />
+        <AppHeader back subtitle="Journey of the Soul" right={premium ? <PlusPill /> : <View />} />
 
         {/* Compact hero */}
         <Row gap={12}>

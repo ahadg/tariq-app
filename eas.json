@@ -12,13 +12,37 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://tariq-api.mydeenapps.shop",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://mydeenapps.shop/tariq/privacy/",
+        "EXPO_PUBLIC_TERMS_URL": "https://mydeenapps.shop/tariq/terms/",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "69492038013-560uslenoibe9s7c7eub7e6dq103bnnp.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "69492038013-1mmn1d7ssad1u8ogfn4givh6ldmubcqd.apps.googleusercontent.com"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://tariq-api.mydeenapps.shop",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://mydeenapps.shop/tariq/privacy/",
+        "EXPO_PUBLIC_TERMS_URL": "https://mydeenapps.shop/tariq/terms/",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "69492038013-560uslenoibe9s7c7eub7e6dq103bnnp.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "69492038013-1mmn1d7ssad1u8ogfn4givh6ldmubcqd.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appName": "Tariq: Prayer, Quran & Qibla",
+        "sku": "shop.mydeenapps.tariq",
+        "language": "en-US"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
   }
 }

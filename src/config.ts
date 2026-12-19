@@ -7,6 +7,11 @@ import { Platform } from 'react-native';
 export const QURAN_AUDIO_BASE_URL =
   process.env.EXPO_PUBLIC_QURAN_AUDIO_BASE_URL ?? 'https://cdn.islamic.network/quran/audio';
 
+/** Is Tariq+ sold in this version? Version 1 is free: everything is open, and no paywall,
+ *  price or "Tariq+" label shows. To sell it, build with EXPO_PUBLIC_TARIQ_PLUS=on (eas.json)
+ *  and turn off PLUS_FOR_EVERYONE on the server once most people have that version. */
+export const PLUS_ON_SALE = process.env.EXPO_PUBLIC_TARIQ_PLUS === 'on';
+
 /** Both stores want these two on the subscription screen. Apple's standard terms are
  *  used on iPhone until EXPO_PUBLIC_TERMS_URL is set; a link without an address is hidden. */
 export const TERMS_URL: string | undefined =

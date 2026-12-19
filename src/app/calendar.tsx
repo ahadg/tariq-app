@@ -21,7 +21,10 @@ export default function CalendarScreen() {
   const first = fromHijri({ year: view.year, month: view.month, day: 1 });
   const lead = first.getDay();
   const events = eventsInMonth(view.year, view.month);
-  const cells = [...Array(lead).fill(null), ...Array.from({ length }, (_, i) => i + 1)];
+  const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  // One row per week. Wrapping cells of 100/7 % dropped Saturday to the next line on some screen widths.
+  const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 
   const shift = (delta: number) =>
     setView((v) => {
@@ -60,16 +63,17 @@ export default function CalendarScreen() {
           ))}
         </Row>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {cells.map((day, i) => {
-            if (day == null) return <View key={`e${i}`} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
+        {weeks.map((week, w) => (
+        <View key={w} style={{ flexDirection: 'row' }}>
+          {week.map((day, i) => {
+            if (day == null) return <View key={`e${i}`} style={{ flex: 1, aspectRatio: 1 }} />;
             const g = fromHijri({ year: view.year, month: view.month, day });
             const isToday = g.toDateString() === today.toDateString();
             const isSel = g.toDateString() === selected.toDateString();
             const ev = events.find((e) => e.day === day);
             const white = day >= 13 && day <= 15 && !noFasting({ year: view.year, month: view.month, day });
             return (
-              <Pressable key={day} onPress={() => setSelected(g)} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 2 }}>
+              <Pressable key={day} onPress={() => setSelected(g)} style={{ flex: 1, aspectRatio: 1, padding: 2 }}>
                 <View
                   style={{
                     flex: 1,
@@ -89,6 +93,7 @@ export default function CalendarScreen() {
             );
           })}
         </View>
+        ))}
 
         <Row gap={12} style={{ flexWrap: 'wrap' }}>
           <Row gap={4}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.emeraldBright }} /><T v="bodySm" color={colors.textMuted}>Major event</T></Row>

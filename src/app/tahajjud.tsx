@@ -24,7 +24,7 @@ import { usePresence } from '@/server/live';
 import { useCommunityStats, type FriendNight } from '@/server/tahajjud';
 import { ishaTime, MIN_SESSION_MIN, SESSION_EXPIRES_MIN, inNightWindow, sessionExpiresAt, meaningFor, useTahajjud, type TahajjudAlarm } from '@/data/TahajjudContext';
 import { useEntitlement } from '@/premium/entitlement';
-import { openPaywall } from '@/premium/PremiumGate';
+import { openPaywall, PlusPill } from '@/premium/PremiumGate';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { fmtTime } from '@/lib/timeFormat';
 
@@ -660,7 +660,7 @@ export default function TahajjudScreen() {
       <LinearGradient colors={['#1E1B4B', '#0B1028', '#05070F']} style={{ position: 'absolute', inset: 0 }} />
       <Stars count={40} />
       <Screen transparent>
-        <AppHeader back subtitle="Tahajjud Station" right={<Pill label="Tariq+" tone="gold" icon={locked ? 'lock' : 'star-four-points'} />} />
+        <AppHeader back subtitle="Tahajjud Station" right={<PlusPill locked={locked} />} />
 
         {/* Hero */}
         <Row gap={14}>

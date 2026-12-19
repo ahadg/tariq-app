@@ -147,10 +147,16 @@ export function T({
   fit?: boolean;
 }) {
   return (
-    <Text numberOfLines={fit ? 1 : numberOfLines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.7 : undefined} style={[type[v], { color }, style]}>
+    <Text numberOfLines={fit ? 1 : numberOfLines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.7 : undefined} style={[type[v], { color }, style, v === 'arabic' ? roomForArabic(style) : null]}>
       {children}
     </Text>
   );
+}
+
+/** iPhones cut the tops off Arabic letters and their marks when a line is shorter than about 1.8 times the text size. */
+function roomForArabic(style: StyleProp<TextStyle>) {
+  const { fontSize, lineHeight } = { ...type.arabic, ...StyleSheet.flatten(style) };
+  return { lineHeight: Math.max(lineHeight, Math.round(fontSize * 1.8)) };
 }
 
 /**

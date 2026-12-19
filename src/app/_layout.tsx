@@ -14,6 +14,7 @@ import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import { router, Stack } from 'expo-router';
+import { PLUS_ON_SALE } from '@/config';
 import { useCallback, useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, View } from 'react-native';
@@ -117,14 +118,18 @@ export default function RootLayout() {
   const onboardingReady = useHydrated(useOnboarding);
   const seenOnboarding = useOnboarding((o) => o.seen);
   const signedIn = !!useAccount((a) => a.userId);
-  useNotificationRoutes(loaded && signedIn);
+  const guest = useOnboarding((o) => o.guest);
+  useEffect(() => {
+    if (signedIn && guest) useOnboarding.getState().endGuest();
+  }, [signedIn, guest]);
+  useNotificationRoutes(loaded && (signedIn || guest));
 
   const ready = loaded && accountReady && onboardingReady;
   const intro = useIntro();
 
   return (
     <View style={{ flex: 1, backgroundColor: intro.seen && ready ? colors.void : SPLASH_BG }}>
-      {ready ? <AppTree signedIn={signedIn} seenOnboarding={seenOnboarding} onShown={intro.onShown} /> : null}
+      {ready ? <AppTree signedIn={signedIn} guest={guest} seenOnboarding={seenOnboarding} onShown={intro.onShown} /> : null}
       {intro.seen === false ? <AnimatedSplash ready={ready} onDone={intro.finish} /> : null}
     </View>
   );
@@ -136,7 +141,8 @@ function PurchasesSync() {
   return null;
 }
 
-function AppTree({ signedIn, seenOnboarding, onShown }: { signedIn: boolean; seenOnboarding: boolean; onShown: () => void }) {
+function AppTree({ signedIn, guest, seenOnboarding, onShown }: { signedIn: boolean; guest: boolean; seenOnboarding: boolean; onShown: () => void }) {
+  const inside = signedIn || guest;
   return (
     <SafeAreaProvider>
        <PrayerProvider>
@@ -144,20 +150,24 @@ function AppTree({ signedIn, seenOnboarding, onShown }: { signedIn: boolean; see
        <DevotionProvider>
        <JannahProvider>
        <TahajjudProvider>
-        {signedIn ? (
+        {inside ? (
           <>
             <AlarmLaunch />
             <GoalReminderPlanner />
-            <BuddyStreakEngine />
             <WidgetUpdater />
+          </>
+        ) : null}
+        {signedIn ? (
+          <>
+            <BuddyStreakEngine />
             <ModerationSheet />
             <PurchasesSync />
           </>
         ) : null}
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.void } }}>
-          {/* Everyone signs in first. Signing in (or out) switches between these two groups on its own. Add every new screen inside the first group, or it opens without sign-in. */}
-          <Stack.Protected guard={signedIn}>
+          {/* Opens once someone signs in or chooses to go on without an account. Parts that need an account show <SignInCard> to guests. */}
+          <Stack.Protected guard={inside}>
             <Stack.Screen name="(tabs)" />
             {/* Paid (Tariq+) screens. Each one wraps itself in <PremiumGate>. */}
             <Stack.Screen name="jannah" />
@@ -189,11 +199,13 @@ function AppTree({ signedIn, seenOnboarding, onShown }: { signedIn: boolean; see
             <Stack.Screen name="quran/[surah]" />
             <Stack.Screen name="azkar/index" />
             <Stack.Screen name="azkar/[id]" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && PLUS_ON_SALE}>
             <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
           </Stack.Protected>
           {/* First launch only: what Tariq offers, then sign-in. Sign-in stays closed until onboarding is done,
               because Expo Router picks the signed-out fallback by route name, not by the order here. */}
-          <Stack.Protected guard={!signedIn && !seenOnboarding}>
+          <Stack.Protected guard={!inside && !seenOnboarding}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn && seenOnboarding}>

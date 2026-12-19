@@ -267,37 +267,41 @@ export function AnimatedSplash({ ready, onDone }: Props) {
         </View>
       </Animated.View>
 
-      {/* Wordmark */}
-      <Animated.View style={[styles.center, styles.words, { opacity: textOut }]}>
-        <View style={styles.letters}>
-          {WORD.split('').map((ch, i) => (
-            <Animated.Text
-              key={i}
-              style={[
-                styles.title,
-                {
-                  opacity: letters[i],
-                  transform: [
-                    { translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) },
-                    { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
-                  ],
-                },
-              ]}
-            >
-              {ch}
-            </Animated.Text>
-          ))}
-        </View>
-        <Animated.View style={[styles.rule, { transform: [{ scaleX: v.rule }] }]} />
-        <Animated.Text
-          style={[
-            styles.tagline,
-            { opacity: v.tagline, transform: [{ translateY: v.tagline.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
-          ]}
-        >
-          THE ROAD TO JANNAH
-        </Animated.Text>
-      </Animated.View>
+      {/* Wordmark. Added only once the fonts are loaded: Android keeps the width it measured with the fallback font,
+          and the wider real font then loses its last word. */}
+      {ready ? (
+        <Animated.View style={[styles.center, styles.words, { opacity: textOut }]}>
+          <View style={styles.letters}>
+            {WORD.split('').map((ch, i) => (
+              <Animated.Text
+                key={i}
+                style={[
+                  styles.title,
+                  {
+                    opacity: letters[i],
+                    transform: [
+                      { translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) },
+                      { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
+                    ],
+                  },
+                ]}
+              >
+                {ch}
+              </Animated.Text>
+            ))}
+          </View>
+          <Animated.View style={[styles.rule, { transform: [{ scaleX: v.rule }] }]} />
+          <Animated.Text
+            numberOfLines={1}
+            style={[
+              styles.tagline,
+              { opacity: v.tagline, transform: [{ translateY: v.tagline.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+            ]}
+          >
+            THE ROAD TO JANNAH
+          </Animated.Text>
+        </Animated.View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -373,5 +377,5 @@ const styles = StyleSheet.create({
   letters: { flexDirection: 'row', justifyContent: 'center' },
   title: { fontFamily: fonts.semibold, fontSize: 36, marginHorizontal: 3.5, color: colors.text },
   rule: { alignSelf: 'center', width: 56, height: 1, backgroundColor: colors.gold, opacity: 0.6, marginTop: 12, marginBottom: 10 },
-  tagline: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 3.4, color: colors.gold, textAlign: 'center', opacity: 0.9 },
+  tagline: { alignSelf: 'stretch', paddingHorizontal: 24, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 3.4, color: colors.gold, textAlign: 'center', opacity: 0.9 },
 });

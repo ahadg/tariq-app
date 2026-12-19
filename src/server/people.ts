@@ -84,6 +84,9 @@ export const useFriendRequests = create<RequestsState>()((set, get) => ({
 }));
 onSignOut.push(() => useFriendRequests.getState().clear());
 
+/** About 1 km: the exact position never leaves the phone. The server rounds the same way. */
+const rough = (deg: number) => Math.round(deg * 100) / 100;
+
 /**
  * Tells the server roughly where you are (city, country, and a position
  * rounded to about 1 km), or that you're hidden. Asks for location permission
@@ -113,7 +116,7 @@ export async function shareLocation(visible: boolean, withDistance: boolean): Pr
   }
   await api('/me/location', {
     method: 'PUT',
-    body: { discoverable: true, city, country, ...(withDistance ? { lat, lng } : { lat: null, lng: null }) },
+    body: { discoverable: true, city, country, ...(withDistance ? { lat: rough(lat), lng: rough(lng) } : { lat: null, lng: null }) },
   });
   return placeOf({ city: city ?? null, country: country ?? null }) || null;
 }

@@ -7,6 +7,7 @@ import { BuddySettingsSheet } from '@/components/BuddyStreaks';
 import { Flame } from '@/components/Streaks';
 import { AppHeader, Card, GhostButton, GoldButton, Icon, IconButton, Row, Screen, T } from '@/components/ui';
 import { STREAK_DEEDS, deedInfo, useBuddySettings, dayKey, type StreakDeed } from '@/data/buddyStreaks';
+import { PLUS_ON_SALE } from '@/config';
 import { PremiumGate } from '@/premium/PremiumGate';
 import { apiBase } from '@/server/api';
 import { useAccount } from '@/server/account';
@@ -203,7 +204,7 @@ function StartStreakCard({ preselect }: { preselect?: { id: string; name: string
           <T v="labelMd" color={colors.textMuted}>On these deeds</T>
           <DeedPicker value={deeds} onChange={(d) => { setDeeds(d); setMsg(null); }} />
           <GoldButton label={busy ? 'Sending…' : picked ? `Ask ${picked.name.split(' ')[0]} to keep a streak` : 'Send streak request'} icon="send" onPress={send} disabled={busy || !picked} />
-          <T v="bodySm" color={colors.textFaint}>Both of you need Tariq+. Friends only ever see done or not done.</T>
+          <T v="bodySm" color={colors.textFaint}>{PLUS_ON_SALE ? 'Both of you need Tariq+. ' : ''}Friends only ever see done or not done.</T>
         </>
       )}
       {msg ? <T v="bodySm" color={msg.bad ? colors.ember : colors.emeraldBright}>{msg.text}</T> : null}

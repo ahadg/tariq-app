@@ -182,7 +182,7 @@ export function TahajjudBanner() {
           <Row style={{ flex: 1, paddingLeft: 16 }}>
             <View style={{ flex: 1, gap: 4, paddingVertical: 12 }}>
               <Row gap={6}>
-                <T v="labelXs" color={GLOW}>Night vigil · قيام الليل</T>
+                <T v="labelXs" color={GLOW} style={{ lineHeight: 18 }}>Night vigil · قيام الليل</T>
                 {locked ? <Icon name="lock" size={11} color={GLOW} /> : null}
               </Row>
               <T v="headlineMd" color="#fff">Tahajjud</T>
